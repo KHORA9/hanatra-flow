@@ -1,0 +1,126 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --motion-summon: 0.15s;
+  --motion-dismiss: 0.12s;
+  --motion-chrome: 0.18s;
+  --font-display: "Syne", system-ui, sans-serif;
+  --font-ui: "Outfit", system-ui, sans-serif;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-summon: 0.01s;
+    --motion-dismiss: 0.01s;
+    --motion-chrome: 0.01s;
+  }
+}
+
+@layer base {
+  * {
+    border: none;
+  }
+  html {
+    background: transparent;
+  }
+  body {
+    @apply text-[#e8e6e3] antialiased;
+    background: #111118;
+    font-family: var(--font-ui);
+    font-size: 13px;
+    letter-spacing: -0.01em;
+  }
+  html[data-atmosphere="on"] body {
+    background: transparent;
+  }
+  #root {
+    background: transparent;
+    min-height: 100%;
+  }
+  ::selection {
+    background: rgba(99, 102, 241, 0.25);
+    color: #e8e6e3;
+  }
+}
+
+@layer components {
+  .font-display {
+    font-family: var(--font-display);
+  }
+
+  .glass {
+    background: rgba(17, 17, 24, 0.75);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+  }
+
+  .glass-light {
+    background: rgba(30, 30, 42, 0.6);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+
+  /* HD atmosphere under chrome: continuous blur of full-bleed video @ DPR=2
+     is a GPU cliff — opaque scrim only while video paints. */
+  html[data-atmosphere="on"] .glass,
+  html[data-atmosphere="on"] .glass-light {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background: rgba(17, 17, 24, 0.82);
+  }
+
+  .hairline-left {
+    background: linear-gradient(to right, rgba(99, 102, 241, 0.15), transparent);
+  }
+
+  .hairline-right {
+    background: linear-gradient(to left, rgba(99, 102, 241, 0.15), transparent);
+  }
+
+  .topbar-fade {
+    background: linear-gradient(to bottom, rgba(17, 17, 24, 0.8), transparent);
+  }
+
+  .scrollbar-ghost {
+    scrollbar-width: none;
+  }
+  .scrollbar-ghost::-webkit-scrollbar {
+    display: none;
+  }
+
+  .text-muted {
+    color: #7a7880;
+  }
+
+  .text-faint {
+    color: #4a4854;
+  }
+
+  .glow-soft {
+    box-shadow: 0 0 30px rgba(99, 102, 241, 0.06);
+  }
+
+  .panel-shadow {
+    box-shadow:
+      0 4px 24px rgba(0, 0, 0, 0.4),
+      0 0 0 1px rgba(255, 255, 255, 0.03) inset;
+  }
+}
+
+@keyframes breathe {
+  0%, 100% { opacity: 0.4; }
+  50% { opacity: 1; }
+}
+
+.animate-breathe {
+  animation: breathe 3s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-breathe {
+    animation: none;
+    opacity: 0.7;
+  }
+}

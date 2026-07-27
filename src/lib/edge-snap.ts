@@ -1,0 +1,194 @@
+/**
+ * Ultrawide edge-snap math — pure helpers for FloatingPanel drag magnets.
+ * Zones: left/right half + left/center/right third (no OS maximize).
+ * @see docs/superpowers/specs/2026-07-22-hanatra-flow-edge-snap-design.md
+ */
+
+export const WORKSPACE_EDGE_SNAP_KEY = "workspace-edge-snap";
+
+/**
+ * Enter magnet distance in CSS pixels (Chromium CSS px, not physical).
+ * 48 ≈ mid of 44–56: ~1.7× the old 28px catch so ultrawide edges grab earlier
+ * without eating the interior workspace.
+ */
+export const SNAP_THRESHOLD_PX = 48;
+
+/**
+ * Exit distance while a zone is sticky. 72 = enter × 1.5 — holds the preview
+ * through small pointer jitter until the cursor clearly leaves the edge band.
+ */
+export const SNAP_EXIT_THRESHOLD_PX = 72;
+
+/** Match `clampPanelGeometry` pads in workspace-store. */
+export const SNAP_PAD_X = 16;
+export const SNAP_PAD_TOP = 48;
+export const SNAP_PAD_BOTTOM = 16;
+
+export type SnapZoneId =
+  | "left-half"
+  | "right-half"
+  | "left-third"
+  | "center-third"
+  | "right-third";
+
+export interface SnapRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface SnapViewport {
+  vw: number;
+  vh: number;
+}
+
+export interface SnapPointer {
+  x: number;
+  y: number;
+}
+
+export interface PickSnapOpts {
+  /** Enter radius (default SNAP_THRESHOLD_PX). */
+  threshold?: number;
+  /** Exit radius while sticky (default SNAP_EXIT_THRESHOLD_PX). */
+  exitThreshold?: number;
+  /** Active zone from the previous pointer sample — enables hysteresis. */
+  stickyZone?: SnapZoneId | null;
+}
+
+/** Canvas work area inside chrome pads (same as clamp usable region). */
+export function snapWorkArea(viewport: SnapViewport): SnapRect {
+  const width = Math.max(0, viewport.vw - SNAP_PAD_X * 2);
+  const height = Math.max(0, viewport.vh - SNAP_PAD_TOP - SNAP_PAD_BOTTOM);
+  return {
+    x: SNAP_PAD_X,
+    y: SNAP_PAD_TOP,
+    width,
+    height,
+  };
+}
+
+/** Target geometry for a zone inside the work area. */
+export function snapZoneRect(id: SnapZoneId, work: SnapRect): SnapRect {
+  const third = Math.floor(work.width / 3);
+  const half = Math.floor(work.width / 2);
+  switch (id) {
+    case "left-half":
+      return { x: work.x, y: work.y, width: half, height: work.height };
+    case "right-half":
+      return {
+        x: work.x + half,
+        y: work.y,
+        width: work.width - half,
+        height: work.height,
+      };
+    case "left-third":
+      return { x: work.x, y: work.y, width: third, height: work.height };
+    case "center-third":
+      return {
+        x: work.x + third,
+        y: work.y,
+        width: third,
+        height: work.height,
+      };
+    case "right-third":
+      return {
+        x: work.x + third * 2,
+        y: work.y,
+        width: work.width - third * 2,
+        height: work.height,
+      };
+  }
+}
+
+function normalizeOpts(opts?: number | PickSnapOpts): PickSnapOpts {
+  if (typeof opts === "number") return { threshold: opts };
+  return opts ?? {};
+}
+
+function thirdFromX(pointer: SnapPointer, work: SnapRect): SnapZoneId {
+  const t = (pointer.x - work.x) / work.width;
+  if (t < 1 / 3) return "left-third";
+  if (t < 2 / 3) return "center-third";
+  return "right-third";
+}
+
+function isThird(id: SnapZoneId): boolean {
+  return (
+    id === "left-third" || id === "center-third" || id === "right-third"
+  );
+}
+
+/**
+ * Pick a snap zone from pointer position in CSS viewport coords.
+ * Top strip → thirds (X band); left/right edges → halves (when not top).
+ * Pass `stickyZone` from the prior sample so the magnet holds until exitThreshold.
+ */
+export function pickSnapZone(
+  pointer: SnapPointer,
+  viewport: SnapViewport,
+  opts: number | PickSnapOpts = {}
+): SnapZoneId | null {
+  const {
+    threshold = SNAP_THRESHOLD_PX,
+    exitThreshold = SNAP_EXIT_THRESHOLD_PX,
+    stickyZone = null,
+  } = normalizeOpts(opts);
+
+  const work = snapWorkArea(viewport);
+  if (work.width <= 0 || work.height <= 0) return null;
+
+  const near = (t: number) => ({
+    top: pointer.y <= work.y + t,
+    left: pointer.x <= work.x + t,
+    right: pointer.x >= work.x + work.width - t,
+  });
+
+  // Sticky hold: keep the active zone until the pointer clears exitThreshold.
+  if (stickyZone) {
+    const e = near(exitThreshold);
+    if (isThird(stickyZone)) {
+      if (e.top) return thirdFromX(pointer, work);
+    } else if (stickyZone === "left-half") {
+      if (e.top) return thirdFromX(pointer, work);
+      if (e.left) return "left-half";
+    } else if (stickyZone === "right-half") {
+      if (e.top) return thirdFromX(pointer, work);
+      if (e.right) return "right-half";
+    }
+  }
+
+  const n = near(threshold);
+  if (n.top) return thirdFromX(pointer, work);
+  if (n.left) return "left-half";
+  if (n.right) return "right-half";
+  return null;
+}
+
+/** Preview/apply rect for current pointer, or null if no magnet. */
+export function resolveSnapPreview(
+  pointer: SnapPointer,
+  viewport: SnapViewport,
+  opts: number | PickSnapOpts = {}
+): SnapRect | null {
+  const id = pickSnapZone(pointer, viewport, opts);
+  if (!id) return null;
+  return snapZoneRect(id, snapWorkArea(viewport));
+}
+
+/**
+ * Settings kv → enabled. Missing/corrupt → true (default on).
+ * Accepts "1"/"0", "true"/"false" (case-insensitive).
+ */
+export function parseEdgeSnapEnabled(raw: string | null | undefined): boolean {
+  if (raw == null || raw.trim() === "") return true;
+  const v = raw.trim().toLowerCase();
+  if (v === "0" || v === "false" || v === "off" || v === "no") return false;
+  if (v === "1" || v === "true" || v === "on" || v === "yes") return true;
+  return true;
+}
+
+export function serializeEdgeSnapEnabled(enabled: boolean): string {
+  return enabled ? "1" : "0";
+}

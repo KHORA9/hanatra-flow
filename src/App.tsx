@@ -1,0 +1,397 @@
+import { useEffect, useState, useRef } from "react";
+import {
+  useWorkspaceStore,
+  type PanelType,
+  isSiphonMember,
+  shouldShowStageLetterbox,
+  STAGE_LETTERBOX_FRACTION,
+} from "@/stores/workspace-store";
+import { useWorkspacePersistence } from "@/hooks/useWorkspacePersistence";
+import { OverlayControls } from "@/components/OverlayControls";
+import { AtmosphereLayer } from "@/components/AtmosphereLayer";
+import { LeftRail } from "@/components/LeftRail";
+import { RightRail } from "@/components/RightRail";
+import { WorkspaceCanvas } from "@/components/WorkspaceCanvas";
+import { CommandPalette } from "@/components/CommandPalette";
+import { GlanceMode } from "@/components/GlanceMode";
+import { AnimatePresence, motion } from "framer-motion";
+import { Terminal, MessageSquare, Globe, BookOpen, Settings, Rocket } from "lucide-react";
+import { getMotionPresets, prefersReducedMotion } from "@/lib/motion";
+import { api } from "@/lib/api";
+import {
+  WORKSPACE_ALWAYS_ON_TOP_KEY,
+  atmosphereVideoActive,
+  serializeAlwaysOnTop,
+} from "@/lib/workspace-atmosphere";
+import { applyAlwaysOnTop } from "@/lib/window-chrome";
+
+const PANEL_TYPE_ICON: Record<PanelType, typeof Terminal> = {
+  terminal: Terminal,
+  chat: MessageSquare,
+  webview: Globe,
+  research: BookOpen,
+  settings: Settings,
+  launcher: Rocket,
+};
+
+const MAX_VISIBLE_PILLS = 6;
+
+export default function App() {
+  const { hydrated } = useWorkspacePersistence();
+  // Fine-grained selectors — bare useWorkspaceStore() re-rendered App (+ dock
+  // pills) on every panel move/resize tick.
+  const focusMode = useWorkspaceStore((s) => s.focusMode);
+  const commandPaletteOpen = useWorkspaceStore((s) => s.commandPaletteOpen);
+  const glanceMode = useWorkspaceStore((s) => s.glanceMode);
+  const stageMode = useWorkspaceStore((s) => s.stageMode);
+  const atmosphere = useWorkspaceStore((s) => s.atmosphere);
+  const openPanel = useWorkspaceStore((s) => s.openPanel);
+  // Dock only cares about minimized id/type/title + visible count — not x/y spam.
+  const dockSig = useWorkspaceStore((s) => {
+    const minimized = s.panels.filter((p) => p.minimized);
+    const visibleCount = s.panels.length - minimized.length;
+    return `${visibleCount}\n${minimized
+      .map((p) => `${p.id}\t${p.type}\t${p.title}`)
+      .join("\n")}`;
+  });
+  const presets = getMotionPresets(prefersReducedMotion());
+  const [dockExpanded, setDockExpanded] = useState(false);
+  const [letterboxPx, setLetterboxPx] = useState(0);
+  const videoOn = atmosphereVideoActive(atmosphere);
+  const letterbox = shouldShowStageLetterbox(stageMode, atmosphere);
+
+  const dockNl = dockSig.indexOf("\n");
+  const visibleCount = Number(dockSig.slice(0, dockNl === -1 ? dockSig.length : dockNl));
+  const minimized = (dockNl === -1 ? [] : dockSig.slice(dockNl + 1).split("\n"))
+    .filter(Boolean)
+    .map((row) => {
+      const [id, type, ...titleParts] = row.split("\t");
+      return { id, type: type as PanelType, title: titleParts.join("\t") };
+    });
+
+  useEffect(() => {
+    const syncLetterbox = () => {
+      setLetterboxPx(Math.round(window.innerHeight * STAGE_LETTERBOX_FRACTION));
+    };
+    syncLetterbox();
+    window.addEventListener("resize", syncLetterbox);
+    return () => window.removeEventListener("resize", syncLetterbox);
+  }, []);
+
+  // Transparent shell when atmosphere video paints; subtle tint fallback otherwise.
+  useEffect(() => {
+    const root = document.documentElement;
+    if (videoOn) {
+      root.dataset.atmosphere = "on";
+      root.style.background = "transparent";
+      document.body.style.background = "transparent";
+    } else {
+      root.dataset.atmosphere = "off";
+      root.style.background = "";
+      document.body.style.background = "";
+    }
+  }, [videoOn]);
+
+  // First-run Command Deck only after hydrate, and only when still empty.
+  useEffect(() => {
+    if (!hydrated) return;
+    if (useWorkspaceStore.getState().panels.length === 0) {
+      openPanel("launcher");
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hydrated]);
+
+  // Stable key handler — read live state via getState() so we don't tear down
+  // / re-bind capture listeners on every palette/theater/focus flip.
+  useEffect(() => {
+    const persistAot = (on: boolean) => {
+      useWorkspaceStore.getState().setAlwaysOnTop(on);
+      void applyAlwaysOnTop(on);
+      api
+        .saveSetting(WORKSPACE_ALWAYS_ON_TOP_KEY, serializeAlwaysOnTop(on))
+        .catch((err) => console.warn("[flow] always-on-top save failed", err));
+    };
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const mod = e.ctrlKey || e.metaKey;
+      const s = useWorkspaceStore.getState();
+
+      if (mod && e.key === "k") {
+        e.preventDefault();
+        s.setCommandPalette(!s.commandPaletteOpen);
+      }
+      if (mod && e.key === "1") {
+        e.preventDefault();
+        s.toggleLeftRail();
+      }
+      if (mod && e.key === "2") {
+        e.preventDefault();
+        s.toggleRightRail();
+      }
+      if (mod && e.shiftKey && e.key === "F") {
+        e.preventDefault();
+        s.toggleFocusMode();
+      }
+      if (mod && e.shiftKey && (e.key === "T" || e.key === "t")) {
+        e.preventDefault();
+        s.toggleTheaterMode();
+      }
+      if (mod && e.shiftKey && (e.key === "S" || e.key === "s")) {
+        e.preventDefault();
+        s.toggleStageMode();
+      }
+      if (mod && e.shiftKey && (e.key === "A" || e.key === "a")) {
+        e.preventDefault();
+        persistAot(!s.alwaysOnTop);
+      }
+      if (mod && (e.key === "g" || e.key === "G")) {
+        e.preventDefault();
+        s.toggleGlance();
+      }
+      // Siphon Quartet: Ctrl+Tab / Ctrl+Shift+Tab when Quartet owns focus
+      // (active member) or nothing is focused. Capture beats xterm; ignore
+      // key-repeat so holding Ctrl+Tab does not skip slots. Skip palette/glance.
+      if (mod && e.key === "Tab") {
+        if (s.commandPaletteOpen || s.glanceMode) return;
+        const members = s.panels.filter(
+          (p) => isSiphonMember(p) && !p.minimized
+        );
+        if (members.length === 0) return;
+        const active = s.panels.find((p) => p.id === s.activePanelId);
+        // Don't steal Ctrl+Tab from chat/settings/etc.
+        if (active && !isSiphonMember(active)) return;
+        e.preventDefault();
+        e.stopPropagation();
+        if (!e.repeat) s.cycleSiphon(e.shiftKey ? -1 : 1);
+      }
+      if (e.key === "Escape") {
+        if (s.glanceMode) {
+          s.toggleGlance();
+        } else if (s.commandPaletteOpen) {
+          s.setCommandPalette(false);
+        } else if (s.stageMode) {
+          s.exitStageMode();
+        } else if (s.theaterMode) {
+          s.setTheaterMode(false);
+        } else if (s.activePanelId) {
+          s.minimizePanel(s.activePanelId);
+        }
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown, true);
+    return () => window.removeEventListener("keydown", handleKeyDown, true);
+  }, []);
+
+  // Brand-empty: collapse pills so session dock doesn't fight HANATRA mark.
+  const brandEmptyDock = visibleCount === 0 && minimized.length > 0;
+  const showExpandedPills = !brandEmptyDock || dockExpanded;
+  const visiblePills = minimized.slice(0, MAX_VISIBLE_PILLS);
+  const overflowPills = minimized.slice(MAX_VISIBLE_PILLS);
+
+  useEffect(() => {
+    if (!brandEmptyDock) setDockExpanded(false);
+  }, [brandEmptyDock]);
+
+  return (
+    <div
+      className={`relative h-screen w-screen overflow-hidden ${
+        videoOn ? "bg-transparent" : "bg-[#111118]"
+      }`}
+    >
+      <AtmosphereLayer prefs={atmosphere} />
+
+      {!videoOn && (
+        <div
+          className="pointer-events-none absolute inset-0 opacity-[0.015]"
+          style={{
+            zIndex: 0,
+            backgroundImage:
+              "radial-gradient(circle at 1px 1px, #e8e6e3 1px, transparent 0)",
+            backgroundSize: "40px 40px",
+          }}
+        />
+      )}
+
+      <AnimatePresence>
+        {!focusMode && <OverlayControls />}
+      </AnimatePresence>
+
+      <LeftRail />
+      <RightRail />
+      <WorkspaceCanvas />
+
+      {letterbox && (
+        <>
+          <div
+            aria-hidden
+            className="pointer-events-none fixed inset-x-0 top-0 z-[70]"
+            style={{ height: letterboxPx, background: "rgba(0,0,0,0.72)" }}
+          />
+          <div
+            aria-hidden
+            className="pointer-events-none fixed inset-x-0 bottom-0 z-[70]"
+            style={{ height: letterboxPx, background: "rgba(0,0,0,0.72)" }}
+          />
+        </>
+      )}
+
+      <AnimatePresence>
+        {commandPaletteOpen && <CommandPalette />}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {glanceMode && <GlanceMode />}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {focusMode && (
+          <motion.div
+            initial={presets.dismiss.exit}
+            animate={{ opacity: 1 }}
+            exit={presets.dismiss.exit}
+            transition={presets.dismiss.transition}
+            className="absolute bottom-6 right-6 h-2 w-2 rounded-full bg-indigo-400/60 animate-breathe"
+          />
+        )}
+      </AnimatePresence>
+
+      {!focusMode && minimized.length > 0 && (
+        <div className="absolute bottom-4 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2">
+          {brandEmptyDock && !showExpandedPills ? (
+            <CollapsedDock count={minimized.length} onExpand={() => setDockExpanded(true)} />
+          ) : (
+            <>
+              {visiblePills.map((p) => (
+                <MinimizedPill key={p.id} id={p.id} title={p.title} type={p.type} />
+              ))}
+              {overflowPills.length > 0 && (
+                <OverflowPill panels={overflowPills} />
+              )}
+              {brandEmptyDock && (
+                <button
+                  type="button"
+                  onClick={() => setDockExpanded(false)}
+                  className="rounded-full px-2 py-1.5 text-[10px] text-[#4a4854] transition-colors hover:text-[#7a7880]"
+                  title="Collapse dock"
+                >
+                  Less
+                </button>
+              )}
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function CollapsedDock({ count, onExpand }: { count: number; onExpand: () => void }) {
+  const pill = getMotionPresets(prefersReducedMotion()).pill;
+  return (
+    <motion.button
+      initial={pill.initial}
+      animate={pill.animate}
+      exit={pill.exit}
+      transition={pill.transition}
+      onClick={onExpand}
+      title="Show docked sessions"
+      className="glass-light rounded-full px-3.5 py-1.5 text-[11px] tracking-wide text-[#4a4854] transition-colors hover:text-[#7a7880] panel-shadow"
+    >
+      {count} docked
+    </motion.button>
+  );
+}
+
+function MinimizedPill({
+  id,
+  title,
+  type,
+}: {
+  id: string;
+  title: string;
+  type: PanelType;
+}) {
+  const restorePanel = useWorkspaceStore((s) => s.restorePanel);
+  const Icon = PANEL_TYPE_ICON[type];
+  const pill = getMotionPresets(prefersReducedMotion()).pill;
+  return (
+    <motion.button
+      initial={pill.initial}
+      animate={pill.animate}
+      exit={pill.exit}
+      transition={pill.transition}
+      onClick={() => restorePanel(id)}
+      title={title}
+      className="glass-light flex max-w-[calc(18ch+28px)] items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] text-[#7a7880] transition-colors hover:text-[#e8e6e3] panel-shadow"
+    >
+      <Icon size={11} strokeWidth={1.5} className="shrink-0" />
+      <span className="truncate" style={{ maxWidth: "18ch" }}>{title}</span>
+    </motion.button>
+  );
+}
+
+function OverflowPill({
+  panels,
+}: {
+  panels: { id: string; title: string; type: PanelType }[];
+}) {
+  const [open, setOpen] = useState(false);
+  const restorePanel = useWorkspaceStore((s) => s.restorePanel);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const pill = getMotionPresets(prefersReducedMotion()).pill;
+
+  useEffect(() => {
+    if (!open) return;
+    const onDoc = (e: MouseEvent) => {
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onDoc);
+    return () => document.removeEventListener("mousedown", onDoc);
+  }, [open]);
+
+  return (
+    <div ref={rootRef} className="relative">
+      <motion.button
+        initial={pill.initial}
+        animate={pill.animate}
+        exit={pill.exit}
+        transition={pill.transition}
+        onClick={() => setOpen((v) => !v)}
+        className="glass-light rounded-full px-3 py-1.5 text-[11px] text-[#7a7880] transition-colors hover:text-[#e8e6e3] panel-shadow"
+        aria-expanded={open}
+        aria-haspopup="listbox"
+      >
+        +{panels.length}
+      </motion.button>
+      {open && (
+        <div
+          role="listbox"
+          className="absolute bottom-full left-1/2 mb-2 min-w-[180px] -translate-x-1/2 overflow-hidden rounded-lg panel-shadow"
+          style={{ background: "rgba(17, 17, 24, 0.95)", backdropFilter: "blur(16px)" }}
+        >
+          {panels.map((p) => {
+            const Icon = PANEL_TYPE_ICON[p.type];
+            return (
+              <button
+                key={p.id}
+                role="option"
+                onClick={() => {
+                  restorePanel(p.id);
+                  setOpen(false);
+                }}
+                title={p.title}
+                className="flex w-full items-center gap-2 px-3 py-2 text-left text-[11px] text-[#7a7880] transition-colors hover:bg-white/[0.04] hover:text-[#e8e6e3]"
+              >
+                <Icon size={11} strokeWidth={1.5} className="shrink-0" />
+                <span className="truncate">{p.title}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}

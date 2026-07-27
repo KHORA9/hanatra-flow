@@ -1,0 +1,35 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+
+# Rust
+src-tauri/target/
+
+# Environment
+.env
+.env.local
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# Tauri generated ACL schemas
+src-tauri/gen/schemas/
+
+# Local agent / smoke artefacts (machine-specific paths, screenshots)
+evidence/
+graphify-out/
+.superpowers/
+test-results/
+playwright-report/

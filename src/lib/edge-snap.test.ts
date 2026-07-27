@@ -1,0 +1,157 @@
+import { describe, it, expect } from "vitest";
+import {
+  SNAP_EXIT_THRESHOLD_PX,
+  SNAP_PAD_BOTTOM,
+  SNAP_PAD_TOP,
+  SNAP_PAD_X,
+  SNAP_THRESHOLD_PX,
+  parseEdgeSnapEnabled,
+  pickSnapZone,
+  resolveSnapPreview,
+  serializeEdgeSnapEnabled,
+  snapWorkArea,
+  snapZoneRect,
+} from "./edge-snap";
+
+const UW = { vw: 3440, vh: 1440 };
+
+describe("edge-snap", () => {
+  /** Enter catch is meaningfully larger than the original 28px magnet. */
+  it("SNAP_THRESHOLD_PX is a bigger catch radius (~44–56)", () => {
+    expect(SNAP_THRESHOLD_PX).toBeGreaterThanOrEqual(44);
+    expect(SNAP_THRESHOLD_PX).toBeLessThanOrEqual(56);
+    expect(SNAP_EXIT_THRESHOLD_PX).toBeGreaterThan(SNAP_THRESHOLD_PX);
+  });
+
+  it("snapWorkArea matches store pads", () => {
+    const work = snapWorkArea(UW);
+    expect(work).toEqual({
+      x: SNAP_PAD_X,
+      y: SNAP_PAD_TOP,
+      width: 3440 - SNAP_PAD_X * 2,
+      height: 1440 - SNAP_PAD_TOP - SNAP_PAD_BOTTOM,
+    });
+  });
+
+  it("snapZoneRect halves and thirds cover work width", () => {
+    const work = snapWorkArea(UW);
+    const lh = snapZoneRect("left-half", work);
+    const rh = snapZoneRect("right-half", work);
+    expect(lh.width + rh.width).toBe(work.width);
+    expect(lh.x).toBe(work.x);
+    expect(rh.x + rh.width).toBe(work.x + work.width);
+
+    const lt = snapZoneRect("left-third", work);
+    const ct = snapZoneRect("center-third", work);
+    const rt = snapZoneRect("right-third", work);
+    expect(lt.width + ct.width + rt.width).toBe(work.width);
+    expect(lt.x).toBe(work.x);
+    expect(rt.x + rt.width).toBe(work.x + work.width);
+    expect(lt.height).toBe(work.height);
+  });
+
+  it("pickSnapZone: top strip → thirds by X band", () => {
+    const y = SNAP_PAD_TOP + 4;
+    const work = snapWorkArea(UW);
+    expect(pickSnapZone({ x: work.x + 10, y }, UW)).toBe("left-third");
+    expect(pickSnapZone({ x: work.x + work.width / 2, y }, UW)).toBe(
+      "center-third"
+    );
+    expect(pickSnapZone({ x: work.x + work.width - 10, y }, UW)).toBe(
+      "right-third"
+    );
+  });
+
+  it("pickSnapZone: left/right edges → halves when not top", () => {
+    const y = SNAP_PAD_TOP + SNAP_THRESHOLD_PX + 40;
+    expect(pickSnapZone({ x: SNAP_PAD_X + 4, y }, UW)).toBe("left-half");
+    expect(pickSnapZone({ x: UW.vw - SNAP_PAD_X - 4, y }, UW)).toBe(
+      "right-half"
+    );
+  });
+
+  it("pickSnapZone: top corner prefers third over half", () => {
+    expect(
+      pickSnapZone({ x: SNAP_PAD_X + 2, y: SNAP_PAD_TOP + 2 }, UW)
+    ).toBe("left-third");
+  });
+
+  it("pickSnapZone: interior → null", () => {
+    expect(pickSnapZone({ x: 1200, y: 700 }, UW)).toBeNull();
+  });
+
+  it("resolveSnapPreview returns zone rect or null", () => {
+    expect(resolveSnapPreview({ x: 1200, y: 700 }, UW)).toBeNull();
+    const preview = resolveSnapPreview(
+      { x: SNAP_PAD_X + 4, y: SNAP_PAD_TOP + SNAP_THRESHOLD_PX + 40 },
+      UW
+    );
+    expect(preview).toEqual(snapZoneRect("left-half", snapWorkArea(UW)));
+  });
+
+  it("pickSnapZone: past enter threshold → null without sticky", () => {
+    const y = SNAP_PAD_TOP + SNAP_EXIT_THRESHOLD_PX + 80;
+    const pastEnter = SNAP_PAD_X + SNAP_THRESHOLD_PX + 8;
+    expect(pickSnapZone({ x: pastEnter, y }, UW)).toBeNull();
+  });
+
+  it("pickSnapZone hysteresis: sticky half holds until exit threshold", () => {
+    const y = SNAP_PAD_TOP + SNAP_EXIT_THRESHOLD_PX + 80;
+    const engage = { x: SNAP_PAD_X + 4, y };
+    expect(pickSnapZone(engage, UW)).toBe("left-half");
+
+    const between = {
+      x: SNAP_PAD_X + SNAP_THRESHOLD_PX + 8,
+      y,
+    };
+    expect(pickSnapZone(between, UW)).toBeNull();
+    expect(
+      pickSnapZone(between, UW, { stickyZone: "left-half" })
+    ).toBe("left-half");
+
+    const pastExit = {
+      x: SNAP_PAD_X + SNAP_EXIT_THRESHOLD_PX + 8,
+      y,
+    };
+    expect(
+      pickSnapZone(pastExit, UW, { stickyZone: "left-half" })
+    ).toBeNull();
+  });
+
+  it("pickSnapZone hysteresis: sticky top third holds past enter Y", () => {
+    const work = snapWorkArea(UW);
+    // Interior of left-third band — not near the side-edge half magnet.
+    const x = work.x + SNAP_EXIT_THRESHOLD_PX + 80;
+    expect(pickSnapZone({ x, y: SNAP_PAD_TOP + 4 }, UW)).toBe("left-third");
+
+    const betweenY = SNAP_PAD_TOP + SNAP_THRESHOLD_PX + 8;
+    expect(pickSnapZone({ x, y: betweenY }, UW)).toBeNull();
+    expect(
+      pickSnapZone({ x, y: betweenY }, UW, { stickyZone: "left-third" })
+    ).toBe("left-third");
+
+    const pastExitY = SNAP_PAD_TOP + SNAP_EXIT_THRESHOLD_PX + 8;
+    expect(
+      pickSnapZone({ x, y: pastExitY }, UW, { stickyZone: "left-third" })
+    ).toBeNull();
+  });
+
+  it("resolveSnapPreview respects stickyZone opts", () => {
+    const y = SNAP_PAD_TOP + SNAP_EXIT_THRESHOLD_PX + 80;
+    const between = { x: SNAP_PAD_X + SNAP_THRESHOLD_PX + 8, y };
+    expect(resolveSnapPreview(between, UW)).toBeNull();
+    expect(
+      resolveSnapPreview(between, UW, { stickyZone: "left-half" })
+    ).toEqual(snapZoneRect("left-half", snapWorkArea(UW)));
+  });
+
+  it("parseEdgeSnapEnabled defaults on; persists 0/1", () => {
+    expect(parseEdgeSnapEnabled(null)).toBe(true);
+    expect(parseEdgeSnapEnabled("")).toBe(true);
+    expect(parseEdgeSnapEnabled("0")).toBe(false);
+    expect(parseEdgeSnapEnabled("false")).toBe(false);
+    expect(parseEdgeSnapEnabled("1")).toBe(true);
+    expect(serializeEdgeSnapEnabled(false)).toBe("0");
+    expect(serializeEdgeSnapEnabled(true)).toBe("1");
+  });
+});
