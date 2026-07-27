@@ -352,9 +352,12 @@ function FloatingPanelImpl({ panel }: { panel: PanelState }) {
             : "0 4px 24px rgba(0,0,0,0.4), 0 0 0 1px rgba(255,255,255,0.03) inset",
       }}
       onMouseDown={() => focusPanel(panel.id)}
+      data-panel-id={panel.id}
+      data-panel-type={panel.type}
     >
       {/* Title bar (drag handle) */}
       <div
+        data-drag-handle=""
         onMouseDown={onDragStart}
         className="flex h-8 shrink-0 cursor-grab items-center justify-between gap-2 px-3 active:cursor-grabbing"
         style={{

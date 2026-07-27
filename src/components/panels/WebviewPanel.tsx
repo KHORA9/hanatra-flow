@@ -7,6 +7,7 @@ import {
   type AtmospherePrefs,
 } from "@/lib/workspace-atmosphere";
 import { BUILTIN_TOOLS } from "@/lib/builtin-tools";
+import { perfCount } from "@/lib/perf-probe";
 import {
   isPanelObscuredByHigher,
   isTheaterDuckingEmbed,
@@ -132,6 +133,7 @@ export function WebviewPanelContent({ url, panelId }: { url?: string; panelId: s
       // rects by devicePixelRatio — Window.scale_factor() can disagree with
       // Chromium's DPR on Windows, which previously left overlays at ~½ size.
       const dpr = window.devicePixelRatio || 1;
+      perfCount(command === "cmd_webview_open" ? "ipc.webviewOpen" : "ipc.webviewSetBounds");
       invoke(command, {
         label,
         x: Math.round(r.left * dpr),
@@ -146,6 +148,7 @@ export function WebviewPanelContent({ url, panelId }: { url?: string; panelId: s
 
   const collapseNative = useCallback(() => {
     if (!IS_TAURI) return;
+    perfCount("ipc.webviewSetBounds");
     invoke("cmd_webview_set_bounds", { label, x: 0, y: 0, width: 0, height: 0 }).catch(() => {});
   }, [label]);
 

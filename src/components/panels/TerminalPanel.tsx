@@ -3,6 +3,7 @@ import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import "@xterm/xterm/css/xterm.css";
 import { api } from "@/lib/api";
+import { perfCount } from "@/lib/perf-probe";
 
 const WS_URL = "ws://127.0.0.1:19473/ws/terminal";
 const CWD_SETTING = "terminal-cwd";
@@ -117,6 +118,7 @@ export function TerminalPanelContent({
       socket.onopen = () => sendSize();
 
       socket.onmessage = (event) => {
+        perfCount(ghostedRef.current ? "pty.frameGhosted" : "pty.frameLive");
         term.write(event.data);
       };
 

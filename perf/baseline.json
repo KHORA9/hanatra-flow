@@ -1,0 +1,868 @@
+{
+  "label": "baseline-full",
+  "mode": "release",
+  "surface": {
+    "w": 1720,
+    "h": 719,
+    "dpr": 2,
+    "hidden": false
+  },
+  "recordedAt": "2026-07-27T14:01:13.511Z",
+  "version": "0.1.0",
+  "reports": [
+    {
+      "label": "idle-empty",
+      "startedAt": "2026-07-27T13:58:46.203Z",
+      "durationMs": 6026.4,
+      "frames": 361,
+      "estimatedHz": 60,
+      "budgetMs": 16.67,
+      "fps": 59.9,
+      "frameMs": {
+        "p50": 16.7,
+        "p95": 16.9,
+        "p99": 17.1,
+        "max": 17.2
+      },
+      "jank": {
+        "count": 0,
+        "pct": 0,
+        "worstMs": 0
+      },
+      "longTasks": {
+        "count": 0,
+        "totalMs": 0,
+        "maxMs": 0
+      },
+      "counters": {},
+      "rates": {},
+      "histogramMs": {
+        "<=8": 0,
+        "<=17": 357,
+        "<=25": 4,
+        "<=34": 0,
+        "<=50": 0,
+        "<=100": 0,
+        ">100": 0
+      },
+      "scenario": "idle-empty",
+      "verdict": "PASS",
+      "limits": {
+        "p95Ms": 26.67,
+        "jankPct": 5
+      }
+    },
+    {
+      "label": "idle-one-terminal",
+      "startedAt": "2026-07-27T13:58:53.460Z",
+      "durationMs": 6003.3,
+      "frames": 359,
+      "estimatedHz": 60,
+      "budgetMs": 16.67,
+      "fps": 59.8,
+      "frameMs": {
+        "p50": 16.7,
+        "p95": 16.9,
+        "p99": 17,
+        "max": 17.1
+      },
+      "jank": {
+        "count": 0,
+        "pct": 0,
+        "worstMs": 0
+      },
+      "longTasks": {
+        "count": 0,
+        "totalMs": 0,
+        "maxMs": 0
+      },
+      "counters": {},
+      "rates": {},
+      "histogramMs": {
+        "<=8": 0,
+        "<=17": 357,
+        "<=25": 2,
+        "<=34": 0,
+        "<=50": 0,
+        "<=100": 0,
+        ">100": 0
+      },
+      "scenario": "idle-one-terminal",
+      "verdict": "PASS",
+      "limits": {
+        "p95Ms": 26.67,
+        "jankPct": 5
+      }
+    },
+    {
+      "label": "drag-panel",
+      "startedAt": "2026-07-27T13:59:00.680Z",
+      "durationMs": 4055,
+      "frames": 242,
+      "estimatedHz": 60,
+      "budgetMs": 16.67,
+      "fps": 59.68,
+      "frameMs": {
+        "p50": 16.7,
+        "p95": 16.9,
+        "p99": 17,
+        "max": 17.2
+      },
+      "jank": {
+        "count": 0,
+        "pct": 0,
+        "worstMs": 0
+      },
+      "longTasks": {
+        "count": 0,
+        "totalMs": 0,
+        "maxMs": 0
+      },
+      "counters": {
+        "store.workspaceCommit": 98
+      },
+      "rates": {
+        "store.workspaceCommit": 24.2
+      },
+      "histogramMs": {
+        "<=8": 0,
+        "<=17": 240,
+        "<=25": 2,
+        "<=34": 0,
+        "<=50": 0,
+        "<=100": 0,
+        ">100": 0
+      },
+      "scenario": "drag-panel",
+      "verdict": "PASS",
+      "limits": {
+        "p95Ms": 26.67,
+        "jankPct": 5
+      }
+    },
+    {
+      "label": "quartet-idle",
+      "startedAt": "2026-07-27T13:59:05.972Z",
+      "durationMs": 6018.7,
+      "frames": 360,
+      "estimatedHz": 60,
+      "budgetMs": 16.67,
+      "fps": 59.81,
+      "frameMs": {
+        "p50": 16.7,
+        "p95": 16.9,
+        "p99": 17,
+        "max": 17.1
+      },
+      "jank": {
+        "count": 0,
+        "pct": 0,
+        "worstMs": 0
+      },
+      "longTasks": {
+        "count": 0,
+        "totalMs": 0,
+        "maxMs": 0
+      },
+      "counters": {},
+      "rates": {},
+      "histogramMs": {
+        "<=8": 0,
+        "<=17": 358,
+        "<=25": 2,
+        "<=34": 0,
+        "<=50": 0,
+        "<=100": 0,
+        ">100": 0
+      },
+      "scenario": "quartet-idle",
+      "verdict": "PASS",
+      "limits": {
+        "p95Ms": 26.67,
+        "jankPct": 5
+      }
+    },
+    {
+      "label": "quartet-cycle",
+      "startedAt": "2026-07-27T13:59:13.218Z",
+      "durationMs": 6162.5,
+      "frames": 369,
+      "estimatedHz": 60,
+      "budgetMs": 16.67,
+      "fps": 59.88,
+      "frameMs": {
+        "p50": 16.7,
+        "p95": 16.9,
+        "p99": 17,
+        "max": 17.2
+      },
+      "jank": {
+        "count": 0,
+        "pct": 0,
+        "worstMs": 0
+      },
+      "longTasks": {
+        "count": 0,
+        "totalMs": 0,
+        "maxMs": 0
+      },
+      "counters": {
+        "store.workspaceCommit": 18
+      },
+      "rates": {
+        "store.workspaceCommit": 2.9
+      },
+      "histogramMs": {
+        "<=8": 0,
+        "<=17": 368,
+        "<=25": 1,
+        "<=34": 0,
+        "<=50": 0,
+        "<=100": 0,
+        ">100": 0
+      },
+      "scenario": "quartet-cycle",
+      "verdict": "PASS",
+      "limits": {
+        "p95Ms": 26.67,
+        "jankPct": 5
+      }
+    },
+    {
+      "label": "terminal-flood",
+      "startedAt": "2026-07-27T13:59:21.894Z",
+      "durationMs": 6010.3,
+      "frames": 360,
+      "estimatedHz": 60,
+      "budgetMs": 16.67,
+      "fps": 59.9,
+      "frameMs": {
+        "p50": 16.7,
+        "p95": 16.8,
+        "p99": 17,
+        "max": 17.1
+      },
+      "jank": {
+        "count": 0,
+        "pct": 0,
+        "worstMs": 0
+      },
+      "longTasks": {
+        "count": 0,
+        "totalMs": 0,
+        "maxMs": 0
+      },
+      "counters": {
+        "pty.frameLive": 33245
+      },
+      "rates": {
+        "pty.frameLive": 5531.3
+      },
+      "histogramMs": {
+        "<=8": 0,
+        "<=17": 359,
+        "<=25": 1,
+        "<=34": 0,
+        "<=50": 0,
+        "<=100": 0,
+        ">100": 0
+      },
+      "scenario": "terminal-flood",
+      "verdict": "PASS",
+      "limits": {
+        "p95Ms": 26.67,
+        "jankPct": 5
+      }
+    },
+    {
+      "label": "drag-during-flood",
+      "startedAt": "2026-07-27T13:59:30.421Z",
+      "durationMs": 2429.6,
+      "frames": 144,
+      "estimatedHz": 60,
+      "budgetMs": 16.67,
+      "fps": 59.27,
+      "frameMs": {
+        "p50": 16.7,
+        "p95": 16.8,
+        "p99": 16.9,
+        "max": 16.9
+      },
+      "jank": {
+        "count": 0,
+        "pct": 0,
+        "worstMs": 0
+      },
+      "longTasks": {
+        "count": 0,
+        "totalMs": 0,
+        "maxMs": 0
+      },
+      "counters": {
+        "pty.frameLive": 21278,
+        "store.workspaceCommit": 98
+      },
+      "rates": {
+        "pty.frameLive": 8757.8,
+        "store.workspaceCommit": 40.3
+      },
+      "histogramMs": {
+        "<=8": 0,
+        "<=17": 144,
+        "<=25": 0,
+        "<=34": 0,
+        "<=50": 0,
+        "<=100": 0,
+        ">100": 0
+      },
+      "scenario": "drag-during-flood",
+      "verdict": "PASS",
+      "limits": {
+        "p95Ms": 26.67,
+        "jankPct": 5
+      }
+    },
+    {
+      "label": "resize-panel",
+      "startedAt": "2026-07-27T13:59:34.071Z",
+      "durationMs": 3135.7,
+      "frames": 188,
+      "estimatedHz": 60,
+      "budgetMs": 16.67,
+      "fps": 59.95,
+      "frameMs": {
+        "p50": 16.7,
+        "p95": 16.9,
+        "p99": 17,
+        "max": 17.2
+      },
+      "jank": {
+        "count": 0,
+        "pct": 0,
+        "worstMs": 0
+      },
+      "longTasks": {
+        "count": 0,
+        "totalMs": 0,
+        "maxMs": 0
+      },
+      "counters": {
+        "store.workspaceCommit": 5
+      },
+      "rates": {
+        "store.workspaceCommit": 1.6
+      },
+      "histogramMs": {
+        "<=8": 0,
+        "<=17": 187,
+        "<=25": 1,
+        "<=34": 0,
+        "<=50": 0,
+        "<=100": 0,
+        ">100": 0
+      },
+      "scenario": "resize-panel",
+      "verdict": "PASS",
+      "limits": {
+        "p95Ms": 26.67,
+        "jankPct": 5
+      }
+    },
+    {
+      "label": "cascade-churn",
+      "startedAt": "2026-07-27T13:59:38.442Z",
+      "durationMs": 6398.2,
+      "frames": 382,
+      "estimatedHz": 60,
+      "budgetMs": 16.67,
+      "fps": 59.7,
+      "frameMs": {
+        "p50": 16.7,
+        "p95": 16.9,
+        "p99": 17,
+        "max": 17.1
+      },
+      "jank": {
+        "count": 0,
+        "pct": 0,
+        "worstMs": 0
+      },
+      "longTasks": {
+        "count": 0,
+        "totalMs": 0,
+        "maxMs": 0
+      },
+      "counters": {
+        "store.workspaceCommit": 7
+      },
+      "rates": {
+        "store.workspaceCommit": 1.1
+      },
+      "histogramMs": {
+        "<=8": 0,
+        "<=17": 380,
+        "<=25": 2,
+        "<=34": 0,
+        "<=50": 0,
+        "<=100": 0,
+        ">100": 0
+      },
+      "scenario": "cascade-churn",
+      "verdict": "PASS",
+      "limits": {
+        "p95Ms": 26.67,
+        "jankPct": 5
+      }
+    },
+    {
+      "label": "palette-churn",
+      "startedAt": "2026-07-27T13:59:46.055Z",
+      "durationMs": 6006.3,
+      "frames": 359,
+      "estimatedHz": 60,
+      "budgetMs": 16.67,
+      "fps": 59.77,
+      "frameMs": {
+        "p50": 16.7,
+        "p95": 16.9,
+        "p99": 17,
+        "max": 17.1
+      },
+      "jank": {
+        "count": 0,
+        "pct": 0,
+        "worstMs": 0
+      },
+      "longTasks": {
+        "count": 0,
+        "totalMs": 0,
+        "maxMs": 0
+      },
+      "counters": {
+        "store.workspaceCommit": 22
+      },
+      "rates": {
+        "store.workspaceCommit": 3.7
+      },
+      "histogramMs": {
+        "<=8": 0,
+        "<=17": 358,
+        "<=25": 1,
+        "<=34": 0,
+        "<=50": 0,
+        "<=100": 0,
+        ">100": 0
+      },
+      "scenario": "palette-churn",
+      "verdict": "PASS",
+      "limits": {
+        "p95Ms": 26.67,
+        "jankPct": 5
+      }
+    },
+    {
+      "label": "glance-churn",
+      "startedAt": "2026-07-27T13:59:53.285Z",
+      "durationMs": 6424.3,
+      "frames": 385,
+      "estimatedHz": 60,
+      "budgetMs": 16.67,
+      "fps": 59.93,
+      "frameMs": {
+        "p50": 16.7,
+        "p95": 16.8,
+        "p99": 16.9,
+        "max": 17
+      },
+      "jank": {
+        "count": 0,
+        "pct": 0,
+        "worstMs": 0
+      },
+      "longTasks": {
+        "count": 0,
+        "totalMs": 0,
+        "maxMs": 0
+      },
+      "counters": {
+        "store.workspaceCommit": 9
+      },
+      "rates": {
+        "store.workspaceCommit": 1.4
+      },
+      "histogramMs": {
+        "<=8": 0,
+        "<=17": 385,
+        "<=25": 0,
+        "<=34": 0,
+        "<=50": 0,
+        "<=100": 0,
+        ">100": 0
+      },
+      "scenario": "glance-churn",
+      "verdict": "PASS",
+      "limits": {
+        "p95Ms": 26.67,
+        "jankPct": 5
+      }
+    },
+    {
+      "label": "webviews-idle",
+      "startedAt": "2026-07-27T14:00:04.723Z",
+      "durationMs": 6004.6,
+      "frames": 360,
+      "estimatedHz": 60,
+      "budgetMs": 16.67,
+      "fps": 59.95,
+      "frameMs": {
+        "p50": 16.7,
+        "p95": 16.8,
+        "p99": 17,
+        "max": 18.7
+      },
+      "jank": {
+        "count": 0,
+        "pct": 0,
+        "worstMs": 0
+      },
+      "longTasks": {
+        "count": 0,
+        "totalMs": 0,
+        "maxMs": 0
+      },
+      "counters": {},
+      "rates": {},
+      "histogramMs": {
+        "<=8": 0,
+        "<=17": 358,
+        "<=25": 2,
+        "<=34": 0,
+        "<=50": 0,
+        "<=100": 0,
+        ">100": 0
+      },
+      "scenario": "webviews-idle",
+      "verdict": "PASS",
+      "limits": {
+        "p95Ms": 26.67,
+        "jankPct": 5
+      }
+    },
+    {
+      "label": "drag-with-webviews",
+      "startedAt": "2026-07-27T14:00:15.740Z",
+      "durationMs": 3608.8,
+      "frames": 216,
+      "estimatedHz": 60,
+      "budgetMs": 16.67,
+      "fps": 59.85,
+      "frameMs": {
+        "p50": 16.7,
+        "p95": 16.9,
+        "p99": 17,
+        "max": 18.7
+      },
+      "jank": {
+        "count": 0,
+        "pct": 0,
+        "worstMs": 0
+      },
+      "longTasks": {
+        "count": 0,
+        "totalMs": 0,
+        "maxMs": 0
+      },
+      "counters": {
+        "store.workspaceCommit": 98,
+        "ipc.webviewSetBounds": 7
+      },
+      "rates": {
+        "store.workspaceCommit": 27.2,
+        "ipc.webviewSetBounds": 1.9
+      },
+      "histogramMs": {
+        "<=8": 0,
+        "<=17": 215,
+        "<=25": 1,
+        "<=34": 0,
+        "<=50": 0,
+        "<=100": 0,
+        ">100": 0
+      },
+      "scenario": "drag-with-webviews",
+      "verdict": "PASS",
+      "limits": {
+        "p95Ms": 26.67,
+        "jankPct": 5
+      }
+    },
+    {
+      "label": "resize-with-webviews",
+      "startedAt": "2026-07-27T14:00:24.354Z",
+      "durationMs": 3180.1,
+      "frames": 191,
+      "estimatedHz": 60,
+      "budgetMs": 16.67,
+      "fps": 60.06,
+      "frameMs": {
+        "p50": 16.7,
+        "p95": 16.9,
+        "p99": 16.9,
+        "max": 18.9
+      },
+      "jank": {
+        "count": 0,
+        "pct": 0,
+        "worstMs": 0
+      },
+      "longTasks": {
+        "count": 0,
+        "totalMs": 0,
+        "maxMs": 0
+      },
+      "counters": {
+        "store.workspaceCommit": 5,
+        "ipc.webviewSetBounds": 4
+      },
+      "rates": {
+        "store.workspaceCommit": 1.6,
+        "ipc.webviewSetBounds": 1.3
+      },
+      "histogramMs": {
+        "<=8": 0,
+        "<=17": 190,
+        "<=25": 1,
+        "<=34": 0,
+        "<=50": 0,
+        "<=100": 0,
+        ">100": 0
+      },
+      "scenario": "resize-with-webviews",
+      "verdict": "PASS",
+      "limits": {
+        "p95Ms": 26.67,
+        "jankPct": 5
+      }
+    },
+    {
+      "label": "idle-atmosphere",
+      "startedAt": "2026-07-27T14:00:31.052Z",
+      "durationMs": 6007.3,
+      "frames": 360,
+      "estimatedHz": 60,
+      "budgetMs": 16.67,
+      "fps": 59.93,
+      "frameMs": {
+        "p50": 16.7,
+        "p95": 16.9,
+        "p99": 17,
+        "max": 17.2
+      },
+      "jank": {
+        "count": 0,
+        "pct": 0,
+        "worstMs": 0
+      },
+      "longTasks": {
+        "count": 0,
+        "totalMs": 0,
+        "maxMs": 0
+      },
+      "counters": {},
+      "rates": {},
+      "histogramMs": {
+        "<=8": 0,
+        "<=17": 357,
+        "<=25": 3,
+        "<=34": 0,
+        "<=50": 0,
+        "<=100": 0,
+        ">100": 0
+      },
+      "scenario": "idle-atmosphere",
+      "verdict": "PASS",
+      "limits": {
+        "p95Ms": 26.67,
+        "jankPct": 5
+      }
+    },
+    {
+      "label": "drag-over-atmosphere",
+      "startedAt": "2026-07-27T14:00:40.578Z",
+      "durationMs": 3711.9,
+      "frames": 222,
+      "estimatedHz": 60,
+      "budgetMs": 16.67,
+      "fps": 59.81,
+      "frameMs": {
+        "p50": 16.7,
+        "p95": 16.8,
+        "p99": 16.9,
+        "max": 17.1
+      },
+      "jank": {
+        "count": 0,
+        "pct": 0,
+        "worstMs": 0
+      },
+      "longTasks": {
+        "count": 0,
+        "totalMs": 0,
+        "maxMs": 0
+      },
+      "counters": {
+        "store.workspaceCommit": 98
+      },
+      "rates": {
+        "store.workspaceCommit": 26.4
+      },
+      "histogramMs": {
+        "<=8": 0,
+        "<=17": 221,
+        "<=25": 1,
+        "<=34": 0,
+        "<=50": 0,
+        "<=100": 0,
+        ">100": 0
+      },
+      "scenario": "drag-over-atmosphere",
+      "verdict": "PASS",
+      "limits": {
+        "p95Ms": 26.67,
+        "jankPct": 5
+      }
+    },
+    {
+      "label": "quartet-atmosphere-stage",
+      "startedAt": "2026-07-27T14:00:47.834Z",
+      "durationMs": 6011.1,
+      "frames": 360,
+      "estimatedHz": 60,
+      "budgetMs": 16.67,
+      "fps": 59.89,
+      "frameMs": {
+        "p50": 16.7,
+        "p95": 16.9,
+        "p99": 16.9,
+        "max": 17.1
+      },
+      "jank": {
+        "count": 0,
+        "pct": 0,
+        "worstMs": 0
+      },
+      "longTasks": {
+        "count": 0,
+        "totalMs": 0,
+        "maxMs": 0
+      },
+      "counters": {},
+      "rates": {},
+      "histogramMs": {
+        "<=8": 0,
+        "<=17": 359,
+        "<=25": 1,
+        "<=34": 0,
+        "<=50": 0,
+        "<=100": 0,
+        ">100": 0
+      },
+      "scenario": "quartet-atmosphere-stage",
+      "verdict": "PASS",
+      "limits": {
+        "p95Ms": 26.67,
+        "jankPct": 5
+      }
+    },
+    {
+      "label": "webviews-over-atmosphere",
+      "startedAt": "2026-07-27T14:00:58.857Z",
+      "durationMs": 6005.6,
+      "frames": 361,
+      "estimatedHz": 60,
+      "budgetMs": 16.67,
+      "fps": 60.11,
+      "frameMs": {
+        "p50": 16.7,
+        "p95": 16.8,
+        "p99": 17,
+        "max": 17.1
+      },
+      "jank": {
+        "count": 0,
+        "pct": 0,
+        "worstMs": 0
+      },
+      "longTasks": {
+        "count": 0,
+        "totalMs": 0,
+        "maxMs": 0
+      },
+      "counters": {},
+      "rates": {},
+      "histogramMs": {
+        "<=8": 1,
+        "<=17": 359,
+        "<=25": 1,
+        "<=34": 0,
+        "<=50": 0,
+        "<=100": 0,
+        ">100": 0
+      },
+      "scenario": "webviews-over-atmosphere",
+      "verdict": "PASS",
+      "limits": {
+        "p95Ms": 26.67,
+        "jankPct": 5
+      }
+    },
+    {
+      "label": "drag-webviews-over-atmosphere",
+      "startedAt": "2026-07-27T14:01:09.868Z",
+      "durationMs": 3623.4,
+      "frames": 217,
+      "estimatedHz": 60,
+      "budgetMs": 16.67,
+      "fps": 59.89,
+      "frameMs": {
+        "p50": 16.7,
+        "p95": 16.8,
+        "p99": 16.9,
+        "max": 16.9
+      },
+      "jank": {
+        "count": 0,
+        "pct": 0,
+        "worstMs": 0
+      },
+      "longTasks": {
+        "count": 0,
+        "totalMs": 0,
+        "maxMs": 0
+      },
+      "counters": {
+        "store.workspaceCommit": 98,
+        "ipc.webviewSetBounds": 6
+      },
+      "rates": {
+        "store.workspaceCommit": 27,
+        "ipc.webviewSetBounds": 1.7
+      },
+      "histogramMs": {
+        "<=8": 0,
+        "<=17": 217,
+        "<=25": 0,
+        "<=34": 0,
+        "<=50": 0,
+        "<=100": 0,
+        ">100": 0
+      },
+      "scenario": "drag-webviews-over-atmosphere",
+      "verdict": "PASS",
+      "limits": {
+        "p95Ms": 26.67,
+        "jankPct": 5
+      }
+    }
+  ]
+}
