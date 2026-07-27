@@ -12,6 +12,7 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test",
     "perf": "node scripts/perf-harness.mjs",
+    "smoke:security": "node scripts/security-smoke.mjs",
     "perf:baseline": "node scripts/perf-harness.mjs --baseline",
     "smoke:cinema-veil": "node scripts/playwright-cinema-veil-smoke.mjs",
     "smoke:perf-snap": "node scripts/playwright-perf-snap-cascade-smoke.mjs",

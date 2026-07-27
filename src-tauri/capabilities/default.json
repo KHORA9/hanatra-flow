@@ -1,7 +1,7 @@
 {
   "identifier": "default",
-  "description": "Default capability for the main window",
-  "windows": ["main"],
+  "description": "Default capability for the main app webview. Scoped by webview label, not window, so the embedded child webviews in the same window inherit nothing.",
+  "webviews": ["main"],
   "permissions": [
     "core:default",
     "shell:allow-open",

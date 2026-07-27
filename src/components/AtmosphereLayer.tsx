@@ -1,5 +1,5 @@
-import { useEffect, useRef } from "react";
-import { convertFileSrc } from "@tauri-apps/api/core";
+import { useEffect, useRef, useState } from "react";
+import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import {
   atmosphereVideoActive,
   type AtmospherePrefs,
@@ -16,6 +16,30 @@ const IS_TAURI =
 export function AtmosphereLayer({ prefs }: { prefs: AtmospherePrefs }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const active = atmosphereVideoActive(prefs);
+  // The asset protocol scope is narrow by default; the operator's chosen file is
+  // granted per session, so wait for the grant before pointing <video> at it.
+  const [grantedPath, setGrantedPath] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!IS_TAURI) {
+      setGrantedPath(prefs.path || null);
+      return;
+    }
+    if (!active || !prefs.path) return;
+    let cancelled = false;
+    const path = prefs.path;
+    void invoke("cmd_allow_media_file", { path })
+      .then(() => {
+        if (!cancelled) setGrantedPath(path);
+      })
+      .catch((err) => {
+        console.warn("[flow] atmosphere media not permitted", path, err);
+        if (!cancelled) setGrantedPath(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [active, prefs.path]);
 
   useEffect(() => {
     const el = videoRef.current;
@@ -34,9 +58,11 @@ export function AtmosphereLayer({ prefs }: { prefs: AtmospherePrefs }) {
     play();
     document.addEventListener("visibilitychange", onVis);
     return () => document.removeEventListener("visibilitychange", onVis);
-  }, [active, prefs.path, prefs.volume, prefs.muted]);
+    // grantedPath gates the <video> mount, so the element only exists once granted.
+  }, [active, prefs.path, prefs.volume, prefs.muted, grantedPath]);
 
   if (!active || !prefs.path) return null;
+  if (grantedPath !== prefs.path) return null;
 
   let src = prefs.path;
   try {

@@ -18,6 +18,15 @@ export interface Message {
   created_at: string;
 }
 
+export interface SettingResponse {
+  key: string;
+  value: string | null;
+  /** True when the backend withheld the value because the key holds a credential. */
+  secret?: boolean;
+  /** Whether a non-empty value is stored — the only signal available for secrets. */
+  is_set?: boolean;
+}
+
 export interface ModelInfo {
   id: string;
   name: string;
@@ -137,9 +146,11 @@ export const api = {
   // Models
   getModels: () => request<{ models: ModelInfo[] }>("/models"),
 
-  // Settings (key-value, persisted in the SQLite settings table)
+  // Settings (key-value, persisted in the SQLite settings table).
+  // Credential keys (provider-key-*, *-token, *-secret) answer with value: null
+  // and is_set only — the backend never hands a stored credential back.
   getSetting: (key: string) =>
-    request<{ key: string; value: string | null }>(`/settings/${encodeURIComponent(key)}`),
+    request<SettingResponse>(`/settings/${encodeURIComponent(key)}`),
   saveSetting: (key: string, value: string) =>
     request<{ ok: boolean }>("/settings", {
       method: "POST",

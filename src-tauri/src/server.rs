@@ -2,7 +2,7 @@ use std::sync::Arc;
 use std::convert::Infallible;
 use axum::{
     extract::State,
-    http::StatusCode,
+    http::{header, HeaderValue, Method, StatusCode},
     response::sse::{Event, Sse},
     routing::{get, delete, post},
     Json, Router,
@@ -17,6 +17,51 @@ use crate::{db, router, pty};
 
 type SharedState = Arc<Mutex<AppState>>;
 
+/// Origins allowed to talk to the loopback plane. The packaged app runs from
+/// `tauri.localhost` (Windows) / `tauri://localhost` (macOS, Linux); the two
+/// localhost:1420 entries are the Vite dev server.
+///
+/// A browser will not let a random web page forge these, which is the realistic
+/// threat here: a visited site probing 127.0.0.1. It is *not* a defence against
+/// another process on the machine — that needs a per-session token (see
+/// SECURITY follow-up in the mission file).
+pub const ALLOWED_ORIGINS: &[&str] = &[
+    "http://tauri.localhost",
+    "https://tauri.localhost",
+    "tauri://localhost",
+    "http://localhost:1420",
+    "http://127.0.0.1:1420",
+];
+
+/// True when a request's `Origin` header may use the loopback API.
+/// Requests with no `Origin` at all are allowed: non-browser clients (and the
+/// WebView's own same-origin fetches) omit it, and blocking them would break
+/// the app without stopping an attacker who can set headers freely.
+pub fn origin_allowed(origin: Option<&str>) -> bool {
+    match origin {
+        None => true,
+        Some(value) => ALLOWED_ORIGINS.contains(&value),
+    }
+}
+
+fn cors_layer() -> CorsLayer {
+    let origins: Vec<HeaderValue> = ALLOWED_ORIGINS
+        .iter()
+        .filter_map(|o| HeaderValue::from_str(o).ok())
+        .collect();
+
+    CorsLayer::new()
+        .allow_origin(origins)
+        .allow_methods([
+            Method::GET,
+            Method::POST,
+            Method::PATCH,
+            Method::DELETE,
+            Method::OPTIONS,
+        ])
+        .allow_headers([header::CONTENT_TYPE])
+}
+
 pub async fn start_server(state: SharedState, port: u16) {
     let app = Router::new()
         .route("/api/v1/health", get(health_check))
@@ -28,21 +73,32 @@ pub async fn start_server(state: SharedState, port: u16) {
         .route("/api/v1/search", get(search_messages))
         .route("/api/v1/settings", post(save_setting))
         .route("/api/v1/settings/:key", get(load_setting))
-        .route("/api/v1/exec", post(exec_command))
         .route("/ws/terminal", get(pty::ws_terminal))
-        .layer(CorsLayer::permissive())
+        .layer(cors_layer())
         .with_state(state);
 
     let addr = format!("127.0.0.1:{}", port);
+
+    // A busy port must not take the process down: the window is already open and
+    // the UI degrades to "backend unreachable" rather than dying behind a panic.
+    let listener = match tokio::net::TcpListener::bind(&addr).await {
+        Ok(listener) => listener,
+        Err(e) => {
+            tracing::error!(
+                "API server could not bind {} ({}). Another HANATRA Flow instance may be running; \
+                 chat, terminals and persistence are unavailable in this window.",
+                addr,
+                e
+            );
+            return;
+        }
+    };
+
     tracing::info!("API server listening on {}", addr);
 
-    let listener = tokio::net::TcpListener::bind(&addr)
-        .await
-        .expect("Failed to bind API server");
-
-    axum::serve(listener, app)
-        .await
-        .expect("API server error");
+    if let Err(e) = axum::serve(listener, app).await {
+        tracing::error!("API server stopped: {}", e);
+    }
 }
 
 async fn health_check() -> Json<serde_json::Value> {
@@ -148,16 +204,47 @@ async fn provider_key_for_model(db: &sqlx::SqlitePool, model_id: &str) -> Option
     }
 }
 
+/// Settings keys whose values are credentials and must never leave the process
+/// over HTTP. They stay readable inside the backend (see `provider_key_for_model`),
+/// which is the only place that needs the plaintext.
+pub fn is_secret_setting_key(key: &str) -> bool {
+    let key = key.to_ascii_lowercase();
+    key.starts_with("provider-key-")
+        || key.ends_with("-api-key")
+        || key.ends_with("-secret")
+        || key.ends_with("-token")
+}
+
 /// GET /api/v1/settings/:key
+///
+/// Secret keys answer with `value: null` plus `is_set`, so the UI can show
+/// "configured" without ever holding the credential.
 async fn load_setting(
     State(state): State<SharedState>,
     axum::extract::Path(key): axum::extract::Path<String>,
 ) -> Result<Json<serde_json::Value>, StatusCode> {
     let state = state.lock().await;
-    match db::load_setting(&state.db, &key).await {
-        Ok(value) => Ok(Json(json!({ "key": key, "value": value }))),
-        Err(_) => Err(StatusCode::INTERNAL_SERVER_ERROR),
+    let value = db::load_setting(&state.db, &key)
+        .await
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+
+    if is_secret_setting_key(&key) {
+        let is_set = value.map(|v| !v.trim().is_empty()).unwrap_or(false);
+        return Ok(Json(json!({
+            "key": key,
+            "value": null,
+            "secret": true,
+            "is_set": is_set,
+        })));
     }
+
+    let is_set = value.as_ref().map(|v| !v.is_empty()).unwrap_or(false);
+    Ok(Json(json!({
+        "key": key,
+        "value": value,
+        "secret": false,
+        "is_set": is_set,
+    })))
 }
 
 /// POST /api/v1/settings  { key, value }
@@ -270,30 +357,44 @@ async fn stream_chat(
     Sse::new(stream)
 }
 
-/// Execute a shell command and return output
-async fn exec_command(
-    Json(body): Json<serde_json::Value>,
-) -> Result<Json<serde_json::Value>, StatusCode> {
-    let command = body["command"].as_str().unwrap_or("");
-    let cwd = body["cwd"].as_str().unwrap_or(".");
+// `POST /api/v1/exec` (unauthenticated `cmd /C` with a caller-chosen cwd) was
+// removed 2026-07-27. It had no frontend caller; interactive commands go through
+// the PTY WebSocket, which at least belongs to a visible terminal panel.
 
-    if command.is_empty() {
-        return Ok(Json(json!({ "stdout": "", "stderr": "", "code": 0 })));
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn provider_keys_are_secret() {
+        assert!(is_secret_setting_key("provider-key-openai"));
+        assert!(is_secret_setting_key("provider-key-anthropic"));
+        assert!(is_secret_setting_key("PROVIDER-KEY-DEEPSEEK"));
+        assert!(is_secret_setting_key("groq-api-key"));
+        assert!(is_secret_setting_key("github-token"));
+        assert!(is_secret_setting_key("webhook-secret"));
     }
 
-    let output = tokio::process::Command::new("cmd")
-        .args(["/C", command])
-        .current_dir(cwd)
-        .output()
-        .await
-        .map_err(|e| {
-            tracing::error!("Exec error: {}", e);
-            StatusCode::INTERNAL_SERVER_ERROR
-        })?;
+    #[test]
+    fn workspace_keys_are_not_secret() {
+        for key in [
+            "workspace-layout",
+            "workspace-scenes",
+            "workspace-atmosphere",
+            "terminal-cwd",
+            "tool-overrides",
+        ] {
+            assert!(!is_secret_setting_key(key), "{key} must stay readable");
+        }
+    }
 
-    let stdout = String::from_utf8_lossy(&output.stdout).to_string();
-    let stderr = String::from_utf8_lossy(&output.stderr).to_string();
-    let code = output.status.code().unwrap_or(-1);
-
-    Ok(Json(json!({ "stdout": stdout, "stderr": stderr, "code": code })))
+    #[test]
+    fn only_app_origins_are_allowed() {
+        assert!(origin_allowed(None));
+        assert!(origin_allowed(Some("http://tauri.localhost")));
+        assert!(origin_allowed(Some("http://localhost:1420")));
+        assert!(!origin_allowed(Some("https://evil.example")));
+        assert!(!origin_allowed(Some("http://tauri.localhost.evil.example")));
+        assert!(!origin_allowed(Some("null")));
+    }
 }

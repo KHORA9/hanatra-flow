@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod db;
+mod media;
 mod models;
 mod pty;
 mod router;
@@ -72,6 +73,7 @@ async fn main() {
             webview::cmd_webview_close,
             webview::cmd_webview_focus,
             webview::cmd_which,
+            media::cmd_allow_media_file,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
@@ -177,11 +179,16 @@ async fn cmd_save_settings(
         .map_err(|e| e.to_string())
 }
 
+/// Credentials are write-only from the UI's point of view: the backend reads them
+/// when routing a chat request, nothing hands them back out over IPC.
 #[tauri::command]
 async fn cmd_load_settings(
     state: tauri::State<'_, Arc<Mutex<AppState>>>,
     key: String,
 ) -> Result<Option<String>, String> {
+    if server::is_secret_setting_key(&key) {
+        return Err("secret settings are write-only".to_string());
+    }
     let state = state.lock().await;
     db::load_setting(&state.db, &key)
         .await

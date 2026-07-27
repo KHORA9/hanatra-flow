@@ -16,6 +16,19 @@ use tauri::{
 // Updates use atomic set_bounds (not separate set_position + set_size) so the
 // WebView2 controller and child HWND stay in sync.
 
+/// Child webviews exist to embed web apps. Any other scheme — `file:`, `data:`,
+/// `javascript:`, a custom protocol — would let a panel URL reach local files or
+/// the app's own privileged origin, so only http(s) is accepted.
+fn parse_web_url(url: &str) -> Result<tauri::Url, String> {
+    let parsed = url
+        .parse::<tauri::Url>()
+        .map_err(|e| format!("invalid url: {e}"))?;
+    match parsed.scheme() {
+        "http" | "https" => Ok(parsed),
+        other => Err(format!("blocked url scheme: {other}")),
+    }
+}
+
 fn physical_rect(x: f64, y: f64, width: f64, height: f64) -> Rect {
     Rect {
         position: Position::Physical(PhysicalPosition::new(x.round() as i32, y.round() as i32)),
@@ -82,9 +95,7 @@ pub async fn cmd_webview_open(
         .get_window("main")
         .ok_or_else(|| "main window not found".to_string())?;
 
-    let parsed = url
-        .parse::<tauri::Url>()
-        .map_err(|e| format!("invalid url: {e}"))?;
+    let parsed = parse_web_url(&url)?;
 
     let builder = WebviewBuilder::new(label.clone(), WebviewUrl::External(parsed));
 
@@ -142,10 +153,8 @@ pub async fn cmd_webview_navigate(
     label: String,
     url: String,
 ) -> Result<(), String> {
+    let parsed = parse_web_url(&url)?;
     if let Some(wv) = app.get_webview(&label) {
-        let parsed = url
-            .parse::<tauri::Url>()
-            .map_err(|e| format!("invalid url: {e}"))?;
         wv.navigate(parsed).map_err(|e| e.to_string())?;
     }
     Ok(())

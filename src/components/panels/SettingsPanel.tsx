@@ -67,6 +67,7 @@ const PROVIDERS = [
 ];
 
 type Status = "empty" | "saved" | "saving";
+type KeyState = { draft: string; isSet: boolean; status: Status };
 type PathStatus = "checking" | "found" | "missing" | "skipped";
 
 const IS_TAURI =
@@ -78,9 +79,11 @@ export function SettingsPanelContent() {
   const toLayoutSnapshot = useWorkspaceStore((s) => s.toLayoutSnapshot);
   const atmosphere = useWorkspaceStore((s) => s.atmosphere);
   const setAtmosphere = useWorkspaceStore((s) => s.setAtmosphere);
-  const [keys, setKeys] = useState<Record<string, { value: string; status: Status }>>(() => {
-    const initial: Record<string, { value: string; status: Status }> = {};
-    PROVIDERS.forEach((p) => { initial[p.id] = { value: "", status: "empty" }; });
+  // Keys are write-only: the backend reports whether one is stored, never the
+  // value, so `draft` is always a fresh entry that replaces what is on disk.
+  const [keys, setKeys] = useState<Record<string, KeyState>>(() => {
+    const initial: Record<string, KeyState> = {};
+    PROVIDERS.forEach((p) => { initial[p.id] = { draft: "", isSet: false, status: "empty" }; });
     return initial;
   });
   const [loading, setLoading] = useState(true);
@@ -112,13 +115,13 @@ export function SettingsPanelContent() {
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const loaded: Record<string, { value: string; status: Status }> = {};
+      const loaded: Record<string, KeyState> = {};
       for (const p of PROVIDERS) {
         try {
-          const { value } = await api.getSetting(`provider-key-${p.id}`);
-          loaded[p.id] = { value: value || "", status: value ? "saved" : "empty" };
+          const { is_set } = await api.getSetting(`provider-key-${p.id}`);
+          loaded[p.id] = { draft: "", isSet: !!is_set, status: is_set ? "saved" : "empty" };
         } catch {
-          loaded[p.id] = { value: "", status: "empty" };
+          loaded[p.id] = { draft: "", isSet: false, status: "empty" };
         }
       }
       let cwdVal = "";
@@ -265,12 +268,13 @@ export function SettingsPanelContent() {
   };
 
   const saveKey = async (id: string, value: string) => {
-    setKeys((prev) => ({ ...prev, [id]: { value, status: "saving" } }));
+    setKeys((prev) => ({ ...prev, [id]: { draft: value, isSet: prev[id]?.isSet ?? false, status: "saving" } }));
     try {
       await api.saveSetting(`provider-key-${id}`, value);
-      setKeys((prev) => ({ ...prev, [id]: { value, status: "saved" } }));
+      // Clear the draft on success so the plaintext key stops living in the DOM.
+      setKeys((prev) => ({ ...prev, [id]: { draft: "", isSet: true, status: "saved" } }));
     } catch {
-      setKeys((prev) => ({ ...prev, [id]: { value, status: "empty" } }));
+      setKeys((prev) => ({ ...prev, [id]: { draft: value, isSet: prev[id]?.isSet ?? false, status: "empty" } }));
     }
   };
 
@@ -560,7 +564,8 @@ export function SettingsPanelContent() {
       <div className="mb-4">
         <h3 className="text-[13px] font-medium text-[#e8e6e3]">API Keys</h3>
         <p className="mt-0.5 text-[11px] text-[#4a4854]">
-          Stored securely on your machine. Used by the chat panel to route messages.
+          Stored on this machine and used by the chat panel to route messages.
+          Write-only — a saved key is never displayed again, only replaced.
         </p>
       </div>
 
@@ -571,7 +576,7 @@ export function SettingsPanelContent() {
       ) : (
         <div className="space-y-3">
           {PROVIDERS.map((p) => {
-            const state = keys[p.id] || { value: "", status: "empty" as Status };
+            const state: KeyState = keys[p.id] || { draft: "", isSet: false, status: "empty" };
             return (
               <div key={p.id} className="rounded-lg bg-white/[0.02] p-3">
                 <div className="mb-2 flex items-center justify-between">
@@ -580,23 +585,33 @@ export function SettingsPanelContent() {
                     <span className="text-[12px] text-[#e8e6e3]">{p.name}</span>
                     <span className="text-[10px] text-[#4a4854]">{p.models}</span>
                   </div>
-                  {state.status === "saved" && <Check size={11} className="text-emerald-400/70" />}
-                  {state.status === "saving" && <Loader2 size={11} className="animate-spin text-[#7a7880]" />}
+                  <div className="flex items-center gap-1.5">
+                    {state.isSet && (
+                      <span className="text-[10px] text-[#4a4854]">stored</span>
+                    )}
+                    {state.isSet && <Check size={11} className="text-emerald-400/70" />}
+                    {state.status === "saving" && <Loader2 size={11} className="animate-spin text-[#7a7880]" />}
+                  </div>
                 </div>
                 <div className="flex gap-2">
                   <input
                     type="password"
-                    value={state.value}
-                    onChange={(e) => setKeys((prev) => ({ ...prev, [p.id]: { value: e.target.value, status: "empty" } }))}
-                    placeholder={p.env}
+                    value={state.draft}
+                    onChange={(e) =>
+                      setKeys((prev) => ({
+                        ...prev,
+                        [p.id]: { draft: e.target.value, isSet: prev[p.id]?.isSet ?? false, status: "empty" },
+                      }))
+                    }
+                    placeholder={state.isSet ? "•••••••• — paste a new key to replace" : p.env}
                     className="flex-1 rounded-md bg-white/[0.03] px-2.5 py-1.5 text-[11px] text-[#e8e6e3] placeholder:text-[#4a4854]/50 focus:outline-none focus:ring-1 focus:ring-indigo-500/20"
                   />
                   <button
-                    onClick={() => saveKey(p.id, state.value)}
-                    disabled={!state.value || state.status === "saving"}
+                    onClick={() => saveKey(p.id, state.draft)}
+                    disabled={!state.draft || state.status === "saving"}
                     className="rounded-md bg-indigo-500/10 px-2.5 py-1.5 text-[11px] text-indigo-400/80 transition-colors hover:bg-indigo-500/20 disabled:opacity-30"
                   >
-                    Save
+                    {state.isSet ? "Replace" : "Save"}
                   </button>
                 </div>
               </div>

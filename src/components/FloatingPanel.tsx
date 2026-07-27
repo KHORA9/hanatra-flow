@@ -30,6 +30,7 @@ import { WebviewPanelContent } from "@/components/panels/WebviewPanel";
 import { ResearchPanelContent } from "@/components/panels/ResearchPanel";
 import { SettingsPanelContent } from "@/components/panels/SettingsPanel";
 import { LauncherPanelContent } from "@/components/panels/LauncherPanel";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { SiphonTabStrip } from "@/components/SiphonTabStrip";
 import {
   getMotionPresets,
@@ -393,6 +394,7 @@ function FloatingPanelImpl({ panel }: { panel: PanelState }) {
             : undefined
         }
       >
+        <ErrorBoundary label={panel.title || panel.type}>
         {panel.type === "terminal" && (
           <TerminalPanelContent
             cmd={panel.meta?.cmd}
@@ -413,6 +415,7 @@ function FloatingPanelImpl({ panel }: { panel: PanelState }) {
         {panel.type === "research" && <ResearchPanelContent />}
         {panel.type === "settings" && <SettingsPanelContent />}
         {panel.type === "launcher" && <LauncherPanelContent />}
+        </ErrorBoundary>
       </div>
 
       {/* Resize handle */}

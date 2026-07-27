@@ -1,7 +1,8 @@
 use axum::{
     extract::ws::{Message, WebSocket, WebSocketUpgrade},
     extract::Query,
-    response::Response,
+    http::{HeaderMap, StatusCode},
+    response::{IntoResponse, Response},
 };
 use portable_pty::{native_pty_system, CommandBuilder, PtySize};
 use std::collections::HashMap;
@@ -13,7 +14,27 @@ use tokio::sync::mpsc;
 /// inside the shell so scattered agents open ready-to-use, not as a bare prompt.
 /// An optional `?cwd=` query sets the shell's starting working directory so
 /// terminals open in the user's project instead of the process default.
-pub async fn ws_terminal(ws: WebSocketUpgrade, Query(params): Query<HashMap<String, String>>) -> Response {
+///
+/// This endpoint hands out a real shell, and WebSocket upgrades are exempt from
+/// CORS — a page in any browser could otherwise open it. Browsers do send a
+/// truthful `Origin` on upgrades, so the allow-list closes that path.
+pub async fn ws_terminal(
+    ws: WebSocketUpgrade,
+    headers: HeaderMap,
+    Query(params): Query<HashMap<String, String>>,
+) -> Response {
+    let origin = headers
+        .get(axum::http::header::ORIGIN)
+        .and_then(|v| v.to_str().ok());
+
+    if !crate::server::origin_allowed(origin) {
+        tracing::warn!(
+            "rejected terminal WebSocket upgrade from origin {:?}",
+            origin
+        );
+        return (StatusCode::FORBIDDEN, "origin not allowed").into_response();
+    }
+
     let launch = params.get("cmd").filter(|c| !c.is_empty()).cloned();
     let cwd = params.get("cwd").filter(|c| !c.is_empty()).cloned();
     ws.on_upgrade(move |socket| handle_terminal_socket(socket, launch, cwd))
