@@ -3,6 +3,7 @@
  * Does not start Flow. Evidence → evidence/edge-snap-feel-2026-07-23/
  */
 import { chromium } from "playwright";
+import { bindSessionFromPage, getSetting as apiGetSetting, saveSetting as apiSaveSetting, waitForHealth, authHeaders, currentSessionToken } from "./lib/loopback-api.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -28,18 +29,11 @@ function verdict(name, status, detail = "") {
 }
 
 async function getSetting(key) {
-  const r = await fetch(`${API}/settings/${encodeURIComponent(key)}`);
-  if (!r.ok) throw new Error(`GET settings/${key} ${r.status}`);
-  return (await r.json()).value;
+  return apiGetSetting(API, key);
 }
 
 async function saveSetting(key, value) {
-  const r = await fetch(`${API}/settings`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ key, value }),
-  });
-  if (!r.ok) throw new Error(`POST settings ${r.status}`);
+  return apiSaveSetting(API, key, value);
 }
 
 async function waitLayout(pred, ms = 6000) {
@@ -120,7 +114,21 @@ async function dragTo(page, from, to, opts = {}) {
 async function main() {
   fs.mkdirSync(EVIDENCE, { recursive: true });
 
-  const health = await fetch(`${API}/health`).then((r) => r.json());
+  const browser = await chromium.connectOverCDP(CDP);
+  const context = browser.contexts()[0];
+  if (!context) {
+    verdict("cdp", "FAIL", "no browser context");
+    process.exit(1);
+  }
+  const page =
+    context.pages().find((p) => /localhost:1420|tauri:\/\//.test(p.url())) ||
+    context.pages()[0];
+  if (!page) {
+    verdict("cdp", "FAIL", "no Flow page");
+    process.exit(1);
+  }
+  await bindSessionFromPage(page);
+  const health = await waitForHealth(API, 20000).catch(() => null);
   if (health?.status !== "ok") {
     verdict("health", "FAIL", JSON.stringify(health));
     process.exit(1);
@@ -136,19 +144,6 @@ async function main() {
     `prior=${priorSnap ?? "null(default-on)"} → 1`
   );
 
-  const browser = await chromium.connectOverCDP(CDP);
-  const context = browser.contexts()[0];
-  if (!context) {
-    verdict("cdp", "FAIL", "no browser context");
-    process.exit(1);
-  }
-  const page =
-    context.pages().find((p) => /localhost:1420|tauri:\/\//.test(p.url())) ||
-    context.pages()[0];
-  if (!page) {
-    verdict("cdp", "FAIL", "no Flow page");
-    process.exit(1);
-  }
   await page.bringToFront().catch(() => {});
   verdict("cdp", "PASS", page.url());
 

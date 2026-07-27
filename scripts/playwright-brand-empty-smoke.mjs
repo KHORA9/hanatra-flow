@@ -8,6 +8,7 @@
  * - Chrome prune: launcher/settings/research dropped on brand-empty
  */
 import { chromium } from "playwright";
+import { bindSessionFromPage, getSetting as apiGetSetting, saveSetting as apiSaveSetting, waitForHealth, authHeaders, currentSessionToken } from "./lib/loopback-api.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -33,18 +34,11 @@ function soft(name, detail = "") {
 }
 
 async function getSetting(key) {
-  const r = await fetch(`${API}/settings/${encodeURIComponent(key)}`);
-  if (!r.ok) throw new Error(`GET settings/${key} ${r.status}`);
-  return (await r.json()).value;
+  return apiGetSetting(API, key);
 }
 
 async function saveSetting(key, value) {
-  const r = await fetch(`${API}/settings`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ key, value }),
-  });
-  if (!r.ok) throw new Error(`POST settings ${r.status}`);
+  return apiSaveSetting(API, key, value);
 }
 
 async function waitLayout(pred, ms = 8000) {
@@ -235,10 +229,6 @@ async function shot(page, name) {
 async function main() {
   fs.mkdirSync(EVIDENCE, { recursive: true });
 
-  const health = await fetch(`${API}/health`).then((r) => r.json());
-  if (health?.status === "ok") pass("health", JSON.stringify(health));
-  else fail("health", JSON.stringify(health));
-
   const browser = await chromium.connectOverCDP(CDP);
   const context = browser.contexts()[0];
   if (!context) {
@@ -252,6 +242,10 @@ async function main() {
     fail("cdp", "no Flow page");
     process.exit(1);
   }
+  await bindSessionFromPage(page);
+  const health = await waitForHealth(API, 20000).catch(() => null);
+  if (health?.status === "ok") pass("health", JSON.stringify(health));
+  else fail("health", JSON.stringify(health));
   pass("cdp", page.url());
   await page.bringToFront().catch(() => {});
 

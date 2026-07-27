@@ -10,6 +10,7 @@
  *   node scripts/playwright-perf-snap-cascade-smoke.mjs
  */
 import { chromium } from "playwright";
+import { bindSessionFromPage, getSetting as apiGetSetting, saveSetting as apiSaveSetting, waitForHealth, authHeaders, currentSessionToken } from "./lib/loopback-api.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -38,32 +39,19 @@ function soft(name, detail = "") {
 }
 
 async function getSetting(key) {
-  const r = await fetch(`${API}/settings/${encodeURIComponent(key)}`);
-  if (!r.ok) throw new Error(`GET settings/${key} ${r.status}`);
-  return (await r.json()).value;
+  return apiGetSetting(API, key);
 }
 
 async function saveSetting(key, value) {
-  const r = await fetch(`${API}/settings`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ key, value }),
-  });
-  if (!r.ok) throw new Error(`POST settings ${r.status}: ${await r.text()}`);
+  return apiSaveSetting(API, key, value);
 }
 
 async function waitHealth(ms = 15000) {
-  const t0 = Date.now();
-  while (Date.now() - t0 < ms) {
-    try {
-      const r = await fetch(`${API}/health`);
-      if (r.ok) return await r.json();
-    } catch {
-      /* retry */
-    }
-    await new Promise((r) => setTimeout(r, 800));
+  try {
+    return await waitForHealth(API, ms);
+  } catch {
+    return null;
   }
-  return null;
 }
 
 async function waitCdp(ms = 15000) {
@@ -89,6 +77,7 @@ async function connectPage() {
       return u.includes("localhost:1420") || u.includes("127.0.0.1:1420") || u.includes("tauri.localhost");
     }) || contexts[0]?.pages()[0];
   if (!page) throw new Error("no Flow page in CDP");
+  await bindSessionFromPage(page);
   return { browser, page };
 }
 
@@ -149,13 +138,6 @@ async function main() {
       pass("mp4-exists");
     }
 
-    const health = await waitHealth();
-    if (!health) {
-      fail("health", "API not up on :19473 — start Flow first");
-      return;
-    }
-    pass("health", JSON.stringify(health));
-
     const cdpInfo = await waitCdp();
     if (!cdpInfo) {
       fail("cdp", "CDP :9222 not reachable");
@@ -163,11 +145,19 @@ async function main() {
     }
     pass("cdp", cdpInfo.Browser || "ok");
 
+    const { browser: cdpBrowser, page } = await connectPage();
+    browser = cdpBrowser;
+
+    const health = await waitHealth();
+    if (!health) {
+      fail("health", "API not up on :19473 — start Flow first");
+      return;
+    }
+    pass("health", JSON.stringify(health));
+
     priorAtmosphere = await getSetting("workspace-atmosphere");
     priorLayout = await getSetting("workspace-layout");
 
-    const { browser: cdpBrowser, page } = await connectPage();
-    browser = cdpBrowser;
     pass("cdp-page", page.url());
 
     // Best-effort restore usable viewport (Flow may be minimized → 72×16 CSS).

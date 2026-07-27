@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import "@xterm/xterm/css/xterm.css";
-import { api } from "@/lib/api";
+import { api, sessionTokenQuery } from "@/lib/api";
 import { perfCount } from "@/lib/perf-probe";
 
 const WS_URL = "ws://127.0.0.1:19473/ws/terminal";
@@ -98,6 +98,7 @@ export function TerminalPanelContent({
 
     // Read the user's default working directory, then connect to the PTY so
     // the shell starts in their project instead of the process default.
+    // WebSocket cannot set Authorization headers — pass the session token as ?token=.
     (async () => {
       let cwd = "";
       try {
@@ -108,11 +109,23 @@ export function TerminalPanelContent({
       }
       if (disposed) return;
 
+      let tokenQs = "";
+      try {
+        tokenQs = await sessionTokenQuery();
+      } catch {
+        term.write(
+          "\x1b[31m[session token unavailable — is the Tauri backend running?]\x1b[0m\r\n"
+        );
+        return;
+      }
+      if (disposed) return;
+
       const params = new URLSearchParams();
       if (cmd) params.set("cmd", cmd);
       if (cwd) params.set("cwd", cwd);
-      const qs = params.toString();
-      const socket = new WebSocket(qs ? `${WS_URL}?${qs}` : WS_URL);
+      const rest = params.toString();
+      const qs = rest ? `${tokenQs}&${rest}` : tokenQs;
+      const socket = new WebSocket(`${WS_URL}?${qs}`);
       ws = socket;
 
       socket.onopen = () => sendSize();

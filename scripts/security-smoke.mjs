@@ -1,5 +1,6 @@
 /**
- * Security smoke — asserts the hardening of 2026-07-27 holds at runtime.
+ * Security smoke — asserts the hardening of 2026-07-27 holds at runtime,
+ * plus P3-A loopback session token (2026-07-27).
  *
  * Frame timing and correctness smokes cannot see any of this: CSP, the asset
  * protocol scope and the loopback surface only exist in a real packaged window.
@@ -7,21 +8,52 @@
  * Launch Flow with CDP enabled, then run this:
  *
  *   $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS="--remote-debugging-port=9222 --remote-allow-origins=*"
- *   .\target\release\hanatra-flow.exe
+ *   .\src-tauri\target\release\hanatra-flow.exe
  *   node scripts/security-smoke.mjs
  *
  * Exits non-zero on the first failed assertion.
  */
 import { chromium } from "playwright";
+import { spawnSync } from "node:child_process";
+import {
+  authHeaders,
+  bindSessionFromPage,
+  currentSessionToken,
+} from "./lib/loopback-api.mjs";
 
 const CDP = process.env.FLOW_CDP_URL || "http://127.0.0.1:9222";
 const API = "http://127.0.0.1:19473/api/v1";
 const WS = "ws://127.0.0.1:19473/ws/terminal";
+const WS_HTTP = "http://127.0.0.1:19473/ws/terminal";
 
 const results = [];
 function check(name, pass, detail = "") {
   results.push({ name, pass, detail });
   console.log(`${pass ? "PASS" : "FAIL"}  ${name}${detail ? ` — ${detail}` : ""}`);
+}
+
+/** Probe a WS upgrade with curl — Node fetch rejects Upgrade headers. */
+function curlWsStatus(extraHeaders = [], url = WS_HTTP) {
+  const args = [
+    "-sS",
+    "-o",
+    "NUL",
+    "-w",
+    "%{http_code}",
+    "-H",
+    "Upgrade: websocket",
+    "-H",
+    "Connection: Upgrade",
+    "-H",
+    "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==",
+    "-H",
+    "Sec-WebSocket-Version: 13",
+    ...extraHeaders.flatMap((h) => ["-H", h]),
+    url,
+  ];
+  const r = spawnSync("curl.exe", args, { encoding: "utf8" });
+  if (r.error) throw r.error;
+  return (r.stdout || "").trim();
 }
 
 async function main() {
@@ -36,6 +68,53 @@ async function main() {
   }
   if (!page) throw new Error("no Flow page found over CDP");
 
+  await bindSessionFromPage(page);
+  const token = currentSessionToken();
+  check("session token handed out over IPC", token.length >= 32, `len=${token.length}`);
+
+  // ---- External process (no IPC) must be rejected -----------------------
+  const noTokenHealth = await fetch(`${API}/health`);
+  check(
+    "external /health without token → 401",
+    noTokenHealth.status === 401,
+    `status ${noTokenHealth.status}`
+  );
+
+  const badTokenHealth = await fetch(`${API}/health`, {
+    headers: authHeaders("00000000000000000000000000000000"),
+  });
+  check(
+    "external /health with wrong token → 401",
+    badTokenHealth.status === 401,
+    `status ${badTokenHealth.status}`
+  );
+
+  const withTokenHealth = await fetch(`${API}/health`, {
+    headers: authHeaders(token),
+  });
+  check(
+    "external /health with session token → 200",
+    withTokenHealth.status === 200,
+    `status ${withTokenHealth.status}`
+  );
+
+  const noTokenWs = curlWsStatus(["Origin: http://tauri.localhost"]);
+  check(
+    "WS upgrade without token → 401",
+    noTokenWs === "401",
+    `status ${noTokenWs}`
+  );
+
+  const foreignOrigin = curlWsStatus(
+    ["Origin: https://evil.example"],
+    `${WS_HTTP}?token=${encodeURIComponent(token)}`
+  );
+  check(
+    "WS upgrade with token but foreign Origin → 403",
+    foreignOrigin === "403",
+    `status ${foreignOrigin}`
+  );
+
   // ---- CSP: collect violations from document start ------------------------
   // Installed before a reload so a policy that breaks the app's own startup
   // (fonts, xterm styles, the asset video) shows up rather than being missed.
@@ -47,6 +126,9 @@ async function main() {
   });
   await page.reload({ waitUntil: "load" });
   await page.waitForTimeout(4000); // hydrate layout, mount panels, start video
+
+  // Token is process-lifetime; re-bind after reload is fine (same value).
+  await bindSessionFromPage(page);
 
   const startupViolations = await page.evaluate(() => window.__cspViolations || []);
   check(
@@ -92,12 +174,17 @@ async function main() {
   });
   check("outbound fetch to a foreign host is blocked", exfil.startsWith("blocked"), exfil);
 
-  // ---- Loopback API surface ----------------------------------------------
+  // ---- Loopback API surface (authenticated via app's own token) ---------
   const exec = await page.evaluate(async (api) => {
+    const invoke = window.__TAURI_INTERNALS__.invoke;
+    const token = await invoke("cmd_api_token");
     try {
       const res = await fetch(`${api}/exec`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
         body: JSON.stringify({ command: "whoami", cwd: "." }),
       });
       return { status: res.status, body: (await res.text()).slice(0, 120) };
@@ -112,7 +199,11 @@ async function main() {
   );
 
   const secret = await page.evaluate(async (api) => {
-    const res = await fetch(`${api}/settings/provider-key-openai`);
+    const invoke = window.__TAURI_INTERNALS__.invoke;
+    const token = await invoke("cmd_api_token");
+    const res = await fetch(`${api}/settings/provider-key-openai`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
     return { status: res.status, json: await res.json() };
   }, API);
   check(
@@ -122,7 +213,11 @@ async function main() {
   );
 
   const normal = await page.evaluate(async (api) => {
-    const res = await fetch(`${api}/settings/workspace-atmosphere`);
+    const invoke = window.__TAURI_INTERNALS__.invoke;
+    const token = await invoke("cmd_api_token");
+    const res = await fetch(`${api}/settings/workspace-atmosphere`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
     return await res.json();
   }, API);
   check(
@@ -131,11 +226,13 @@ async function main() {
     `is_set=${normal?.is_set}`
   );
 
-  // The app's own origin must still reach the terminal socket.
+  // The app's own origin + token must still reach the terminal socket.
   const wsOwnOrigin = await page.evaluate(
     (ws) =>
-      new Promise((resolve) => {
-        const sock = new WebSocket(ws);
+      new Promise(async (resolve) => {
+        const invoke = window.__TAURI_INTERNALS__.invoke;
+        const token = await invoke("cmd_api_token");
+        const sock = new WebSocket(`${ws}?token=${encodeURIComponent(token)}`);
         const done = (v) => {
           try {
             sock.close();
@@ -148,7 +245,7 @@ async function main() {
       }),
     WS
   );
-  check("terminal WebSocket still accepts the app origin", wsOwnOrigin === "open", wsOwnOrigin);
+  check("terminal WebSocket still accepts the app origin + token", wsOwnOrigin === "open", wsOwnOrigin);
 
   // ---- Asset protocol: atmosphere video still plays -----------------------
   const media = await page.evaluate(async () => {

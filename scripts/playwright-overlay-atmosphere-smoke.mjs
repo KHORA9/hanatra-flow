@@ -9,6 +9,7 @@
  * 5) evidence under evidence/overlay-atmosphere-smoke-2026-07-22/
  */
 import { chromium } from "playwright";
+import { bindSessionFromPage, getSetting as apiGetSetting, saveSetting as apiSaveSetting, waitForHealth, authHeaders, currentSessionToken } from "./lib/loopback-api.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -43,35 +44,19 @@ function soft(name, detail = "") {
 }
 
 async function getSetting(key) {
-  const r = await fetch(`${API}/settings/${encodeURIComponent(key)}`);
-  if (!r.ok) throw new Error(`GET settings/${key} ${r.status}`);
-  return (await r.json()).value;
+  return apiGetSetting(API, key);
 }
 
 async function saveSetting(key, value) {
-  const r = await fetch(`${API}/settings`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ key, value }),
-  });
-  if (!r.ok) throw new Error(`POST settings ${r.status}: ${await r.text()}`);
+  return apiSaveSetting(API, key, value);
 }
 
 async function waitHealth(ms = 180000) {
-  const t0 = Date.now();
-  while (Date.now() - t0 < ms) {
-    try {
-      const r = await fetch(`${API}/health`);
-      if (r.ok) {
-        const body = await r.json();
-        return body;
-      }
-    } catch {
-      /* retry */
-    }
-    await new Promise((r) => setTimeout(r, 1500));
+  try {
+    return await waitForHealth(API, ms);
+  } catch {
+    return null;
   }
-  return null;
 }
 
 async function waitCdp(ms = 180000) {
@@ -100,6 +85,7 @@ async function connectPage() {
     page = await contexts[0].newPage();
     await page.goto("http://localhost:1420/");
   }
+  await bindSessionFromPage(page);
   return { browser, page };
 }
 
@@ -113,14 +99,6 @@ async function main() {
   }
   pass("mp4-exists", `${fs.statSync(MP4_PATH).size} bytes`);
 
-  const health = await waitHealth();
-  if (!health) {
-    fail("health", "API not up on :19473");
-    writeOut();
-    process.exit(1);
-  }
-  pass("health", JSON.stringify(health));
-
   const cdpInfo = await waitCdp();
   if (!cdpInfo) {
     fail("cdp", "CDP :9222 not reachable — start with WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS");
@@ -128,6 +106,16 @@ async function main() {
     process.exit(1);
   }
   pass("cdp", cdpInfo.Browser || cdpInfo["User-Agent"] || "ok");
+
+  const { browser, page } = await connectPage();
+
+  const health = await waitHealth();
+  if (!health) {
+    fail("health", "API not up on :19473");
+    writeOut();
+    process.exit(1);
+  }
+  pass("health", JSON.stringify(health));
 
   const atmosphereValue = JSON.stringify({
     enabled: true,
@@ -159,7 +147,6 @@ async function main() {
     );
   }
 
-  const { browser, page } = await connectPage();
   pass("cdp-page", page.url());
 
   // Atmosphere hydrates only on boot — reload so store picks up kv.

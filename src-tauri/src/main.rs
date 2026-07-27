@@ -14,6 +14,18 @@ use tracing_subscriber;
 
 pub struct AppState {
     pub db: sqlx::SqlitePool,
+    /// Per-process secret for the loopback HTTP/WS plane. Minted at startup,
+    /// handed to the UI only over Tauri IPC — never over HTTP.
+    pub session_token: String,
+}
+
+/// 32 random bytes as lowercase hex (64 chars). Two UUID v4s without dashes.
+fn mint_session_token() -> String {
+    format!(
+        "{}{}",
+        uuid::Uuid::new_v4().simple(),
+        uuid::Uuid::new_v4().simple()
+    )
 }
 
 #[tokio::main]
@@ -46,7 +58,11 @@ async fn main() {
         .await
         .expect("Failed to run migrations");
 
-    let state = Arc::new(Mutex::new(AppState { db: pool }));
+    let session_token = mint_session_token();
+    let state = Arc::new(Mutex::new(AppState {
+        db: pool,
+        session_token,
+    }));
 
     // Spawn the Axum API server
     let server_state = state.clone();
@@ -59,6 +75,7 @@ async fn main() {
         .plugin(tauri_plugin_dialog::init())
         .manage(state)
         .invoke_handler(tauri::generate_handler![
+            cmd_api_token,
             cmd_get_conversations,
             cmd_create_conversation,
             cmd_delete_conversation,
@@ -77,6 +94,16 @@ async fn main() {
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
+}
+
+/// Expose the loopback session token to the main webview only.
+/// Never served over HTTP — that is the whole point of P3-A.
+#[tauri::command]
+async fn cmd_api_token(
+    state: tauri::State<'_, Arc<Mutex<AppState>>>,
+) -> Result<String, String> {
+    let state = state.lock().await;
+    Ok(state.session_token.clone())
 }
 
 #[tauri::command]

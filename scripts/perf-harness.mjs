@@ -20,6 +20,7 @@
  * which later runs compare against so regressions surface as numbers.
  */
 import { chromium } from "playwright";
+import { bindSessionFromPage, getSetting as apiGetSetting, saveSetting as apiSaveSetting, waitForHealth, authHeaders, currentSessionToken } from "./lib/loopback-api.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -72,18 +73,11 @@ const SAMPLE_MS = Number(flag("sample", 6000));
 // ---------------------------------------------------------------------------
 
 async function getSetting(key) {
-  const r = await fetch(`${API}/settings/${encodeURIComponent(key)}`);
-  if (!r.ok) throw new Error(`GET settings/${key} -> ${r.status}`);
-  return (await r.json()).value;
+  return apiGetSetting(API, key);
 }
 
 async function saveSetting(key, value) {
-  const r = await fetch(`${API}/settings`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ key, value }),
-  });
-  if (!r.ok) throw new Error(`POST settings -> ${r.status}`);
+  return apiSaveSetting(API, key, value);
 }
 
 async function waitFor(url, ms, label) {
@@ -574,8 +568,10 @@ function fmt(reports, meta) {
 async function main() {
   fs.mkdirSync(PERF_DIR, { recursive: true });
 
-  const health = await waitFor(`${API}/health`, 20000, "Flow API");
   await waitFor(`${CDP}/json/version`, 20000, "CDP");
+  const { browser, page } = await connectPage();
+  await bindSessionFromPage(page);
+  const health = await waitForHealth(API, 20000, "Flow API");
 
   // Measure the operator's real atmosphere file unless one was passed explicitly.
   if (!MP4_PATH) {
@@ -592,7 +588,6 @@ async function main() {
   }
   if (!MP4_PATH) console.log("Atmosphere: none configured — video scenarios skipped");
 
-  const { browser, page } = await connectPage();
   const mode = page.url().includes("1420") ? "dev" : "release";
   console.log(`Flow ${health.version} (${mode}) — sampling ${SAMPLE_MS}ms per scenario\n`);
 

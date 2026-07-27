@@ -14,10 +14,9 @@ use tokio::sync::mpsc;
 /// inside the shell so scattered agents open ready-to-use, not as a bare prompt.
 /// An optional `?cwd=` query sets the shell's starting working directory so
 /// terminals open in the user's project instead of the process default.
-///
-/// This endpoint hands out a real shell, and WebSocket upgrades are exempt from
-/// CORS — a page in any browser could otherwise open it. Browsers do send a
-/// truthful `Origin` on upgrades, so the allow-list closes that path.
+/// Auth is enforced by the router-level session-token middleware; this handler
+/// additionally rejects foreign Origins (browsers send a truthful Origin on
+/// upgrades; CORS does not apply to WebSockets).
 pub async fn ws_terminal(
     ws: WebSocketUpgrade,
     headers: HeaderMap,

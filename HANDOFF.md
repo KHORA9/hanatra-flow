@@ -1,14 +1,13 @@
 # HANATRA Flow — Handoff Package
 
-> **SUPERSEDED FOR RESUME (2026-07-27).**  
-> Cold agents: read **`D:\AI_OS_VERSION_1\agent-reference-notes\2026-07-27-hanatra-flow-v1-handoff.md`**  
+> **SUPERSEDED FOR RESUME (2026-07-27 evening).**  
+> Cold agents: read **`D:\AI_OS_VERSION_1\agent-reference-notes\2026-07-27-hanatra-flow-v1-handoff-evening.md`**  
 > and `resume HANATRA-Flow` (`D:\HANATRA\Folder-System-For-Agents\Agents\HANATRA-Flow\`).  
 > Mission: `D:\HANATRA\00_OS\missions\hanatra-flow-v1-production.md`.
 >
-> **Current tip:** standalone repo `KHORA9/hanatra-flow` (private) @ **`40021cb`**.  
-> Phase 0 (harness + extract) + Phase 3 (security) **done**. Phase 1 = responsiveness, not FPS.  
-> Public-release blocker: **loopback session token** (Origin ≠ auth for local processes).  
-> Historical narrative below (2026-07-25) is archive only — do not follow its “no remote / uncommitted perf / monorepo recover” instructions.
+> **Last push:** `125d6f4`. **Working tree dirty:** P3-A loopback session token (uncommitted).  
+> Phase 0 + Phase 3 + **P3-A** done (`smoke:security` 19/19). Next: commit P3-A, then Phase 1 feel.  
+> Historical narrative below (2026-07-25) is archive only.
 
 ---
 

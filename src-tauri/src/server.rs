@@ -1,9 +1,11 @@
 use std::sync::Arc;
 use std::convert::Infallible;
 use axum::{
+    body::Body,
     extract::State,
-    http::{header, HeaderValue, Method, StatusCode},
-    response::sse::{Event, Sse},
+    http::{header, HeaderValue, Method, Request, StatusCode},
+    middleware::{self, Next},
+    response::{sse::{Event, Sse}, IntoResponse, Response},
     routing::{get, delete, post},
     Json, Router,
 };
@@ -22,9 +24,8 @@ type SharedState = Arc<Mutex<AppState>>;
 /// localhost:1420 entries are the Vite dev server.
 ///
 /// A browser will not let a random web page forge these, which is the realistic
-/// threat here: a visited site probing 127.0.0.1. It is *not* a defence against
-/// another process on the machine — that needs a per-session token (see
-/// SECURITY follow-up in the mission file).
+/// threat here: a visited site probing 127.0.0.1. Local processes are stopped by
+/// the per-session token middleware (`require_session_token`).
 pub const ALLOWED_ORIGINS: &[&str] = &[
     "http://tauri.localhost",
     "https://tauri.localhost",
@@ -44,6 +45,74 @@ pub fn origin_allowed(origin: Option<&str>) -> bool {
     }
 }
 
+/// Constant-time-ish compare for session tokens (local threat, still avoid
+/// early-exit on the first differing byte).
+pub fn tokens_equal(a: &str, b: &str) -> bool {
+    if a.len() != b.len() {
+        return false;
+    }
+    a.as_bytes()
+        .iter()
+        .zip(b.as_bytes().iter())
+        .fold(0u8, |acc, (x, y)| acc | (x ^ y))
+        == 0
+}
+
+/// Pull the session token from `Authorization: Bearer …` or `?token=`.
+pub fn extract_session_token(req: &Request<Body>) -> Option<String> {
+    if let Some(auth) = req
+        .headers()
+        .get(header::AUTHORIZATION)
+        .and_then(|v| v.to_str().ok())
+    {
+        if let Some(token) = auth.strip_prefix("Bearer ") {
+            let token = token.trim();
+            if !token.is_empty() {
+                return Some(token.to_string());
+            }
+        }
+    }
+
+    let query = req.uri().query()?;
+    for pair in query.split('&') {
+        if let Some(value) = pair.strip_prefix("token=") {
+            if !value.is_empty() {
+                // Tokens are hex — no percent-encoding expected.
+                return Some(value.to_string());
+            }
+        }
+    }
+    None
+}
+
+async fn require_session_token(
+    State(state): State<SharedState>,
+    req: Request<Body>,
+    next: Next,
+) -> Response {
+    // CORS preflight must pass without a token; browsers never attach auth to OPTIONS.
+    if req.method() == Method::OPTIONS {
+        return next.run(req).await;
+    }
+
+    let expected = {
+        let locked = state.lock().await;
+        locked.session_token.clone()
+    };
+
+    match extract_session_token(&req) {
+        Some(provided) if tokens_equal(&provided, &expected) => next.run(req).await,
+        _ => {
+            tracing::warn!(
+                "rejected unauthenticated {} {}",
+                req.method(),
+                req.uri().path()
+            );
+            (StatusCode::UNAUTHORIZED, "missing or invalid session token").into_response()
+        }
+    }
+}
+
 fn cors_layer() -> CorsLayer {
     let origins: Vec<HeaderValue> = ALLOWED_ORIGINS
         .iter()
@@ -59,7 +128,7 @@ fn cors_layer() -> CorsLayer {
             Method::DELETE,
             Method::OPTIONS,
         ])
-        .allow_headers([header::CONTENT_TYPE])
+        .allow_headers([header::CONTENT_TYPE, header::AUTHORIZATION])
 }
 
 pub async fn start_server(state: SharedState, port: u16) {
@@ -74,6 +143,10 @@ pub async fn start_server(state: SharedState, port: u16) {
         .route("/api/v1/settings", post(save_setting))
         .route("/api/v1/settings/:key", get(load_setting))
         .route("/ws/terminal", get(pty::ws_terminal))
+        .layer(middleware::from_fn_with_state(
+            state.clone(),
+            require_session_token,
+        ))
         .layer(cors_layer())
         .with_state(state);
 
@@ -396,5 +469,35 @@ mod tests {
         assert!(!origin_allowed(Some("https://evil.example")));
         assert!(!origin_allowed(Some("http://tauri.localhost.evil.example")));
         assert!(!origin_allowed(Some("null")));
+    }
+
+    #[test]
+    fn tokens_equal_rejects_mismatch_and_length() {
+        assert!(tokens_equal("abc", "abc"));
+        assert!(!tokens_equal("abc", "abd"));
+        assert!(!tokens_equal("abc", "ab"));
+        assert!(!tokens_equal("abc", "abcd"));
+    }
+
+    #[test]
+    fn extract_token_from_bearer_and_query() {
+        let req = Request::builder()
+            .uri("/api/v1/health")
+            .header(header::AUTHORIZATION, "Bearer deadbeef")
+            .body(Body::empty())
+            .unwrap();
+        assert_eq!(extract_session_token(&req).as_deref(), Some("deadbeef"));
+
+        let req = Request::builder()
+            .uri("/ws/terminal?cmd=claude&token=cafebabe")
+            .body(Body::empty())
+            .unwrap();
+        assert_eq!(extract_session_token(&req).as_deref(), Some("cafebabe"));
+
+        let req = Request::builder()
+            .uri("/api/v1/health")
+            .body(Body::empty())
+            .unwrap();
+        assert!(extract_session_token(&req).is_none());
     }
 }
