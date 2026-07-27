@@ -1,29 +1,18 @@
 # HANATRA Flow — Handoff Package
 
-**Date:** 2026-07-25 (runtime perf ticks 1–5 + release rebuild 19:12)  
-**Branch:** `codex/hanatra-proof-mvp` (parent `D:\HANATRA`; Flow also restored via `git checkout … -- hanatra-flow`)  
-**Canonical product:** `D:\HANATRA\hanatra-flow`  
-**Git:** **local only** — no `origin`. Do **not** push.  
-**Operator PC:** Windows 11 / ultrawide 3440×1440 / WebView2 DPR=2 / Tauri `scale_factor`=1  
-
-**Product tip (Siphon/Stage):** `fe63322` / HANDOFF-cited `ee1336c` (same feature set; parent commit id may differ by checkout path)  
-**Working tree:** Siphon/Stage + **uncommitted runtime perf** (ticks 1–5). Commit when operator asks.
-
-**Release build (2026-07-25 19:12):** `npx tauri build` PASS.  
-Artifacts:
-- `src-tauri\target\release\hanatra-flow.exe` (~19.7 MB, 19:12:44)
-- NSIS `bundle\nsis\HANATRA Flow_0.1.0_x64-setup.exe`
-- MSI `bundle\msi\HANATRA Flow_0.1.0_x64_en-US.msi`  
-
-Health: `GET :19473/api/v1/health` → `{"status":"ok","version":"0.1.0"}` (exe PID 16472 post-rebuild).
-
-**Verify pre-build:** `npx tsc --noEmit` clean · `npx vitest run` → **160** PASS.
-
-**AI_OS pointer:** `D:\AI_OS_VERSION_1\agent-reference-notes\2026-07-25-hanatra-flow-release-perf-handoff.md`
+> **SUPERSEDED FOR RESUME (2026-07-27).**  
+> Cold agents: read **`D:\AI_OS_VERSION_1\agent-reference-notes\2026-07-27-hanatra-flow-v1-handoff.md`**  
+> and `resume HANATRA-Flow` (`D:\HANATRA\Folder-System-For-Agents\Agents\HANATRA-Flow\`).  
+> Mission: `D:\HANATRA\00_OS\missions\hanatra-flow-v1-production.md`.
+>
+> **Current tip:** standalone repo `KHORA9/hanatra-flow` (private) @ **`40021cb`**.  
+> Phase 0 (harness + extract) + Phase 3 (security) **done**. Phase 1 = responsiveness, not FPS.  
+> Public-release blocker: **loopback session token** (Origin ≠ auth for local processes).  
+> Historical narrative below (2026-07-25) is archive only — do not follow its “no remote / uncommitted perf / monorepo recover” instructions.
 
 ---
 
-## 0. Status report (2026-07-25 evening)
+## 0. Status report (2026-07-25 evening) — ARCHIVE
 
 | Area | Status |
 |------|--------|
