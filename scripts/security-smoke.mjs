@@ -22,9 +22,9 @@ import {
 } from "./lib/loopback-api.mjs";
 
 const CDP = process.env.FLOW_CDP_URL || "http://127.0.0.1:9222";
-const API = "http://127.0.0.1:19473/api/v1";
-const WS = "ws://127.0.0.1:19473/ws/terminal";
-const WS_HTTP = "http://127.0.0.1:19473/ws/terminal";
+const API = process.env.FLOW_API_URL || "http://127.0.0.1:19473/api/v1";
+const WS = process.env.FLOW_WS_URL || "ws://127.0.0.1:19473/ws/terminal";
+const WS_HTTP = process.env.FLOW_WS_URL || "http://127.0.0.1:19473/ws/terminal";
 
 const results = [];
 function check(name, pass, detail = "") {

@@ -278,3 +278,39 @@ pub async fn cmd_which(bin: String) -> Result<Option<String>, String> {
         .map(|s| s.trim().to_string())
         .filter(|s| !s.is_empty()))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The probe only accepts bare command names — no path separators or
+    /// shell metacharacters (injection guard on the async path).
+    #[tokio::test]
+    async fn cmd_which_rejects_injection_and_empty() {
+        let bad = [
+            "",
+            "  ",
+            "C:\\Windows\\System32\\cmd.exe",
+            "claude;rm -rf /",
+            "claude|whoami",
+            "code & calc",
+            "a>b",
+            "x<y",
+        ];
+        for input in bad {
+            let result = cmd_which(input.to_string()).await;
+            assert_eq!(result, Ok(None), "input {input:?} must be rejected");
+        }
+    }
+
+    /// Valid bare command names are probed (returns Some for a real binary,
+    /// None for a nonexistent one) without error.
+    #[tokio::test]
+    async fn cmd_which_resolves_bare_binaries() {
+        let found = cmd_which("cmd.exe".to_string()).await;
+        assert!(matches!(found, Ok(Some(_))), "cmd.exe must resolve on Windows: {found:?}");
+
+        let missing = cmd_which("definitely-not-a-real-binary-xyz".to_string()).await;
+        assert_eq!(missing, Ok(None), "missing binary must be None");
+    }
+}

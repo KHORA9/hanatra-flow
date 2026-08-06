@@ -9,7 +9,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const CDP = process.env.FLOW_CDP_URL || "http://127.0.0.1:9222";
-const API = "http://127.0.0.1:19473/api/v1";
+const API = process.env.FLOW_API_URL || "http://127.0.0.1:19473/api/v1";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const EVIDENCE = path.resolve(
   __dirname,

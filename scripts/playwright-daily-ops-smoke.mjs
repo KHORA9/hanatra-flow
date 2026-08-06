@@ -9,8 +9,10 @@ import os from "node:os";
 import path from "node:path";
 
 const CDP = process.env.FLOW_CDP_URL || "http://127.0.0.1:9222";
-const API = "http://127.0.0.1:19473/api/v1";
-const LOG = path.join(os.homedir(), "AppData", "Local", "hanatra-flow", "hanatra-flow.log");
+// Port single-source: default = original 19473; clone runs on 19474. Point
+// FLOW_API_URL at the running app's loopback port.
+const API = process.env.FLOW_API_URL || "http://127.0.0.1:19473/api/v1";
+const LOG = process.env.FLOW_LOG_PATH || path.join(os.homedir(), "AppData", "Local", "hanatra-flow", "hanatra-flow.log");
 const MARKER = "FLOW_SMOKE_OVR_CMD";
 const results = [];
 
