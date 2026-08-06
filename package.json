@@ -11,6 +11,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
+    "smoke:settings-open": "node scripts/e2e-settings-open.mjs",
     "perf": "node scripts/perf-harness.mjs",
     "smoke:security": "node scripts/security-smoke.mjs",
     "perf:baseline": "node scripts/perf-harness.mjs --baseline",

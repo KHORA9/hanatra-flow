@@ -89,6 +89,10 @@ async function main() {
 
   // Restore prior overrides after smoke
   const priorOverrides = (await getSetting("tool-overrides")) || "{}";
+  // Deterministic palette: force the "all" lens so web/CLI commands all show
+  // (a persisted "code" lens would filter web commands out of palette matches).
+  const priorLens = (await getSetting("workspace-lens")) || "";
+  await saveSetting("workspace-lens", JSON.stringify({ activeId: "all" }));
 
   try {
     // 1. CLI overrides path-of-truth
@@ -100,6 +104,11 @@ async function main() {
     } else {
       pass("cli-overrides-write", "tool-overrides contains marker");
     }
+
+    // The palette's settings cache has a 5s TTL (external writes become
+    // visible on the next open after expiry). Wait past it so the palette
+    // genuinely re-reads the override instead of a just-populated entry.
+    await page.waitForTimeout(5600);
 
     await paletteRun(page, "Launch Claude Code");
     const layoutAfterCli = await waitLayout(
@@ -337,11 +346,16 @@ async function main() {
     if (wvCount >= 1) pass("embed-webviews-open", `webview panels=${wvCount}`);
     else fail("embed-webviews-open", "no webview panels in layout");
   } finally {
-    // Restore prior overrides
+    // Restore prior overrides + lens
     try {
       await saveSetting("tool-overrides", priorOverrides);
     } catch (e) {
       console.warn("restore tool-overrides failed", e.message);
+    }
+    try {
+      if (priorLens) await saveSetting("workspace-lens", priorLens);
+    } catch (e) {
+      console.warn("restore workspace-lens failed", e.message);
     }
     // Do not close CDP browser — Flow owns it
   }

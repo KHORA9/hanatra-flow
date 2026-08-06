@@ -171,8 +171,11 @@ export function CommandPalette() {
     let mounted = true;
     void cachedSettingValue(TOOL_OVERRIDES_KEY, parseToolOverrides, {})
       .then((v) => { if (mounted) setOverrides(v as Record<string, string>); });
-    void cachedSettingValue(WORKSPACE_LENS_KEY, (raw) => parseWorkspaceLens(raw).activeId, "all")
-      .then((v) => { if (mounted) setLens(v as LensId); });
+    // Lens is user-facing mode state — always read fresh so an external
+    // change (Settings/smoke) reflects immediately, not after the TTL.
+    void api.getSetting(WORKSPACE_LENS_KEY)
+      .then(({ value }) => { if (mounted) setLens(parseWorkspaceLens(value).activeId); })
+      .catch(() => {});
     void cachedSettingValue(WORKSPACE_TOOLS_KEY, parseWorkspaceTools, [])
       .then((v) => { if (mounted) setCustomTools(v as CustomTool[]); });
     void cachedSettingValue(WORKSPACE_PRESETS_KEY, (raw) => parsePresetsStore(raw).presets, [])
