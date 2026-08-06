@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback, useMemo, memo } from "react";
+﻿import { useState, useEffect, useRef, useCallback, useMemo, memo } from "react";
 import { motion } from "framer-motion";
 import {
   api,
@@ -65,6 +65,12 @@ import {
   planRitualRun,
 } from "@/lib/workspace-rituals";
 import {
+  WORKSPACE_RECIPES_KEY,
+  type WorkspaceRecipe,
+  parseRecipesStore,
+  planRecipeRun,
+} from "@/lib/workspace-recipes";
+import {
   WORKSPACE_EDGE_SNAP_KEY,
   serializeEdgeSnapEnabled,
 } from "@/lib/edge-snap";
@@ -96,7 +102,7 @@ interface Command {
 
 /**
  * Memo'd row: hovering re-renders only the two affected rows (prev/next
- * selection), not the whole list — kills the 277-event/6s pointerover storm
+ * selection), not the whole list â€” kills the 277-event/6s pointerover storm
  * (P1-5).
  */
 const PaletteRow = memo(function PaletteRow({
@@ -158,6 +164,7 @@ export function CommandPalette() {
   const [presets, setPresets] = useState<LaunchPreset[]>([]);
   const [scenes, setScenes] = useState<NamedScene[]>([]);
   const [rituals, setRituals] = useState<RitualPack[]>([]);
+  const [recipes, setRecipes] = useState<WorkspaceRecipe[]>([]);
   const inputRef = useRef<HTMLInputElement>(null);
   const summon = getMotionPresets(prefersReducedMotion()).summon;
   const glance = getMotionPresets(prefersReducedMotion()).glance;
@@ -165,13 +172,13 @@ export function CommandPalette() {
   useEffect(() => { inputRef.current?.focus(); }, []);
 
   // P1-5: settings load through a module-level promise cache so every open of
-  // the palette is render-only — no 6 parallel HTTP round-trips on the hot
+  // the palette is render-only â€” no 6 parallel HTTP round-trips on the hot
   // path. CRUD actions invalidate their key after saving.
   useEffect(() => {
     let mounted = true;
     void cachedSettingValue(TOOL_OVERRIDES_KEY, parseToolOverrides, {})
       .then((v) => { if (mounted) setOverrides(v as Record<string, string>); });
-    // Lens is user-facing mode state — always read fresh so an external
+    // Lens is user-facing mode state â€” always read fresh so an external
     // change (Settings/smoke) reflects immediately, not after the TTL.
     void api.getSetting(WORKSPACE_LENS_KEY)
       .then(({ value }) => { if (mounted) setLens(parseWorkspaceLens(value).activeId); })
@@ -184,6 +191,8 @@ export function CommandPalette() {
       .then((v) => { if (mounted) setScenes(v as NamedScene[]); });
     void cachedSettingValue(WORKSPACE_RITUALS_KEY, (raw) => parseRitualsStore(raw).rituals, [])
       .then((v) => { if (mounted) setRituals(v as RitualPack[]); });
+    void cachedSettingValue(WORKSPACE_RECIPES_KEY, (raw) => parseRecipesStore(raw).recipes, [])
+      .then((v) => { if (mounted) setRecipes(v as WorkspaceRecipe[]); });
     return () => { mounted = false; };
   }, []);
 
@@ -284,7 +293,7 @@ export function CommandPalette() {
   );
 
   const savePreset = useCallback(async () => {
-    const name = window.prompt("Save launch preset as…");
+    const name = window.prompt("Save launch preset asâ€¦");
     if (name == null) return;
     const idsRaw = window.prompt(
       "Tool ids (comma-separated catalog or custom ids)\ne.g. b-claude,b-zai,c-123"
@@ -374,7 +383,7 @@ export function CommandPalette() {
   }, [persistAtmosphere]);
 
   const saveScene = useCallback(async () => {
-    const name = window.prompt("Save scene as…");
+    const name = window.prompt("Save scene asâ€¦");
     if (name == null) return;
     const scene = createNamedScene(
       name,
@@ -398,7 +407,7 @@ export function CommandPalette() {
 
   const recallScene = useCallback(
     (scene: NamedScene) => {
-      // Replace live layout — ends current PTY/webview sessions (documented ceiling).
+      // Replace live layout â€” ends current PTY/webview sessions (documented ceiling).
       if (!confirmSceneRecall(scene.name)) return;
       hydrateLayout(applySceneLayout(scene));
     },
@@ -497,7 +506,7 @@ export function CommandPalette() {
   );
 
   const saveRitual = useCallback(async () => {
-    const name = window.prompt("Save ritual as…");
+    const name = window.prompt("Save ritual asâ€¦");
     if (name == null) return;
     if (scenes.length === 0 || presets.length === 0) {
       window.alert("Need at least one named scene and one launch preset.");
@@ -555,6 +564,31 @@ export function CommandPalette() {
     [persistRituals]
   );
 
+  const runRecipeFromPalette = useCallback(
+    async (recipe: WorkspaceRecipe) => {
+      try {
+        const [{ value: toolsRaw }, { value: ovrRaw }] = await Promise.all([
+          api.getSetting(WORKSPACE_TOOLS_KEY),
+          api.getSetting(TOOL_OVERRIDES_KEY),
+        ]);
+        const customs = parseWorkspaceTools(toolsRaw);
+        const overrides = parseToolOverrides(ovrRaw);
+        const panels = useWorkspaceStore.getState().panels;
+        const plan = planRecipeRun(recipe, panels, customs, overrides);
+        if (!plan.ok) {
+          window.alert(`Recipe "${recipe.name}" has no layout or tools.`);
+          return;
+        }
+        if (plan.layout) hydrateLayout(plan.layout);
+        plan.steps.forEach((step, i) => {
+          window.setTimeout(() => openPanel(step.type, step.meta), i * SOFT_START_STAGGER_MS);
+        });
+      } catch (err) {
+        console.warn("[flow] recipe run failed", err);
+      }
+    },
+    [hydrateLayout, openPanel]
+  );
   const commands: Command[] = useMemo(() => [
     { id: "launcher", label: "Open Command Deck", hint: "All tools", icon: <Rocket size={14} />, action: () => openPanel("launcher"), keywords: "launcher deck tools home hub unified" },
     { id: "terminal", label: "Open Terminal", hint: "Bare shell", icon: <Terminal size={14} />, action: () => openPanel("terminal"), keywords: "terminal shell cli" },
@@ -571,7 +605,7 @@ export function CommandPalette() {
     { id: "soft-research", label: "Soft start Research", hint: "Deck + YouTube", icon: <Rocket size={14} />, action: () => runSoft("research"), keywords: "soft start research lens pack youtube" },
     { id: "soft-chat", label: "Soft start Chat", hint: "Deck + Chat", icon: <Rocket size={14} />, action: () => runSoft("chat"), keywords: "soft start chat lens pack" },
     { id: "soft-current", label: "Soft start current lens", hint: lens, icon: <Rocket size={14} />, action: () => runSoft(lens), keywords: "soft start current lens pack" },
-    { id: "cascade", label: "Tile 2×2", hint: "Quadrant layout", icon: <LayoutGrid size={14} />, action: () => cascadePanels(), keywords: "tile 2x2 cascade layout arrange stack quadrants four grid" },
+    { id: "cascade", label: "Tile 2Ã—2", hint: "Quadrant layout", icon: <LayoutGrid size={14} />, action: () => cascadePanels(), keywords: "tile 2x2 cascade layout arrange stack quadrants four grid" },
     {
       id: "siphon-quartet",
       label: "Siphon Quartet",
@@ -654,7 +688,7 @@ export function CommandPalette() {
     },
     {
       id: "atmosphere-pick",
-      label: "Pick atmosphere MP4…",
+      label: "Pick atmosphere MP4â€¦",
       hint: "Local file",
       icon: <Film size={14} />,
       action: () => { void pickAtmosphereMp4(); },
@@ -685,7 +719,7 @@ export function CommandPalette() {
     { id: "glance", label: "Glance", hint: "Overview", icon: <Search size={14} />, action: () => toggleGlance(), keywords: "glance overview panels" },
     {
       id: "scene-save",
-      label: "Save scene…",
+      label: "Save sceneâ€¦",
       hint: "Named layout",
       icon: <Clapperboard size={14} />,
       action: () => { void saveScene(); },
@@ -693,12 +727,20 @@ export function CommandPalette() {
     },
     {
       id: "preset-save",
-      label: "Save launch preset…",
+      label: "Save launch presetâ€¦",
       hint: "Catalog ids",
       icon: <Layers size={14} />,
       action: () => { void savePreset(); },
       keywords: "preset save launch profile tools catalog",
     },
+    ...recipes.map((r) => ({
+      id: `recipe-run-${r.id}`,
+      label: `Run recipe: ${r.name}`,
+      hint: `${r.toolIds.length} tools${r.layout ? " + layout" : ""}`,
+      icon: <Layers size={14} />,
+      action: () => { void runRecipeFromPalette(r); },
+      keywords: `recipe run ${r.name.toLowerCase()}`,
+    })),
     ...presets.map((p) => ({
       id: `preset-run-${p.id}`,
       label: `Run preset: ${p.name}`,
@@ -733,7 +775,7 @@ export function CommandPalette() {
     })),
     {
       id: "ritual-save",
-      label: "Save ritual…",
+      label: "Save ritualâ€¦",
       hint: "Scene + preset",
       icon: <Rocket size={14} />,
       action: () => { void saveRitual(); },
@@ -742,7 +784,7 @@ export function CommandPalette() {
     ...rituals.map((r) => ({
       id: `ritual-run-${r.id}`,
       label: `Run ritual: ${r.name}`,
-      hint: "Confirm → scene → missing tools",
+      hint: "Confirm â†’ scene â†’ missing tools",
       icon: <Rocket size={14} />,
       action: () => { void runRitual(r); },
       keywords: `ritual run pack ${r.name}`,
@@ -763,6 +805,7 @@ export function CommandPalette() {
     toggleAlwaysOnTopPersist, persistAtmosphere, pickAtmosphereMp4,
     toggleGlance, saveScene, savePreset, presets, runPreset, removePreset,
     scenes, recallScene, removeScene, saveRitual, runRitual, rituals, removeRitual,
+    recipes, runRecipeFromPalette,
     edgeSnapEnabled, alwaysOnTop, atmosphere, openPanel,
   ]);
 

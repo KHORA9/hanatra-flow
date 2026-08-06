@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+﻿import { useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import {
   parseEdgeSnapEnabled,
@@ -11,6 +11,7 @@ import {
   WORKSPACE_ATMOSPHERE_KEY,
 } from "@/lib/workspace-atmosphere";
 import { applyAlwaysOnTop } from "@/lib/window-chrome";
+import { migrateLegacyStores, serializeRecipesStore, WORKSPACE_RECIPES_KEY } from "@/lib/workspace-recipes";
 import {
   parseLayout,
   serializeLayout,
@@ -38,11 +39,25 @@ export function useWorkspacePersistence(): { hydrated: boolean } {
     });
   });
 
-  // Boot: load → hydrate → mark ready
+  // Boot: load â†’ hydrate â†’ mark ready
   useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
+        // Phase 2 migration: fold legacy scenes/presets/rituals into recipes once.
+        const [scenesRaw, presetsRaw, ritualsRaw] = await Promise.all([
+          api.getSetting("workspace-scenes").catch(() => ({ value: null as string | null })),
+          api.getSetting("workspace-presets").catch(() => ({ value: null as string | null })),
+          api.getSetting("workspace-rituals").catch(() => ({ value: null as string | null })),
+        ]);
+        const migration = migrateLegacyStores(scenesRaw.value, presetsRaw.value, ritualsRaw.value);
+        if (migration.recipes.recipes.length > 0) {
+          await api.saveSetting(WORKSPACE_RECIPES_KEY, serializeRecipesStore(migration.recipes));
+        }
+        for (const key of migration.clearedKeys) {
+          await api.saveSetting(key, "").catch(() => {});
+        }
+
         const [{ value }, snapSetting, atmoSetting, aotSetting] = await Promise.all([
           api.getSetting(WORKSPACE_LAYOUT_KEY),
           api.getSetting(WORKSPACE_EDGE_SNAP_KEY).catch(() => ({ value: null as string | null })),
@@ -80,7 +95,7 @@ export function useWorkspacePersistence(): { hydrated: boolean } {
       timerRef.current = setTimeout(() => flush.current(), DEBOUNCE_MS);
     };
     const unsub = useWorkspaceStore.subscribe((state, prev) => {
-      // Skip mid-drag / snap-spring — movePanel fires every mousemove and would
+      // Skip mid-drag / snap-spring â€” movePanel fires every mousemove and would
       // thrash the 400ms debounce; commit saves on settle clear / layoutEpoch.
       if (state.settlingPanelId != null) return;
       if (

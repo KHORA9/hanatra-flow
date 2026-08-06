@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+﻿import { useState, useEffect, useCallback } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
 import { Key, Check, Loader2, Folder, Terminal, Clapperboard, Trash2, Pencil, Film, Layers, Rocket } from "lucide-react";
@@ -59,6 +59,7 @@ import {
   type AtmospherePrefs,
 } from "@/lib/workspace-atmosphere";
 import { useWorkspaceStore } from "@/stores/workspace-store";
+import { RecipeManager } from "@/components/RecipeManager";
 import { loadSettingsState, probeCliPaths } from "@/lib/settings-load";
 
 const PROVIDERS = [
@@ -113,7 +114,7 @@ export function SettingsPanelContent() {
   const [sceneBusy, setSceneBusy] = useState(false);
 
   // Load existing keys from the backend settings table on mount.
-  // All loads + probes fire in PARALLEL — the first-open freeze was a serial
+  // All loads + probes fire in PARALLEL â€” the first-open freeze was a serial
   // await chain (9 settings round-trips + 8 sync `where.exe` IPC spawns).
   useEffect(() => {
     let cancelled = false;
@@ -137,7 +138,7 @@ export function SettingsPanelContent() {
         setLoading(false);
       }
 
-      // PATH probe (Tauri only) — soft UI, never blocks Settings.
+      // PATH probe (Tauri only) â€” soft UI, never blocks Settings.
       if (!cancelled && IS_TAURI) {
         const probed = await probeCliPaths(
           { which: (bin) => invoke<string | null>("cmd_which", { bin }) },
@@ -521,7 +522,7 @@ export function SettingsPanelContent() {
         <h3 className="text-[13px] font-medium text-[#e8e6e3]">API Keys</h3>
         <p className="mt-0.5 text-[11px] text-[#4a4854]">
           Stored on this machine and used by the chat panel to route messages.
-          Write-only — a saved key is never displayed again, only replaced.
+          Write-only â€” a saved key is never displayed again, only replaced.
         </p>
       </div>
 
@@ -559,7 +560,7 @@ export function SettingsPanelContent() {
                         [p.id]: { draft: e.target.value, isSet: prev[p.id]?.isSet ?? false, status: "empty" },
                       }))
                     }
-                    placeholder={state.isSet ? "•••••••• — paste a new key to replace" : p.env}
+                    placeholder={state.isSet ? "â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢ â€” paste a new key to replace" : p.env}
                     className="flex-1 rounded-md bg-white/[0.03] px-2.5 py-1.5 text-[11px] text-[#e8e6e3] placeholder:text-[#4a4854]/50 focus:outline-none focus:ring-1 focus:ring-indigo-500/20"
                   />
                   <button
@@ -608,7 +609,7 @@ export function SettingsPanelContent() {
         </p>
       </div>
 
-      {/* CLI launch commands — edit tool-overrides (shared with Deck / Palette) */}
+      {/* CLI launch commands â€” edit tool-overrides (shared with Deck / Palette) */}
       <div className="mt-4 rounded-lg bg-white/[0.02] p-3">
         <div className="mb-2 flex items-center justify-between">
           <div className="flex items-center gap-2">
@@ -700,7 +701,7 @@ export function SettingsPanelContent() {
         </div>
       </div>
 
-      {/* Atmosphere — local MP4 background */}
+      {/* Atmosphere â€” local MP4 background */}
       <div className="mt-4 rounded-lg bg-white/[0.02] p-3">
         <div className="mb-2 flex items-center gap-2">
           <Film size={12} className="text-[#7a7880]" />
@@ -727,7 +728,7 @@ export function SettingsPanelContent() {
             onClick={() => void pickAtmosphereFile()}
             className="rounded-md bg-indigo-500/10 px-2.5 py-1.5 text-[11px] text-indigo-400/80 transition-colors hover:bg-indigo-500/20"
           >
-            Pick MP4…
+            Pick MP4â€¦
           </button>
           <button
             type="button"
@@ -809,7 +810,9 @@ export function SettingsPanelContent() {
         </p>
       </div>
 
-      {/* Launch presets — catalog-id sequential openPanel (not layout scenes) */}
+      <RecipeManager />
+
+      {/* Launch presets (legacy) */}
       <div className="mt-4 rounded-lg bg-white/[0.02] p-3">
         <div className="mb-2 flex items-center gap-2">
           <Layers size={12} className="text-[#7a7880]" />
@@ -819,8 +822,8 @@ export function SettingsPanelContent() {
           </span>
         </div>
         <p className="mb-2 text-[10px] leading-relaxed text-[#4a4854]">
-          Ordered catalog / custom tool ids → sequential launches. Not layout scenes.
-          Example ids: b-claude, b-zai, c-…
+          Ordered catalog / custom tool ids â†’ sequential launches. Not layout scenes.
+          Example ids: b-claude, b-zai, c-â€¦
         </p>
         <div className="mb-2 space-y-1.5">
           <input
@@ -856,7 +859,7 @@ export function SettingsPanelContent() {
           </div>
         </div>
         {presets.length === 0 ? (
-          <p className="text-[10px] text-[#4a4854]">No presets yet — save here or from the palette.</p>
+          <p className="text-[10px] text-[#4a4854]">No presets yet â€” save here or from the palette.</p>
         ) : (
           <div className="space-y-1.5">
             {presets.map((preset) => (
@@ -890,13 +893,13 @@ export function SettingsPanelContent() {
         )}
       </div>
 
-      {/* Ritual packs — scene + preset composition */}
+      {/* Ritual packs â€” scene + preset composition */}
       <div className="mt-4 mb-4 rounded-lg border border-white/[0.06] p-3">
         <div className="mb-2 flex items-center gap-2">
           <Rocket size={12} className="text-[#7a7880]" />
           <span className="text-[12px] text-[#e8e6e3]">Ritual packs</span>
           <span className="text-[10px] text-[#4a4854]">
-            {rituals.length}/{MAX_RITUALS} · confirm → scene → missing preset tools
+            {rituals.length}/{MAX_RITUALS} Â· confirm â†’ scene â†’ missing preset tools
           </span>
         </div>
         <p className="mb-2 text-[10px] leading-relaxed text-[#4a4854]">
@@ -915,7 +918,7 @@ export function SettingsPanelContent() {
             onChange={(e) => setRitualSceneId(e.target.value)}
             className="rounded-md border border-white/[0.08] bg-black/20 px-2 py-1 text-[11px] text-[#e8e6e3]"
           >
-            <option value="">Scene…</option>
+            <option value="">Sceneâ€¦</option>
             {scenes.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.name}
@@ -927,7 +930,7 @@ export function SettingsPanelContent() {
             onChange={(e) => setRitualPresetId(e.target.value)}
             className="rounded-md border border-white/[0.08] bg-black/20 px-2 py-1 text-[11px] text-[#e8e6e3]"
           >
-            <option value="">Preset…</option>
+            <option value="">Presetâ€¦</option>
             {presets.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name}
@@ -978,7 +981,7 @@ export function SettingsPanelContent() {
         </ul>
       </div>
 
-      {/* Named scenes — replace layout snapshots (independent of lenses) */}
+      {/* Named scenes â€” replace layout snapshots (independent of lenses) */}
       <div className="mt-4 rounded-lg bg-white/[0.02] p-3">
         <div className="mb-2 flex items-center gap-2">
           <Clapperboard size={12} className="text-[#7a7880]" />
@@ -1011,7 +1014,7 @@ export function SettingsPanelContent() {
           </button>
         </div>
         {scenes.length === 0 ? (
-          <p className="text-[10px] text-[#4a4854]">No scenes yet — save from here or the palette.</p>
+          <p className="text-[10px] text-[#4a4854]">No scenes yet â€” save from here or the palette.</p>
         ) : (
           <div className="space-y-1.5">
             {scenes.map((scene) => (
