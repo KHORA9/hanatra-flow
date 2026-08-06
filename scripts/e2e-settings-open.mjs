@@ -106,6 +106,8 @@ async function main() {
     console.log(`${r.ok ? "PASS" : "FAIL"} ${r.name}`);
   }
   const failed = results.filter((r) => !r.ok);
+  // Close the CDP connection (not the app) so the script exits cleanly.
+  await browser.close().catch(() => {});
   if (failed.length) {
     console.error(`\n${failed.length} hard FAIL(s)`);
     process.exit(1);

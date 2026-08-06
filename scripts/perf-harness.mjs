@@ -532,38 +532,22 @@ function buildScenarios(page, session) {
       setup: setupScript(RESET),
       samples: 6,
       settleMs: 600,
-      act: async () => {
-        const url = WEBVIEW_URLS[0];
-        await page.evaluate(async ({ url: u, vp }) => {
+      act: async (i) => {
+        // Real user path, fresh mount per sample: openPanel mints a NEW panel
+        // id each call, so the WebviewPanel genuinely mounts and fires
+        // embed.create. Must use distinct URLs — openPanel dedupes by URL.
+        // Tear down previous webviews + wait BEFORE reading `before`, so an
+        // in-flight embed.create from the previous iteration can't inflate the
+        // baseline count (that race made the sample appear "never arrived").
+        const url = `https://example.com/?ttv=${i}`;
+        await page.evaluate(async ({ url: u }) => {
           const store = window.__HANATRA_FLOW_STORE__;
-          store.getState().hydrateLayout(
-            { v: 1, leftRailOpen: false, rightRailOpen: false, activeIndex: 0, panels: [] },
-            vp
-          );
-          await new Promise((r) => setTimeout(r, 120));
+          for (const p of store.getState().panels) {
+            if (p.type === "webview") store.getState().closePanel(p.id);
+          }
+          await new Promise((r) => setTimeout(r, 300));
           const before = (window.__HANATRA_PERF__.ttvSamples?.()["embed.create"] || []).length;
-          store.getState().hydrateLayout(
-            {
-              v: 1,
-              leftRailOpen: false,
-              rightRailOpen: false,
-              activeIndex: 1,
-              panels: [
-                {
-                  type: "webview",
-                  title: "ttv",
-                  x: 40,
-                  y: 60,
-                  width: 660,
-                  height: 520,
-                  minimized: false,
-                  zIndex: 10,
-                  meta: { url: u },
-                },
-              ],
-            },
-            vp
-          );
+          store.getState().openPanel("webview", { url: u });
           const deadline = performance.now() + 4000;
           while (performance.now() < deadline) {
             const n = (window.__HANATRA_PERF__.ttvSamples?.()["embed.create"] || []).length;
@@ -571,7 +555,7 @@ function buildScenarios(page, session) {
             await new Promise((r) => requestAnimationFrame(r));
           }
           throw new Error("embed.create ttv sample never arrived");
-        }, { url, vp: VP });
+        }, { url });
       },
     },
   ];

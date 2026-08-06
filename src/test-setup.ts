@@ -10,3 +10,17 @@ import { act } from "react";
 
 (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
 (React as unknown as Record<string, unknown>).act = act;
+
+// Fake the Tauri runtime BEFORE any module computes `IS_TAURI` at import time,
+// so api.ts's session-token path works in jsdom tests.
+if (typeof window !== "undefined") {
+  (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__ = {
+    invoke: async (cmd: string) => {
+      if (cmd === "cmd_api_token") return "test-token";
+      if (cmd === "cmd_api_port") return 19474;
+      throw new Error(`unexpected invoke ${cmd}`);
+    },
+    transformCallback: () => {},
+  };
+}
+

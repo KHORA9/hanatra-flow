@@ -258,18 +258,24 @@ export const api = {
  * fired up to 6 parallel settings round-trips on EVERY open. Cached per key
  * for the app session so opening the palette is render-only (P1-5). The
  * palette's own CRUD actions call saveSetting + invalidate below.
+ *
+ * Freshness bound: external writers (Settings panel, other windows, API
+ * smokes) do not invalidate the cache, so entries older than CACHE_TTL_MS
+ * are re-fetched on the next read. The hot path (repeated palette opens
+ * within the TTL) stays render-only.
  */
-const settingCache = new Map<string, Promise<SettingResponse>>();
+const settingCache = new Map<string, { at: number; p: Promise<SettingResponse> }>();
+const CACHE_TTL_MS = 5000;
 
 export function cachedGetSetting(key: string): Promise<SettingResponse> {
-  let p = settingCache.get(key);
-  if (!p) {
-    p = api.getSetting(key).catch((err) => {
-      settingCache.delete(key);
-      throw err;
-    });
-    settingCache.set(key, p);
-  }
+  const now = Date.now();
+  const hit = settingCache.get(key);
+  if (hit && now - hit.at < CACHE_TTL_MS) return hit.p;
+  const p = api.getSetting(key).catch((err) => {
+    settingCache.delete(key);
+    throw err;
+  });
+  settingCache.set(key, { at: now, p });
   return p;
 }
 
