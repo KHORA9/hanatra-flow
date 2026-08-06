@@ -59,6 +59,7 @@ import {
   type AtmospherePrefs,
 } from "@/lib/workspace-atmosphere";
 import { useWorkspaceStore } from "@/stores/workspace-store";
+import { loadSettingsState, probeCliPaths } from "@/lib/settings-load";
 
 const PROVIDERS = [
   { id: "openai", name: "OpenAI", env: "OPENAI_API_KEY", models: "GPT-4o, GPT-4o Mini" },
@@ -112,100 +113,51 @@ export function SettingsPanelContent() {
   const [sceneBusy, setSceneBusy] = useState(false);
 
   // Load existing keys from the backend settings table on mount.
+  // All loads + probes fire in PARALLEL — the first-open freeze was a serial
+  // await chain (9 settings round-trips + 8 sync `where.exe` IPC spawns).
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const loaded: Record<string, KeyState> = {};
-      for (const p of PROVIDERS) {
-        try {
-          const { is_set } = await api.getSetting(`provider-key-${p.id}`);
-          loaded[p.id] = { draft: "", isSet: !!is_set, status: is_set ? "saved" : "empty" };
-        } catch {
-          loaded[p.id] = { draft: "", isSet: false, status: "empty" };
-        }
-      }
-      let cwdVal = "";
-      try {
-        const { value } = await api.getSetting("terminal-cwd");
-        cwdVal = value || "";
-      } catch {
-        cwdVal = "";
-      }
-
-      let overrides: Record<string, string> = {};
-      try {
-        const { value } = await api.getSetting(TOOL_OVERRIDES_KEY);
-        overrides = parseToolOverrides(value);
-      } catch {
-        overrides = {};
-      }
-
-      let loadedScenes: NamedScene[] = [];
-      try {
-        const { value } = await api.getSetting(WORKSPACE_SCENES_KEY);
-        loadedScenes = parseScenesStore(value).scenes;
-      } catch {
-        loadedScenes = [];
-      }
-
-      let loadedPresets: LaunchPreset[] = [];
-      try {
-        const { value } = await api.getSetting(WORKSPACE_PRESETS_KEY);
-        loadedPresets = parsePresetsStore(value).presets;
-      } catch {
-        loadedPresets = [];
-      }
-
-      let loadedRituals: RitualPack[] = [];
-      try {
-        const { value } = await api.getSetting(WORKSPACE_RITUALS_KEY);
-        loadedRituals = parseRitualsStore(value).rituals;
-      } catch {
-        loadedRituals = [];
-      }
-
-      const rows = BUILTIN_CLI_TOOLS.map((t) => ({
-        id: t.id,
-        name: t.name,
-        cmd: effectiveCliCommand(t.id, t.target, overrides),
-        pathStatus: "checking" as PathStatus,
-      }));
+      const state = await loadSettingsState(api);
 
       if (!cancelled) {
-        setKeys(loaded);
-        setCwd(cwdVal);
-        setCwdStatus(cwdVal ? "saved" : "empty");
-        setOverrides(overrides);
-        setCliRows(rows);
-        setScenes(loadedScenes);
-        setPresets(loadedPresets);
-        setRituals(loadedRituals);
+        setKeys(Object.fromEntries(
+          Object.entries(state.providerKeys).map(([id, k]) => [
+            id,
+            { draft: "", isSet: k.isSet, status: k.status },
+          ])
+        ));
+        setCwd(state.cwd);
+        setCwdStatus(state.cwd ? "saved" : "empty");
+        setOverrides(state.overrides);
+        setCliRows(state.cliRows);
+        setScenes(state.scenes);
+        setPresets(state.presets);
+        setRituals(state.rituals);
         setLoading(false);
       }
 
       // PATH probe (Tauri only) — soft UI, never blocks Settings.
       if (!cancelled && IS_TAURI) {
-        const probed = await Promise.all(
-          rows.map(async (row) => {
-            const token = firstPathToken(row.cmd);
-            if (!token) {
-              return { ...row, pathStatus: "skipped" as PathStatus };
-            }
-            try {
-              const path = await invoke<string | null>("cmd_which", { bin: token });
+        const probed = await probeCliPaths(
+          { which: (bin) => invoke<string | null>("cmd_which", { bin }) },
+          state.cliRows
+        );
+        if (!cancelled) {
+          setCliRows(
+            state.cliRows.map((row) => {
+              const hit = probed[row.id];
+              if (hit === "skipped") return { ...row, pathStatus: "skipped" as PathStatus };
               return {
                 ...row,
-                pathStatus: (path ? "found" : "missing") as PathStatus,
-                resolved: path ?? undefined,
+                pathStatus: (hit ? "found" : "missing") as PathStatus,
+                resolved: hit ?? undefined,
               };
-            } catch {
-              return { ...row, pathStatus: "missing" as PathStatus };
-            }
-          })
-        );
-        if (!cancelled) setCliRows(probed);
+            })
+          );
+        }
       } else if (!cancelled) {
-        setCliRows(rows.map((r) => ({ ...r, pathStatus: "skipped" as PathStatus })));
+        setCliRows(state.cliRows.map((r) => ({ ...r, pathStatus: "skipped" as PathStatus })));
       }
     })();
     return () => { cancelled = true; };

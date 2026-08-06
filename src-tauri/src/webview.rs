@@ -248,8 +248,13 @@ pub async fn cmd_webview_focus(app: AppHandle, label: String) -> Result<(), Stri
 }
 
 /// Resolve a binary on PATH via `where.exe` (Windows). Soft probe for Settings UI.
+///
+/// Async: a sync command runs on the main webview's IPC thread and BLOCKS the
+/// whole UI for the spawn duration — first Settings open used to freeze for
+/// seconds while 8 serial `where.exe` spawns ran under cold PATH/Defender
+/// scans. Async runs the spawn on the Tokio runtime, off the UI thread.
 #[tauri::command]
-pub fn cmd_which(bin: String) -> Result<Option<String>, String> {
+pub async fn cmd_which(bin: String) -> Result<Option<String>, String> {
     let token = bin.trim();
     if token.is_empty() {
         return Ok(None);
@@ -258,9 +263,10 @@ pub fn cmd_which(bin: String) -> Result<Option<String>, String> {
     if token.contains(['/', '\\', '|', '&', ';', '>', '<']) {
         return Ok(None);
     }
-    let output = std::process::Command::new("where.exe")
+    let output = tokio::process::Command::new("where.exe")
         .arg(token)
         .output()
+        .await
         .map_err(|e| e.to_string())?;
     if !output.status.success() {
         return Ok(None);
