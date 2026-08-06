@@ -57,6 +57,15 @@ pub fn get_available_models() -> Vec<ModelInfo> {
             supports_streaming: true,
             supports_vision: false,
         },
+        // Local (LM Studio / llama.cpp / Ollama - OpenAI-compatible)
+        ModelInfo {
+            id: "local-model".to_string(),
+            name: "Local model".to_string(),
+            provider: "local".to_string(),
+            context_window: 32768,
+            supports_streaming: true,
+            supports_vision: false,
+        },
     ]
 }
 
@@ -66,6 +75,7 @@ pub fn provider_for_model(model_id: &str) -> Option<&'static str> {
         id if id.starts_with("gpt-") => Some("openai"),
         id if id.starts_with("claude-") => Some("anthropic"),
         id if id.starts_with("deepseek-") => Some("deepseek"),
+        id if id.starts_with("local-") => Some("local"),
         _ => None,
     }
 }
@@ -83,6 +93,7 @@ fn resolve_provider(model_id: &str, key_override: Option<&str>) -> Option<Provid
             "openai" => std::env::var("OPENAI_API_KEY").unwrap_or_default(),
             "anthropic" => std::env::var("ANTHROPIC_API_KEY").unwrap_or_default(),
             "deepseek" => std::env::var("DEEPSEEK_API_KEY").unwrap_or_default(),
+            "local" => std::env::var("LOCAL_LLM_API_KEY").unwrap_or_default(),
             _ => String::new(),
         },
     };
@@ -91,6 +102,7 @@ fn resolve_provider(model_id: &str, key_override: Option<&str>) -> Option<Provid
         "openai" => "https://api.openai.com/v1",
         "anthropic" => "https://api.anthropic.com/v1",
         "deepseek" => "https://api.deepseek.com/v1",
+        "local" => &std::env::var("LOCAL_LLM_BASE_URL").unwrap_or_else(|_| "http://127.0.0.1:1234/v1".to_string()),
         _ => "",
     };
 
@@ -116,7 +128,7 @@ pub async fn send_to_provider(
     let provider = resolve_provider(model_id, api_key_override.as_deref())
         .ok_or_else(|| format!("Unknown model: {}", model_id))?;
 
-    if provider.api_key.is_empty() {
+    if provider.api_key.is_empty() && provider.id != "local" {
         return Err(format!(
             "No API key configured for provider '{}'. Add one in Settings or set the {}_API_KEY environment variable.",
             provider.id,
@@ -135,7 +147,7 @@ pub async fn send_to_provider(
         .collect();
 
     match provider.id.as_str() {
-        "openai" | "deepseek" => {
+        "openai" | "deepseek" | "local" => {
             send_openai_compatible(client, &provider, model_id, &messages).await
         }
         "anthropic" => send_anthropic(&client, &provider, model_id, &messages).await,
@@ -258,7 +270,7 @@ pub async fn stream_from_provider(
     let provider = resolve_provider(model_id, api_key_override.as_deref())
         .ok_or_else(|| format!("Unknown model: {}", model_id))?;
 
-    if provider.api_key.is_empty() {
+    if provider.api_key.is_empty() && provider.id != "local" {
         return Err(format!(
             "No API key configured for provider '{}'. Add one in Settings or set the {}_API_KEY environment variable.",
             provider.id,
@@ -272,7 +284,7 @@ pub async fn stream_from_provider(
         .collect();
 
     match provider.id.as_str() {
-        "openai" | "deepseek" => stream_openai_compatible(client, &provider, model_id, &messages).await,
+        "openai" | "deepseek" | "local" => stream_openai_compatible(client, &provider, model_id, &messages).await,
         "anthropic" => stream_anthropic(client, &provider, model_id, &messages).await,
         _ => Err(format!("Unsupported provider for streaming: {}", provider.id).into()),
     }
@@ -386,4 +398,30 @@ async fn stream_anthropic(
         }
     };
     Ok(Box::pin(token_stream))
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn local_model_is_listed_and_mapped() {
+        let models = get_available_models();
+        assert!(models.iter().any(|m| m.id == "local-model" && m.provider == "local"));
+        assert_eq!(provider_for_model("local-model"), Some("local"));
+        assert_eq!(provider_for_model("gpt-4o"), Some("openai"));
+        assert_eq!(provider_for_model("nope"), None);
+    }
+
+    #[test]
+    fn local_provider_uses_lm_studio_base_and_needs_no_key() {
+        // Default base URL when LOCAL_LLM_BASE_URL is unset.
+        std::env::remove_var("LOCAL_LLM_BASE_URL");
+        std::env::remove_var("LOCAL_LLM_API_KEY");
+        let cfg = resolve_provider("local-model", None).expect("local resolves");
+        assert_eq!(cfg.api_base, "http://127.0.0.1:1234/v1");
+        // Local must not demand a key — the empty-key gate skips it.
+        assert!(cfg.api_key.is_empty());
+    }
 }
