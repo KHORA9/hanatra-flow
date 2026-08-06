@@ -93,6 +93,20 @@ async function main() {
   // (a persisted "code" lens would filter web commands out of palette matches).
   const priorLens = (await getSetting("workspace-lens")) || "";
   await saveSetting("workspace-lens", JSON.stringify({ activeId: "all" }));
+  // Deterministic workspace: clear the persisted layout so the smoke's
+  // palette launches create the ONLY panels (a stale layout full of old
+  // "Claude Code" terminals made the override assertion match the wrong one).
+  const priorLayout = (await getSetting("workspace-layout")) || "";
+  await saveSetting("workspace-layout", JSON.stringify({
+    v: 1, leftRailOpen: false, rightRailOpen: false, activeIndex: null, panels: [],
+  }));
+  // Close all panels in the LIVE store too (the kv clear alone doesn't affect
+  // the running app's in-memory panels), so the smoke's palette launches are
+  // the only panels and the override assertion can't match stale terminals.
+  await page.evaluate(() => {
+    const store = window.__HANATRA_FLOW_STORE__;
+    if (store) store.getState().closeAllPanels();
+  });
 
   try {
     // 1. CLI overrides path-of-truth
@@ -357,6 +371,11 @@ async function main() {
     } catch (e) {
       console.warn("restore workspace-lens failed", e.message);
     }
+    try {
+      if (priorLayout) await saveSetting("workspace-layout", priorLayout);
+    } catch (e) {
+      console.warn("restore workspace-layout failed", e.message);
+    }
     // Do not close CDP browser — Flow owns it
   }
 
@@ -365,6 +384,8 @@ async function main() {
   for (const r of results) {
     console.log(`${r.ok ? (r.soft ? "SOFT" : "PASS") : "FAIL"} ${r.name}`);
   }
+  // Close the CDP connection (not the app) so the script exits cleanly.
+  await browser.close().catch(() => {});
   if (failed.length) {
     console.error(`\n${failed.length} hard FAIL(s)`);
     process.exit(1);
