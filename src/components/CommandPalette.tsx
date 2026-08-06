@@ -21,7 +21,6 @@ import {
   type LensId,
   parseWorkspaceLens,
   paletteCommandMatchesLens,
-  planSoftStart,
   toolMatchesLens,
 } from "@/lib/workspace-lens";
 import {
@@ -247,22 +246,6 @@ export function CommandPalette() {
         keywords: `${t.name} custom ${t.kind} ${t.id} ${t.target}`,
       };
     });
-
-  const runSoft = useCallback(
-    (id: LensId) => {
-      if (id === "all") return;
-      const panels = useWorkspaceStore.getState().panels;
-      const plan = planSoftStart(id, panels, {
-        claudeCmd: effectiveCliCommand("b-claude", "claude", overrides),
-      });
-      if (plan.focusLauncher) openPanel("launcher");
-      plan.steps.forEach((step, i) => {
-        const delay = (plan.focusLauncher ? i + 1 : i) * SOFT_START_STAGGER_MS;
-        window.setTimeout(() => openPanel(step.type, step.meta), delay);
-      });
-    },
-    [openPanel, overrides]
-  );
 
   const persistScenes = useCallback(async (next: NamedScene[]) => {
     await api.saveSetting(
@@ -601,10 +584,6 @@ export function CommandPalette() {
     ...customLaunchCommands,
     { id: "research", label: "Open Research", hint: "Quick links", icon: <BookOpen size={14} />, action: () => openPanel("research"), keywords: "research bookmarks links articles" },
     { id: "settings", label: "Settings", hint: "API keys", icon: <Settings size={14} />, action: () => openPanel("settings"), keywords: "settings api keys config providers" },
-    { id: "soft-code", label: "Soft start Code", hint: "Deck + Claude", icon: <Rocket size={14} />, action: () => runSoft("code"), keywords: "soft start code lens pack" },
-    { id: "soft-research", label: "Soft start Research", hint: "Deck + YouTube", icon: <Rocket size={14} />, action: () => runSoft("research"), keywords: "soft start research lens pack youtube" },
-    { id: "soft-chat", label: "Soft start Chat", hint: "Deck + Chat", icon: <Rocket size={14} />, action: () => runSoft("chat"), keywords: "soft start chat lens pack" },
-    { id: "soft-current", label: "Soft start current lens", hint: lens, icon: <Rocket size={14} />, action: () => runSoft(lens), keywords: "soft start current lens pack" },
     { id: "cascade", label: "Tile 2Ã—2", hint: "Quadrant layout", icon: <LayoutGrid size={14} />, action: () => cascadePanels(), keywords: "tile 2x2 cascade layout arrange stack quadrants four grid" },
     {
       id: "siphon-quartet",
@@ -637,11 +616,11 @@ export function CommandPalette() {
     { id: "theater", label: "Ambient Theater", hint: "Ctrl+Shift+T", icon: <Aperture size={14} />, action: () => toggleTheaterMode(), keywords: "theater ambient spotlight dim cinema" },
     {
       id: "stage-mode",
-      label: "Stage Mode",
+      label: "Cinematic",
       hint: "Ctrl+Shift+S",
       icon: <Clapperboard size={14} />,
       action: () => toggleStageMode(),
-      keywords: "stage cinematic island scale letterbox immersion",
+      keywords: "cinematic stage theater island scale letterbox immersion focus",
     },
     {
       id: "edge-snap",
@@ -799,7 +778,7 @@ export function CommandPalette() {
     })),
   ], [
     cliLaunchCommands, webLaunchCommands, customLaunchCommands,
-    lens, runSoft, cascadePanels, ensureSiphonQuartet, tilePanels2,
+    lens, cascadePanels, ensureSiphonQuartet, tilePanels2,
     restoreAllPanels, minimizeOthers, closeMinimizedChrome, closeAllPanels,
     toggleFocusMode, toggleTheaterMode, toggleStageMode, toggleSnapPersist,
     toggleAlwaysOnTopPersist, persistAtmosphere, pickAtmosphereMp4,
