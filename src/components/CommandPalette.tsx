@@ -164,6 +164,7 @@ export function CommandPalette() {
   const [scenes, setScenes] = useState<NamedScene[]>([]);
   const [rituals, setRituals] = useState<RitualPack[]>([]);
   const [recipes, setRecipes] = useState<WorkspaceRecipe[]>([]);
+  const [searchResults, setSearchResults] = useState<{ id: string; content: string; conversation_id: string }[]>([]);
   const inputRef = useRef<HTMLInputElement>(null);
   const summon = getMotionPresets(prefersReducedMotion()).summon;
   const glance = getMotionPresets(prefersReducedMotion()).glance;
@@ -802,6 +803,21 @@ export function CommandPalette() {
     );
   }, [lensFiltered, query]);
 
+  // Universal search: ">term" queries the FTS5 chat index (Phase 4).
+  useEffect(() => {
+    let cancelled = false;
+    const q = query.trim();
+    if (!q.startsWith(">")) { setSearchResults([]); return; }
+    const term = q.slice(1).trim();
+    if (!term) { setSearchResults([]); return; }
+    const t = setTimeout(() => {
+      void api.searchMessages(term).then(({ results }) => {
+        if (!cancelled) setSearchResults(results);
+      }).catch(() => { if (!cancelled) setSearchResults([]); });
+    }, 250);
+    return () => { cancelled = true; clearTimeout(t); };
+  }, [query]);
+
   const handleKey = (e: React.KeyboardEvent) => {
     if (e.key === "ArrowDown") { e.preventDefault(); setSelected((i) => Math.min(i + 1, filtered.length - 1)); }
     else if (e.key === "ArrowUp") { e.preventDefault(); setSelected((i) => Math.max(i - 1, 0)); }
@@ -838,7 +854,7 @@ export function CommandPalette() {
             value={query}
             onChange={(e) => { setQuery(e.target.value); setSelected(0); }}
             onKeyDown={handleKey}
-            placeholder="Type a command..."
+            placeholder="Type a command... or >search messages"
             className="flex-1 bg-transparent text-[13px] text-[#e8e6e3] placeholder:text-[#4a4854] focus:outline-none focus-visible:outline-none"
           />
           <kbd className="rounded bg-white/[0.04] px-1.5 py-0.5 text-[10px] text-[#4a4854]">esc</kbd>
@@ -846,7 +862,22 @@ export function CommandPalette() {
 
         {/* Results */}
         <div className="max-h-72 overflow-y-auto scrollbar-ghost border-t border-white/[0.04] p-1.5">
-          {filtered.length === 0 ? (
+          {query.trim().startsWith(">") ? (
+            searchResults.length === 0 ? (
+              <p className="px-3 py-6 text-center text-[11px] text-[#4a4854]">No message matches</p>
+            ) : (
+              searchResults.map((r) => (
+                <button
+                  key={r.id}
+                  onClick={() => { openPanel("chat", { conversationId: r.conversation_id }); setCommandPalette(false); }}
+                  className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors hover:bg-white/[0.05]"
+                >
+                  <Search size={14} className="text-[#4a4854]" />
+                  <span className="min-w-0 flex-1 truncate text-[12px] text-[#7a7880]">{r.content}</span>
+                </button>
+              ))
+            )
+          ) : filtered.length === 0 ? (
             <p className="px-3 py-6 text-center text-[11px] text-[#4a4854]">No matches</p>
           ) : (
             filtered.map((cmd, i) => (
