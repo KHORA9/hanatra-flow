@@ -14,9 +14,6 @@ interface ChatState {
   isLoading: boolean;
   isSending: boolean;
   error: string | null;
-  sidebarOpen: boolean;
-  commandPaletteOpen: boolean;
-  settingsOpen: boolean;
 
   // Actions
   init: () => Promise<void>;
@@ -31,9 +28,6 @@ interface ChatState {
   sendMessage: (content: string) => Promise<void>;
   setActiveConversation: (id: string) => void;
   setSelectedModel: (modelId: string) => void;
-  toggleSidebar: () => void;
-  setCommandPaletteOpen: (open: boolean) => void;
-  setSettingsOpen: (open: boolean) => void;
   clearError: () => void;
 }
 
@@ -50,9 +44,6 @@ export const useChatStore = create<ChatState>((set, get) => ({
   isLoading: false,
   isSending: false,
   error: null,
-  sidebarOpen: true,
-  commandPaletteOpen: false,
-  settingsOpen: false,
 
   init: async () => {
     set({ isLoading: true });
@@ -234,9 +225,6 @@ export const useChatStore = create<ChatState>((set, get) => ({
     set({ selectedModelId: modelId });
   },
 
-  toggleSidebar: () => set((state) => ({ sidebarOpen: !state.sidebarOpen })),
-  setCommandPaletteOpen: (open: boolean) => set({ commandPaletteOpen: open }),
-  setSettingsOpen: (open: boolean) => set({ settingsOpen: open }),
   clearError: () => set({ error: null }),
 }));
 

@@ -92,9 +92,6 @@ describe("Chat Store", () => {
       isLoading: false,
       isSending: false,
       error: null,
-      sidebarOpen: true,
-      commandPaletteOpen: false,
-      settingsOpen: false,
     });
   });
 
@@ -104,8 +101,6 @@ describe("Chat Store", () => {
     expect(state.activeConversationId).toBeNull();
     expect(state.messages).toEqual([]);
     expect(state.selectedModelId).toBe("gpt-4o-mini");
-    expect(state.sidebarOpen).toBe(true);
-    expect(state.commandPaletteOpen).toBe(false);
   });
 
   it("should initialize and load conversations and models", async () => {
@@ -145,31 +140,9 @@ describe("Chat Store", () => {
     expect(state.messages.length).toBe(0);
   });
 
-  it("should toggle sidebar", () => {
-    expect(useChatStore.getState().sidebarOpen).toBe(true);
-    useChatStore.getState().toggleSidebar();
-    expect(useChatStore.getState().sidebarOpen).toBe(false);
-    useChatStore.getState().toggleSidebar();
-    expect(useChatStore.getState().sidebarOpen).toBe(true);
-  });
-
   it("should switch models", () => {
     useChatStore.getState().setSelectedModel("deepseek-chat");
     expect(useChatStore.getState().selectedModelId).toBe("deepseek-chat");
-  });
-
-  it("should open and close command palette", () => {
-    useChatStore.getState().setCommandPaletteOpen(true);
-    expect(useChatStore.getState().commandPaletteOpen).toBe(true);
-    useChatStore.getState().setCommandPaletteOpen(false);
-    expect(useChatStore.getState().commandPaletteOpen).toBe(false);
-  });
-
-  it("should open and close settings", () => {
-    useChatStore.getState().setSettingsOpen(true);
-    expect(useChatStore.getState().settingsOpen).toBe(true);
-    useChatStore.getState().setSettingsOpen(false);
-    expect(useChatStore.getState().settingsOpen).toBe(false);
   });
 
   it("should delete a conversation", async () => {

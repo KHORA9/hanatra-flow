@@ -80,6 +80,7 @@ import {
   minimizeMainWindow,
 } from "@/lib/window-chrome";
 import { getMotionPresets, prefersReducedMotion } from "@/lib/motion";
+import { rankByScore, scoreCommand } from "@/lib/fuzzy-match";
 import { useWorkspaceStore } from "@/stores/workspace-store";
 import { open } from "@tauri-apps/plugin-dialog";
 import { Terminal, MessageSquare, Globe, BookOpen, Search, Zap, Eye, Settings, Rocket, LayoutGrid, Columns2, Maximize2, Minimize2, PanelTopClose, XCircle, Aperture, Clapperboard, Magnet, Pin, Film, VolumeX, Layers } from "lucide-react";
@@ -561,13 +562,13 @@ export function CommandPalette() {
     { id: "chat-gpt", label: "Chat with GPT-4o", icon: <Zap size={14} />, action: () => openPanel("chat", { model: "gpt-4o" }), keywords: "gpt openai chat ai" },
     ...webLaunchCommands,
     ...customLaunchCommands,
-    { id: "research", label: "Open Research", hint: "Bookmarks & notes", icon: <BookOpen size={14} />, action: () => openPanel("research"), keywords: "research bookmarks notes articles" },
+    { id: "research", label: "Open Research", hint: "Quick links", icon: <BookOpen size={14} />, action: () => openPanel("research"), keywords: "research bookmarks links articles" },
     { id: "settings", label: "Settings", hint: "API keys", icon: <Settings size={14} />, action: () => openPanel("settings"), keywords: "settings api keys config providers" },
     { id: "soft-code", label: "Soft start Code", hint: "Deck + Claude", icon: <Rocket size={14} />, action: () => runSoft("code"), keywords: "soft start code lens pack" },
     { id: "soft-research", label: "Soft start Research", hint: "Deck + YouTube", icon: <Rocket size={14} />, action: () => runSoft("research"), keywords: "soft start research lens pack youtube" },
     { id: "soft-chat", label: "Soft start Chat", hint: "Deck + Chat", icon: <Rocket size={14} />, action: () => runSoft("chat"), keywords: "soft start chat lens pack" },
     { id: "soft-current", label: "Soft start current lens", hint: lens, icon: <Rocket size={14} />, action: () => runSoft(lens), keywords: "soft start current lens pack" },
-    { id: "cascade", label: "Cascade panels", hint: "2×2 quadrants", icon: <LayoutGrid size={14} />, action: () => cascadePanels(), keywords: "cascade layout arrange stack quadrants four 2x2 tile" },
+    { id: "cascade", label: "Tile 2×2", hint: "Quadrant layout", icon: <LayoutGrid size={14} />, action: () => cascadePanels(), keywords: "tile 2x2 cascade layout arrange stack quadrants four grid" },
     {
       id: "siphon-quartet",
       label: "Siphon Quartet",
@@ -766,14 +767,13 @@ export function CommandPalette() {
     () => commands.filter((c) => paletteCommandMatchesLens(c.id, lens)),
     [commands, lens]
   );
+  // Scored fuzzy filter (replaces substring-only): exact > prefix > word
+  // prefix > subsequence > keyword, stable by original order on ties.
   const filtered = useMemo(() => {
     const q = query.trim();
     if (!q) return lensFiltered;
-    const needle = q.toLowerCase();
-    return lensFiltered.filter(
-      (c) =>
-        c.label.toLowerCase().includes(needle) ||
-        c.keywords.includes(needle)
+    return rankByScore(lensFiltered, (c) =>
+      scoreCommand(q, c.label, c.keywords)
     );
   }, [lensFiltered, query]);
 
