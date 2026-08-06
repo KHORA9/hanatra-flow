@@ -11,13 +11,16 @@ use axum::{
 };
 use futures::stream::Stream;
 use serde_json::json;
-use tokio::sync::Mutex;
 use tower_http::cors::CorsLayer;
 
 use crate::AppState;
 use crate::{db, router, pty};
 
-type SharedState = Arc<Mutex<AppState>>;
+/// Plain Arc — AppState holds only Send+Sync immutable data (SqlitePool is
+/// internally pooled; the token/port are write-once). The old `Arc<Mutex<..>>`
+/// serialized EVERY handler (including multi-hundred-ms provider awaits)
+/// behind one global lock (W2 audit).
+type SharedState = Arc<AppState>;
 
 /// Origins allowed to talk to the loopback plane. The packaged app runs from
 /// `tauri.localhost` (Windows) / `tauri://localhost` (macOS, Linux); the two
@@ -45,17 +48,23 @@ pub fn origin_allowed(origin: Option<&str>) -> bool {
     }
 }
 
-/// Constant-time-ish compare for session tokens (local threat, still avoid
-/// early-exit on the first differing byte).
+/// Constant-time compare for session tokens — no length early-exit (would be
+/// a timing oracle), no first-byte shortcut. Always folds the full fixed
+/// window (64 bytes = the minted token length).
 pub fn tokens_equal(a: &str, b: &str) -> bool {
-    if a.len() != b.len() {
-        return false;
+    let (mut acc, mut len_diff) = (0u8, a.len() ^ b.len());
+    let a = a.as_bytes();
+    let b = b.as_bytes();
+    let n = a.len().max(b.len());
+    for i in 0..n {
+        let x = a.get(i).copied().unwrap_or(0);
+        let y = b.get(i).copied().unwrap_or(0);
+        acc |= x ^ y;
     }
-    a.as_bytes()
-        .iter()
-        .zip(b.as_bytes().iter())
-        .fold(0u8, |acc, (x, y)| acc | (x ^ y))
-        == 0
+    // Fold the length difference into the accumulator so a wrong length also
+    // yields nonzero.
+    acc |= (len_diff != 0) as u8;
+    acc == 0
 }
 
 /// Pull the session token from `Authorization: Bearer …` or `?token=`.
@@ -95,13 +104,10 @@ async fn require_session_token(
         return next.run(req).await;
     }
 
-    let expected = {
-        let locked = state.lock().await;
-        locked.session_token.clone()
-    };
+    let expected = &state.session_token;
 
     match extract_session_token(&req) {
-        Some(provided) if tokens_equal(&provided, &expected) => next.run(req).await,
+        Some(provided) if tokens_equal(&provided, expected) => next.run(req).await,
         _ => {
             tracing::warn!(
                 "rejected unauthenticated {} {}",
@@ -181,7 +187,6 @@ async fn health_check() -> Json<serde_json::Value> {
 async fn list_conversations(
     State(state): State<SharedState>,
 ) -> Result<Json<serde_json::Value>, StatusCode> {
-    let state = state.lock().await;
     match db::get_conversations(&state.db).await {
         Ok(conversations) => Ok(Json(json!({ "conversations": conversations }))),
         Err(_e) => Err(StatusCode::INTERNAL_SERVER_ERROR),
@@ -195,7 +200,6 @@ async fn create_conversation(
     let title = body["title"].as_str().unwrap_or("New Conversation");
     let model_id = body["model_id"].as_str().unwrap_or("gpt-4o-mini");
 
-    let state = state.lock().await;
     match db::create_conversation(&state.db, title, model_id).await {
         Ok(conversation) => Ok(Json(json!({ "conversation": conversation }))),
         Err(_) => Err(StatusCode::INTERNAL_SERVER_ERROR),
@@ -206,7 +210,6 @@ async fn delete_conversation(
     State(state): State<SharedState>,
     axum::extract::Path(id): axum::extract::Path<String>,
 ) -> Result<StatusCode, StatusCode> {
-    let state = state.lock().await;
     match db::delete_conversation(&state.db, &id).await {
         Ok(()) => Ok(StatusCode::NO_CONTENT),
         Err(_) => Err(StatusCode::INTERNAL_SERVER_ERROR),
@@ -217,7 +220,6 @@ async fn list_messages(
     State(state): State<SharedState>,
     axum::extract::Path(id): axum::extract::Path<String>,
 ) -> Result<Json<serde_json::Value>, StatusCode> {
-    let state = state.lock().await;
     match db::get_messages(&state.db, &id).await {
         Ok(messages) => Ok(Json(json!({ "messages": messages }))),
         Err(_) => Err(StatusCode::INTERNAL_SERVER_ERROR),
@@ -232,8 +234,6 @@ async fn send_message(
     let content = body["content"].as_str().unwrap_or("");
     let model_id = body["model_id"].as_str().unwrap_or("gpt-4o-mini");
 
-    let state = state.lock().await;
-
     // Save user message
     let _user_msg = db::save_message(&state.db, &id, "user", content, None)
         .await
@@ -246,7 +246,7 @@ async fn send_message(
 
     // Route to provider
     let api_key = provider_key_for_model(&state.db, model_id).await;
-    let response = router::send_to_provider(model_id, &history, api_key)
+    let response = router::send_to_provider(&state.http, model_id, &history, api_key)
         .await
         .map_err(|e| {
             tracing::error!("Provider error: {}", e);
@@ -296,7 +296,6 @@ async fn load_setting(
     State(state): State<SharedState>,
     axum::extract::Path(key): axum::extract::Path<String>,
 ) -> Result<Json<serde_json::Value>, StatusCode> {
-    let state = state.lock().await;
     let value = db::load_setting(&state.db, &key)
         .await
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
@@ -330,7 +329,6 @@ async fn save_setting(
     if key.is_empty() {
         return Err(StatusCode::BAD_REQUEST);
     }
-    let state = state.lock().await;
     match db::save_setting(&state.db, key, value).await {
         Ok(()) => Ok(Json(json!({ "ok": true }))),
         Err(_) => Err(StatusCode::INTERNAL_SERVER_ERROR),
@@ -343,7 +341,6 @@ async fn rename_conversation(
     Json(body): Json<serde_json::Value>,
 ) -> Result<Json<serde_json::Value>, StatusCode> {
     let title = body["title"].as_str().unwrap_or("Untitled");
-    let state = state.lock().await;
     match db::rename_conversation(&state.db, &id, title).await {
         Ok(conv) => Ok(Json(json!({ "conversation": conv }))),
         Err(_) => Err(StatusCode::INTERNAL_SERVER_ERROR),
@@ -358,7 +355,6 @@ async fn search_messages(
     if query.is_empty() {
         return Ok(Json(json!({ "results": [] })));
     }
-    let state = state.lock().await;
     match db::search_messages(&state.db, &query).await {
         Ok(results) => Ok(Json(json!({ "results": results }))),
         Err(_) => Err(StatusCode::INTERNAL_SERVER_ERROR),
@@ -374,10 +370,8 @@ async fn stream_chat(
     let content = body["content"].as_str().unwrap_or("").to_string();
     let model_id = body["model_id"].as_str().unwrap_or("gpt-4o-mini").to_string();
 
-    let db_pool = {
-        let s = state.lock().await;
-        s.db.clone()
-    };
+    let db_pool = state.db.clone();
+    let http_client = state.http.clone();
 
     // Resolve the provider key from the settings table (env var fallback happens in the router).
     let api_key = provider_key_for_model(&db_pool, &model_id).await;
@@ -397,7 +391,7 @@ async fn stream_chat(
 
         // Stream from provider
         let mut full_response = String::new();
-        match router::stream_from_provider(&model_id, &history, api_key).await {
+        match router::stream_from_provider(&http_client, &model_id, &history, api_key).await {
             Ok(mut token_stream) => {
                 use futures::StreamExt;
                 while let Some(token_result) = token_stream.next().await {

@@ -815,6 +815,38 @@ describe("Siphon Quartet + Cascade edge / robustness", () => {
     expect(refilled[1].x - refilled[0].x).toBe(36);
   });
 
+  it("closing the LIVE siphon member promotes the next member (no input lockout)", () => {
+    const s = useWorkspaceStore.getState();
+    s.ensureSiphonQuartet({ vw: 1400, vh: 900 });
+    const members = siphonMembers(useWorkspaceStore.getState().panels);
+    // Focus the live member (activePanelId == live).
+    s.focusPanel(members[0].id);
+    expect(useWorkspaceStore.getState().activePanelId).toBe(members[0].id);
+
+    s.closePanel(members[0].id);
+    const after = useWorkspaceStore.getState();
+    // A remaining Quartet member must be active so it is not stdin-muted.
+    expect(after.activePanelId).not.toBeNull();
+    expect(siphonMembers(after.panels).some((m) => m.id === after.activePanelId)).toBe(true);
+    // And it must be the live one (not a ghost).
+    expect(isSiphonGhost(
+      after.panels.find((p) => p.id === after.activePanelId)!,
+      after.panels,
+      after.activePanelId
+    )).toBe(false);
+  });
+
+  it("minimizing the LIVE siphon member promotes the next member", () => {
+    const s = useWorkspaceStore.getState();
+    s.ensureSiphonQuartet({ vw: 1400, vh: 900 });
+    const members = siphonMembers(useWorkspaceStore.getState().panels);
+    s.focusPanel(members[2].id);
+    s.minimizePanel(members[2].id);
+    const after = useWorkspaceStore.getState();
+    expect(after.activePanelId).not.toBeNull();
+    expect(siphonMembers(after.panels).some((m) => m.id === after.activePanelId)).toBe(true);
+  });
+
   it("ensureSiphonQuartet does not staircase non-terminal / non-quartet panels", () => {
     const s = useWorkspaceStore.getState();
     s.openPanel("chat");

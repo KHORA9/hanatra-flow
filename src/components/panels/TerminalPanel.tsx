@@ -1,11 +1,11 @@
 import { useEffect, useRef } from "react";
 import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
+import { WebglAddon } from "@xterm/addon-webgl";
 import "@xterm/xterm/css/xterm.css";
-import { api, sessionTokenQuery } from "@/lib/api";
+import { api, sessionTokenQuery, wsBase } from "@/lib/api";
 import { perfCount } from "@/lib/perf-probe";
 
-const WS_URL = "ws://127.0.0.1:19473/ws/terminal";
 const CWD_SETTING = "terminal-cwd";
 
 export function TerminalPanelContent({
@@ -32,6 +32,15 @@ export function TerminalPanelContent({
   ghostedRef.current = ghosted;
   stdinMutedRef.current = stdinMuted;
   const inputBlocked = () => ghostedRef.current || stdinMutedRef.current;
+  /** Streaming UTF-8 decoder — handles multibyte chars split across WS frames. */
+  const decoderRef = useRef<TextDecoder | null>(null);
+  if (!decoderRef.current) decoderRef.current = new TextDecoder("utf-8");
+  /** Ghost output buffer: bounded (see MAX_GHOST_BUFFER_BYTES); flushed on
+      un-ghost so hidden Quartet members don't pump xterm render cost (P1-1)
+      AND a long-ghosted agent can't replay megabytes into the renderer. */
+  const ghostBufferRef = useRef<string[]>([]);
+  /** Cap the replayed backlog to ~64KB (a few terminal screens) — drop the rest. */
+  const MAX_GHOST_BUFFER_BYTES = 64 * 1024;
 
   useEffect(() => {
     if (!termRef.current) return;
@@ -61,6 +70,16 @@ export function TerminalPanelContent({
     term.loadAddon(fitAddon);
     term.open(termRef.current);
     fitAddon.fit();
+    // WebGL renderer for the Siphon Quartet (4 live PTYs) — the DOM renderer's
+    // per-cell span churn at 4x was the hidden cost. Fall back to DOM if the
+    // GPU context is unavailable (remote/headless).
+    try {
+      const webgl = new WebglAddon();
+      webgl.onContextLoss(() => webgl.dispose());
+      term.loadAddon(webgl);
+    } catch {
+      /* DOM renderer fallback */
+    }
     termInstanceRef.current = term;
     fitAddonRef.current = fitAddon;
     // Apply current mute state immediately (mount may be mid-siphon).
@@ -125,14 +144,61 @@ export function TerminalPanelContent({
       if (cwd) params.set("cwd", cwd);
       const rest = params.toString();
       const qs = rest ? `${tokenQs}&${rest}` : tokenQs;
-      const socket = new WebSocket(`${WS_URL}?${qs}`);
+      const socket = new WebSocket(`${await wsBase()}/terminal?${qs}`);
       ws = socket;
 
       socket.onopen = () => sendSize();
 
       socket.onmessage = (event) => {
+        // Backend now sends RAW BINARY frames (PTY bytes); decode with a
+        // streaming TextDecoder so split multibyte sequences survive.
+        if (event.data instanceof Blob) {
+          void (async () => {
+            const buf = new Uint8Array(await event.data.arrayBuffer());
+            handlePtyBytes(buf);
+          })();
+          return;
+        }
+        if (typeof event.data === "string") {
+          // Fallback: some proxies/tests may deliver text frames.
+          handlePtyBytes(new TextEncoder().encode(event.data));
+          return;
+        }
+        // ArrayBuffer / ArrayBufferView (Node/undici)
+        const buf =
+          event.data instanceof ArrayBuffer
+            ? new Uint8Array(event.data)
+            : new Uint8Array(event.data as ArrayBuffer);
+        handlePtyBytes(buf);
+      };
+
+      const handlePtyBytes = (buf: Uint8Array) => {
         perfCount(ghostedRef.current ? "pty.frameGhosted" : "pty.frameLive");
-        term.write(event.data);
+        const text = decoderRef.current?.decode(buf, { stream: true }) ?? "";
+        if (ghostedRef.current) {
+          // Ghost: buffer (bounded) instead of pumping xterm hidden canvases.
+          ghostBufferRef.current.push(text);
+          // Hard byte cap — a long agent run can't grow this unboundedly and
+          // replay megabytes on un-ghost.
+          let bytes = ghostBufferRef.current.reduce((n, s) => n + s.length, 0);
+          while (bytes > MAX_GHOST_BUFFER_BYTES && ghostBufferRef.current.length > 1) {
+            const dropped = ghostBufferRef.current.shift() || "";
+            bytes -= dropped.length;
+          }
+          return;
+        }
+        writeToTerm(text);
+      };
+
+      // Single write funnel — WS flush and the un-ghost effect both call this,
+      // so buffered ghost output is always emitted before new live frames and
+      // writes can never interleave.
+      const writeToTerm = (text: string) => {
+        if (ghostBufferRef.current.length > 0) {
+          term.write(ghostBufferRef.current.join(""));
+          ghostBufferRef.current = [];
+        }
+        term.write(text);
       };
 
       socket.onclose = () => {
@@ -186,6 +252,11 @@ export function TerminalPanelContent({
     if (blocked) {
       term.blur();
     } else {
+      // Un-ghost: flush any buffered ghost output (P1-1) then restore focus.
+      if (ghostBufferRef.current.length > 0) {
+        term.write(ghostBufferRef.current.join(""));
+        ghostBufferRef.current = [];
+      }
       term.focus();
       // Restore paint size after un-ghost (parent may have been display:none).
       const fit = fitAddonRef.current;

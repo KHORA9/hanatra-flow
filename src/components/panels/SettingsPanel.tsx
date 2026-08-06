@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
 import { Key, Check, Loader2, Folder, Terminal, Clapperboard, Trash2, Pencil, Film, Layers, Rocket } from "lucide-react";
-import { api } from "@/lib/api";
+import { api, invalidateCachedSetting } from "@/lib/api";
 import {
   TOOL_OVERRIDES_KEY,
   BUILTIN_CLI_TOOLS,
@@ -250,6 +250,7 @@ export function SettingsPanelContent() {
     setCliSaveStatus("saving");
     try {
       await api.saveSetting(TOOL_OVERRIDES_KEY, JSON.stringify(next));
+      invalidateCachedSetting(TOOL_OVERRIDES_KEY);
       setOverrides(next);
       const rows = BUILTIN_CLI_TOOLS.map((t) => ({
         id: t.id,
@@ -293,6 +294,7 @@ export function SettingsPanelContent() {
       WORKSPACE_SCENES_KEY,
       serializeScenesStore({ v: 1, scenes: next })
     );
+    invalidateCachedSetting(WORKSPACE_SCENES_KEY);
     setScenes(next);
   }, []);
 
@@ -301,6 +303,7 @@ export function SettingsPanelContent() {
       WORKSPACE_PRESETS_KEY,
       serializePresetsStore({ v: 1, presets: next })
     );
+    invalidateCachedSetting(WORKSPACE_PRESETS_KEY);
     setPresets(next);
   }, []);
 
@@ -369,6 +372,7 @@ export function SettingsPanelContent() {
       WORKSPACE_RITUALS_KEY,
       serializeRitualsStore({ v: 1, rituals: next })
     );
+    invalidateCachedSetting(WORKSPACE_RITUALS_KEY);
     setRituals(next);
   }, []);
 

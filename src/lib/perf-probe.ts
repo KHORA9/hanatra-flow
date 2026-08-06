@@ -54,6 +54,11 @@ export interface PerfReport {
    * events wait, so latency is tracked separately from frame rate.
    */
   input: { count: number; p95Ms: number; maxMs: number; slowestType: string };
+  /**
+   * Time-to-visible samples keyed by interaction name (palette.open, embed.create, …).
+   * Phase 1 gate: frame time already passes; TTV is the metric that must improve.
+   */
+  ttv: Record<string, { count: number; p50: number; p95: number; max: number }>;
 }
 
 interface LoafSample {
@@ -75,6 +80,7 @@ interface Session {
   deltas: number[];
   rafId: number;
   counters: Map<string, number>;
+  ttv: Map<string, number[]>;
   longTasks: number[];
   loaf: LoafSample[];
   input: InputSample[];
@@ -93,6 +99,16 @@ let lastReport: PerfReport | null = null;
 export function perfCount(key: string, n = 1): void {
   if (!session) return;
   session.counters.set(key, (session.counters.get(key) ?? 0) + n);
+}
+
+/**
+ * Record a time-to-visible sample (ms). Inert when no session is running.
+ */
+export function perfTtv(name: string, ms: number): void {
+  if (!session || !Number.isFinite(ms) || ms < 0) return;
+  const list = session.ttv.get(name) ?? [];
+  if (list.length < 256) list.push(ms);
+  session.ttv.set(name, list);
 }
 
 function percentile(sorted: number[], p: number): number {
@@ -176,6 +192,7 @@ export function startPerfSession(label = "unnamed"): boolean {
     deltas: [],
     rafId: 0,
     counters: new Map(),
+    ttv: new Map(),
     longTasks: [],
     loaf: [],
     input: [],
@@ -256,6 +273,17 @@ export function stopPerfSession(): PerfReport | null {
 
   const round = (n: number) => Math.round(n * 100) / 100;
 
+  const ttv: PerfReport["ttv"] = {};
+  for (const [name, samples] of s.ttv) {
+    const sorted = [...samples].sort((a, b) => a - b);
+    ttv[name] = {
+      count: sorted.length,
+      p50: round(percentile(sorted, 50)),
+      p95: round(percentile(sorted, 95)),
+      max: round(sorted[sorted.length - 1] ?? 0),
+    };
+  }
+
   lastReport = {
     label: s.label,
     startedAt: s.startedAt,
@@ -296,6 +324,7 @@ export function stopPerfSession(): PerfReport | null {
       slowestType:
         s.input.slice().sort((a, b) => b.duration - a.duration)[0]?.type ?? "",
     },
+    ttv,
   };
   return lastReport;
 }
@@ -306,6 +335,9 @@ export interface PerfProbeApi {
   isActive: () => boolean;
   last: () => PerfReport | null;
   count: (key: string, n?: number) => void;
+  ttv: (name: string, ms: number) => void;
+  /** Live TTV sample lists while a session is active (harness polling). */
+  ttvSamples: () => Record<string, number[]>;
 }
 
 export function installPerfProbe(): void {
@@ -315,6 +347,13 @@ export function installPerfProbe(): void {
     isActive: () => session !== null,
     last: () => lastReport,
     count: perfCount,
+    ttv: perfTtv,
+    ttvSamples: () => {
+      if (!session) return {};
+      const out: Record<string, number[]> = {};
+      for (const [k, v] of session.ttv) out[k] = [...v];
+      return out;
+    },
   };
   (window as unknown as { __HANATRA_PERF__?: PerfProbeApi }).__HANATRA_PERF__ = api;
 }

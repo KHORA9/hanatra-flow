@@ -43,6 +43,14 @@
     background: rgba(99, 102, 241, 0.25);
     color: #e8e6e3;
   }
+
+  /* Keyboard-first: every focusable control gets a visible focus ring. The app
+     previously removed outlines everywhere with zero substitute (W2 audit). */
+  :focus-visible {
+    outline: 1.5px solid rgba(99, 102, 241, 0.6);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
 }
 
 @layer components {

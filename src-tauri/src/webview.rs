@@ -19,14 +19,76 @@ use tauri::{
 /// Child webviews exist to embed web apps. Any other scheme — `file:`, `data:`,
 /// `javascript:`, a custom protocol — would let a panel URL reach local files or
 /// the app's own privileged origin, so only http(s) is accepted.
+///
+/// P3-C: additionally a HOST allow-list. The built-in web tools are a closed set
+/// (chat.z.ai, Qwen, DeepSeek, YouTube, Google); the address bar may navigate to
+/// any host only after the operator chooses to — but a script in a child webview
+/// (or a stray panel URL) must not be able to point a child at an arbitrary host.
+/// The allow-list below is the app's own catalog; the operator's custom web tools
+/// are added by the frontend via `cmd_webview_allow_host` before open.
+static ALLOWED_HOSTS: std::sync::OnceLock<std::sync::Mutex<std::collections::HashSet<String>>> =
+    std::sync::OnceLock::new();
+
+pub fn allowed_hosts() -> &'static std::sync::Mutex<std::collections::HashSet<String>> {
+    ALLOWED_HOSTS.get_or_init(|| {
+        let mut s = std::collections::HashSet::new();
+        // Built-in web/research tools (mirror of src/lib/builtin-tools.ts +
+        // ResearchPanel's quick links).
+        for host in [
+            "chat.z.ai",
+            "chat.qwen.ai",
+            "qwen.ai",
+            "chat.deepseek.com",
+            "platform.deepseek.com",
+            "youtube.com",
+            "www.youtube.com",
+            "google.com",
+            "www.google.com",
+            "docs.rs",
+            "v2.tauri.app",
+        ] {
+            s.insert(host.to_string());
+        }
+        std::sync::Mutex::new(s)
+    })
+}
+
+/// Add a host to the child-webview allow-list (operator's custom web tools).
+/// Only the MAIN webview may call this — a script in a child embed must not
+/// be able to grant itself arbitrary hosts (W2 audit: privilege escalation).
+#[tauri::command]
+pub fn cmd_webview_allow_host(
+    app: AppHandle,
+    window: tauri::WebviewWindow,
+    host: String,
+) -> Result<(), String> {
+    if window.label() != "main" {
+        return Err("only the main webview may allow hosts".to_string());
+    }
+    let _ = app;
+    let host = host.trim().to_ascii_lowercase();
+    if host.is_empty() || host.contains('/') || host.contains(' ') {
+        return Err("invalid host".to_string());
+    }
+    allowed_hosts().lock().unwrap().insert(host);
+    Ok(())
+}
+
 fn parse_web_url(url: &str) -> Result<tauri::Url, String> {
     let parsed = url
         .parse::<tauri::Url>()
         .map_err(|e| format!("invalid url: {e}"))?;
     match parsed.scheme() {
-        "http" | "https" => Ok(parsed),
-        other => Err(format!("blocked url scheme: {other}")),
+        "http" | "https" => {}
+        other => return Err(format!("blocked url scheme: {other}")),
     }
+    // P3-C host allow-list.
+    if let Some(host) = parsed.host_str() {
+        if !allowed_hosts().lock().unwrap().contains(&host.to_ascii_lowercase()) {
+            return Err(format!("blocked url host: {host}"));
+        }
+    }
+    Ok(parsed)
 }
 
 fn physical_rect(x: f64, y: f64, width: f64, height: f64) -> Rect {
@@ -50,7 +112,10 @@ fn apply_bounds(
 ) -> Result<(), String> {
     wv.set_bounds(physical_rect(x, y, width, height))
         .map_err(|e| e.to_string())?;
-    tracing::info!(
+    // debug!: this runs on the hot path (up to 60Hz during a settle chase /
+    // window resize); info! wrote an unbounded append-only log to disk on
+    // every bounds push (W2 audit).
+    tracing::debug!(
         "[wv] SET_BOUNDS {} phys=({},{},{},{}) scale={} actual_pos={:?} actual_size={:?}",
         label,
         x,
@@ -147,6 +212,9 @@ pub async fn cmd_webview_set_bounds(
 }
 
 /// Navigate an existing child webview to a new URL (address bar / quick links).
+/// P3-C: re-validate the HOST here too — the allow-list checked at open must
+/// not be bypassable by a redirect or an address-bar navigation to an
+/// arbitrary host.
 #[tauri::command]
 pub async fn cmd_webview_navigate(
     app: AppHandle,

@@ -555,10 +555,19 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
   closePanel: (id) =>
     set((s) => {
       const panels = pruneMinimizedChromeWhenEmpty(s.panels.filter((p) => p.id !== id));
-      return {
-        panels,
-        activePanelId: s.activePanelId === id ? null : s.activePanelId,
-      };
+      const closed = s.panels.find((p) => p.id === id);
+      // W2 audit: closing the live Siphon slot left every remaining member
+      // stdin-muted (activePanelId null → all ghosted → input lockout). Promote
+      // whenever the closed panel was a Quartet member AND the live id — even
+      // when workspace focus is elsewhere (e.g. closing from the dock over a
+      // webview) — so the Quartet always keeps a live, input-accepting member.
+      let active = s.activePanelId === id ? null : s.activePanelId;
+      const closedWasLive = liveSiphonId(s.panels, s.activePanelId) === id;
+      if (closed && isSiphonMember(closed) && (active === null || closedWasLive)) {
+        const live = liveSiphonId(panels, active);
+        if (live) active = live;
+      }
+      return { panels, activePanelId: active };
     }),
 
   minimizePanel: (id) =>
@@ -566,10 +575,15 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
       const panels = pruneMinimizedChromeWhenEmpty(
         s.panels.map((p) => (p.id === id ? { ...p, minimized: true } : p))
       );
-      return {
-        panels,
-        activePanelId: s.activePanelId === id ? null : s.activePanelId,
-      };
+      const closed = s.panels.find((p) => p.id === id);
+      // Same promotion on minimize of the live slot.
+      let active = s.activePanelId === id ? null : s.activePanelId;
+      const closedWasLive = liveSiphonId(s.panels, s.activePanelId) === id;
+      if (closed && isSiphonMember(closed) && (active === null || closedWasLive)) {
+        const live = liveSiphonId(panels, active);
+        if (live) active = live;
+      }
+      return { panels, activePanelId: active };
     }),
 
   restorePanel: (id) => {
@@ -597,15 +611,27 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
     });
   },
 
-  movePanel: (id, x, y) =>
+  movePanel: (id, x, y) => {
+    const vp = liveViewport();
     set((s) => ({
-      panels: s.panels.map((p) => (p.id === id ? { ...p, x, y } : p)),
-    })),
+      panels: s.panels.map((p) => {
+        if (p.id !== id) return p;
+        const clamped = clampPanelGeometry({ x, y, width: p.width, height: p.height }, vp);
+        return { ...p, x: clamped.x, y: clamped.y };
+      }),
+    }));
+  },
 
-  resizePanel: (id, width, height) =>
+  resizePanel: (id, width, height) => {
+    const vp = liveViewport();
     set((s) => ({
-      panels: s.panels.map((p) => (p.id === id ? { ...p, width, height } : p)),
-    })),
+      panels: s.panels.map((p) => {
+        if (p.id !== id) return p;
+        const clamped = clampPanelGeometry({ x: p.x, y: p.y, width, height }, vp);
+        return { ...p, width: clamped.width, height: clamped.height };
+      }),
+    }));
+  },
 
   setPanelGeometry: (id, geo, viewport) => {
     const clamped = clampPanelGeometry(geo, liveViewport(viewport));

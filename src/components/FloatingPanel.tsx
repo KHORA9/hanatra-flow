@@ -123,12 +123,26 @@ function FloatingPanelImpl({ panel }: { panel: PanelState }) {
     setSettlingPanelId,
   };
 
+  /**
+   * Owner-guarded setter: clear only if the store's settling panel is still
+   * this one. A late clear from panel A must never null panel B's settle
+   * (P1-4 — cross-panel race would unfreeze B's webview mid-spring).
+   */
+  const guardedSetSettlingPanelId = useCallback((id: string | null) => {
+    if (id === null) {
+      const cur = useWorkspaceStore.getState().settlingPanelId;
+      if (cur !== settleOptsRef.current.panelId) return;
+    }
+    settleOptsRef.current.setSettlingPanelId(id);
+  }, []);
+
   const settleRef = useRef(
     createSettleController({
       panelId: panel.id,
       reduced,
       setSettleSnap: (v) => settleOptsRef.current.setSettleSnap(v),
-      setSettlingPanelId: (id) => settleOptsRef.current.setSettlingPanelId(id),
+      setSettlingPanelId: guardedSetSettlingPanelId,
+      getSettlingPanelId: () => useWorkspaceStore.getState().settlingPanelId,
     })
   );
   // Keep panelId / reduced current for begin() without recreating (would orphan safety timer).
@@ -137,12 +151,13 @@ function FloatingPanelImpl({ panel }: { panel: PanelState }) {
       panelId: settleOptsRef.current.panelId,
       reduced: settleOptsRef.current.reduced,
       setSettleSnap: (v) => settleOptsRef.current.setSettleSnap(v),
-      setSettlingPanelId: (id) => settleOptsRef.current.setSettlingPanelId(id),
+      setSettlingPanelId: guardedSetSettlingPanelId,
+      getSettlingPanelId: () => useWorkspaceStore.getState().settlingPanelId,
     });
     settleRef.current.clear();
     settleRef.current = c;
     c.begin();
-  }, []);
+  }, [guardedSetSettlingPanelId]);
 
   const clearSettle = useCallback(() => {
     settleRef.current.clear();
@@ -199,6 +214,10 @@ function FloatingPanelImpl({ panel }: { panel: PanelState }) {
           } else if (dragRef.current) {
             const dx = ev.clientX - dragRef.current.startX;
             const dy = ev.clientY - dragRef.current.startY;
+            // Clear settle BEFORE the geometry commit so the persistence guard
+            // (skip while settlingPanelId != null) actually saves the drag
+            // (P1-4/audit: drag/resize were never persisted).
+            setSettlingPanelId(null);
             movePanel(
               panel.id,
               dragRef.current.panelX + dx,
@@ -213,6 +232,7 @@ function FloatingPanelImpl({ panel }: { panel: PanelState }) {
           if (dragRef.current) {
             const dx = ev.clientX - dragRef.current.startX;
             const dy = ev.clientY - dragRef.current.startY;
+            setSettlingPanelId(null);
             movePanel(
               panel.id,
               dragRef.current.panelX + dx,
@@ -276,6 +296,8 @@ function FloatingPanelImpl({ panel }: { panel: PanelState }) {
         if (resizeRef.current) {
           const dx = ev.clientX - resizeRef.current.startX;
           const dy = ev.clientY - resizeRef.current.startY;
+          // Clear settle BEFORE the geometry commit so persistence saves it.
+          setSettlingPanelId(null);
           resizePanel(
             panel.id,
             Math.max(320, resizeRef.current.w + dx),
@@ -326,7 +348,20 @@ function FloatingPanelImpl({ panel }: { panel: PanelState }) {
         width: geoTransition,
         height: geoTransition,
       }}
-      onAnimationComplete={() => settleRef.current.onAnimationComplete()}
+      onAnimationComplete={(def) => {
+        // Gate settle-clear to GEOMETRY animations only. framer-motion fires
+        // this for every completed value; an opacity/scale tween (theater,
+        // stage, summon) finishing mid-spring must not clear a live settle —
+        // that would unfreeze the native webview while geometry is still
+        // interpolating (P1-4).
+        if (def) {
+          const d = def as Record<string, unknown>;
+          const isGeometry =
+            "left" in d || "top" in d || "width" in d || "height" in d || "scale" in d;
+          if (!isGeometry) return;
+        }
+        settleRef.current.onAnimationComplete();
+      }}
       className="absolute flex flex-col overflow-hidden rounded-xl panel-shadow"
       style={{
         zIndex: panel.zIndex,
@@ -368,7 +403,10 @@ function FloatingPanelImpl({ panel }: { panel: PanelState }) {
         <span className="min-w-0 truncate text-[11px] font-medium text-[#7a7880] select-none">
           {panel.title}
         </span>
-        <div className="flex shrink-0 items-center gap-1">
+        <div
+          className="flex shrink-0 items-center gap-1"
+          onMouseDown={(e) => e.stopPropagation()}
+        >
           {showSiphonStrip && <SiphonTabStrip panelId={panel.id} />}
           <button
             onClick={() => minimizePanel(panel.id)}
@@ -418,15 +456,23 @@ function FloatingPanelImpl({ panel }: { panel: PanelState }) {
         </ErrorBoundary>
       </div>
 
-      {/* Resize handle */}
+      {/* Resize handle — invisible padded target (>=20px hit area) so the tiny
+          visual chevron doesn't gate the gesture (W2 audit). */}
       <div
         onMouseDown={onResizeStart}
-        className="absolute bottom-0 right-0 h-4 w-4 cursor-se-resize"
+        className="absolute bottom-0 right-0 -m-1 h-6 w-6 cursor-se-resize touch-none"
       >
         <svg className="absolute bottom-1 right-1 text-[#4a4854]" width="8" height="8" viewBox="0 0 8 8">
           <path d="M7 1L1 7M7 4L4 7" stroke="currentColor" strokeWidth="1" fill="none" />
         </svg>
       </div>
+
+      {/* Live WxH readout while resizing (instrumented feel, not blind). */}
+      {dragging && resizeRef.current && liveGeo && (
+        <div className="pointer-events-none absolute bottom-3 right-3 rounded bg-black/70 px-2 py-0.5 text-[10px] text-[#7a7880]">
+          {Math.round(liveGeo.width)} × {Math.round(liveGeo.height)}
+        </div>
+      )}
     </motion.div>
   );
 }

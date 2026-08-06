@@ -1,4 +1,5 @@
 import { motion } from "framer-motion";
+import { useEffect, useState } from "react";
 import { useWorkspaceStore } from "@/stores/workspace-store";
 import { Terminal, MessageSquare, Globe, BookOpen, Settings, LayoutGrid, Rocket } from "lucide-react";
 import type { PanelType } from "@/stores/workspace-store";
@@ -22,6 +23,16 @@ export function GlanceMode() {
   const atmosphere = useWorkspaceStore((s) => s.atmosphere);
   const glance = getMotionPresets(prefersReducedMotion()).glance;
   const atmoOn = atmosphereVideoActive(atmosphere);
+  // P1-5: the full-window 18px blur was the 1336ms hover-to-paint blocker at
+  // DPR2. Mount with a plain scrim first; enable the blur only after the first
+  // paint settles (one rAF later), so pointer events are never blocked by a
+  // blur raster cost on mount.
+  const [blurOn, setBlurOn] = useState(false);
+  useEffect(() => {
+    if (atmoOn) return;
+    const raf = requestAnimationFrame(() => setBlurOn(true));
+    return () => cancelAnimationFrame(raf);
+  }, [atmoOn]);
 
   const bringToFront = (id: string, minimized: boolean) => {
     if (minimized) restorePanel(id);
@@ -40,7 +51,7 @@ export function GlanceMode() {
       style={{
         background: "rgba(10, 10, 15, 0.72)",
         // No blur over HD atmosphere — same GPU cliff as panel glass.
-        backdropFilter: atmoOn ? "none" : "blur(18px)",
+        backdropFilter: atmoOn || !blurOn ? "none" : "blur(18px)",
       }}
       onClick={() => toggleGlance()}
     >
@@ -62,9 +73,6 @@ export function GlanceMode() {
           {panels.map((p) => (
             <motion.button
               key={p.id}
-              layout
-              initial={{ opacity: 0, scale: 0.96 }}
-              animate={{ opacity: 1, scale: 1 }}
               whileHover={{ scale: 1.02 }}
               onClick={() => bringToFront(p.id, p.minimized)}
               className="group flex aspect-[4/3] flex-col rounded-xl p-4 text-left panel-shadow"

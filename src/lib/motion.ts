@@ -74,10 +74,13 @@ export function snapSettleTransition(reduced: boolean): Transition {
 /**
  * Safety timeout if FloatingPanel onAnimationComplete never fires.
  * Prefer clearing settle via onAnimationComplete; these are ceilings only.
+ * 450ms covers the 420/34/0.85 settle spring (~350-500ms worst case) with a
+ * genuine bound — the old 800ms held native webviews frozen far past the
+ * spring's real end.
  */
 export const SNAP_SETTLE_SAFETY_MS = {
   reduced: 80,
-  normal: 800,
+  normal: 450,
 } as const;
 
 /** Sticky preview ghost morph between zones (slightly snappier than settle). */

@@ -1,6 +1,5 @@
 use crate::models::{ChatMessage, Message, ModelInfo, ProviderConfig};
 use futures::Stream;
-use reqwest::Client;
 use serde_json::{json, Value};
 use std::pin::Pin;
 
@@ -104,8 +103,12 @@ fn resolve_provider(model_id: &str, key_override: Option<&str>) -> Option<Provid
     })
 }
 
-/// Send messages to the appropriate provider and return the response
+/// Send messages to the appropriate provider and return the response.
+/// `client` is the shared reqwest Client from AppState (one connection pool,
+/// with timeouts) — the old per-request `Client::new()` churned connections
+/// and had no timeout (W2 audit).
 pub async fn send_to_provider(
+    client: &reqwest::Client,
     model_id: &str,
     history: &[Message],
     api_key_override: Option<String>,
@@ -122,8 +125,6 @@ pub async fn send_to_provider(
         .into());
     }
 
-    let client = Client::new();
-
     // Convert history to chat messages
     let messages: Vec<ChatMessage> = history
         .iter()
@@ -135,7 +136,7 @@ pub async fn send_to_provider(
 
     match provider.id.as_str() {
         "openai" | "deepseek" => {
-            send_openai_compatible(&client, &provider, model_id, &messages).await
+            send_openai_compatible(client, &provider, model_id, &messages).await
         }
         "anthropic" => send_anthropic(&client, &provider, model_id, &messages).await,
         _ => Err(format!("Unsupported provider: {}", provider.id).into()),
@@ -144,7 +145,7 @@ pub async fn send_to_provider(
 
 /// OpenAI-compatible API (works for OpenAI, DeepSeek, Groq, OpenRouter, etc.)
 async fn send_openai_compatible(
-    client: &Client,
+    client: &reqwest::Client,
     provider: &ProviderConfig,
     model_id: &str,
     messages: &[ChatMessage],
@@ -190,7 +191,7 @@ async fn send_openai_compatible(
 
 /// Anthropic Messages API
 async fn send_anthropic(
-    client: &Client,
+    client: &reqwest::Client,
     provider: &ProviderConfig,
     model_id: &str,
     messages: &[ChatMessage],
@@ -249,6 +250,7 @@ async fn send_anthropic(
 
 /// Stream tokens from the appropriate provider
 pub async fn stream_from_provider(
+    client: &reqwest::Client,
     model_id: &str,
     history: &[Message],
     api_key_override: Option<String>,
@@ -270,18 +272,18 @@ pub async fn stream_from_provider(
         .collect();
 
     match provider.id.as_str() {
-        "openai" | "deepseek" => stream_openai_compatible(&provider, model_id, &messages).await,
-        "anthropic" => stream_anthropic(&provider, model_id, &messages).await,
+        "openai" | "deepseek" => stream_openai_compatible(client, &provider, model_id, &messages).await,
+        "anthropic" => stream_anthropic(client, &provider, model_id, &messages).await,
         _ => Err(format!("Unsupported provider for streaming: {}", provider.id).into()),
     }
 }
 
 async fn stream_openai_compatible(
+    client: &reqwest::Client,
     provider: &ProviderConfig,
     model_id: &str,
     messages: &[ChatMessage],
 ) -> Result<Pin<Box<dyn Stream<Item = Result<String, Box<dyn std::error::Error + Send + Sync>>> + Send>>, Box<dyn std::error::Error + Send + Sync>> {
-    let client = Client::new();
     let api_messages: Vec<Value> = messages.iter().map(|m| json!({"role": m.role, "content": m.content})).collect();
     let body = json!({"model": model_id, "messages": api_messages, "stream": true});
 
@@ -331,11 +333,11 @@ async fn stream_openai_compatible(
 }
 
 async fn stream_anthropic(
+    client: &reqwest::Client,
     provider: &ProviderConfig,
     model_id: &str,
     messages: &[ChatMessage],
 ) -> Result<Pin<Box<dyn Stream<Item = Result<String, Box<dyn std::error::Error + Send + Sync>>> + Send>>, Box<dyn std::error::Error + Send + Sync>> {
-    let client = Client::new();
     let system_msg = messages.iter().find(|m| m.role == "system").map(|m| m.content.clone());
     let api_messages: Vec<Value> = messages.iter().filter(|m| m.role != "system").map(|m| json!({"role": m.role, "content": m.content})).collect();
     let mut body = json!({"model": model_id, "messages": api_messages, "max_tokens": 4096, "stream": true});

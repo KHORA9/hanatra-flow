@@ -1,5 +1,11 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { startPerfSession, stopPerfSession, perfCount, installPerfProbe } from "./perf-probe";
+import {
+  startPerfSession,
+  stopPerfSession,
+  perfCount,
+  perfTtv,
+  installPerfProbe,
+} from "./perf-probe";
 
 /**
  * Drives the probe with a scripted sequence of frame deltas so the derived
@@ -127,5 +133,22 @@ describe("perf probe", () => {
       .__HANATRA_PERF__;
     expect(api).toBeDefined();
     expect(api?.isActive()).toBe(false);
+  });
+
+  it("records time-to-visible samples and summarizes them on stop", () => {
+    runFrames([16, 16, 16]);
+    perfTtv("palette.open", 40);
+    perfTtv("palette.open", 80);
+    perfTtv("palette.open", 120);
+    perfTtv("embed.create", 12);
+    const report = stopPerfSession();
+    expect(report?.ttv["palette.open"]).toMatchObject({ count: 3, p50: 80, max: 120 });
+    expect(report?.ttv["embed.create"]).toMatchObject({ count: 1, p50: 12, max: 12 });
+  });
+
+  it("ignores ttv hits when no session is running", () => {
+    perfTtv("palette.open", 999);
+    runFrames([16, 16]);
+    expect(stopPerfSession()?.ttv["palette.open"]).toBeUndefined();
   });
 });

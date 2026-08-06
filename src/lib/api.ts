@@ -1,12 +1,38 @@
 import { invoke } from "@tauri-apps/api/core";
 
-const API_BASE = "http://127.0.0.1:19473/api/v1";
-
 const IS_TAURI =
   typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
 /** Cached promise — one IPC round-trip per app session. */
 let sessionTokenPromise: Promise<string> | null = null;
+
+/**
+ * Loopback port — read from Rust (cmd_api_port) so the frontend never
+ * hardcodes a second copy of the literal (P1-5/audit). Fallback keeps dev
+ * browser flows working without the Tauri runtime (clone runs on 19474).
+ */
+let apiPortPromise: Promise<number> | null = null;
+export async function getApiPort(): Promise<number> {
+  if (!apiPortPromise) {
+    if (!IS_TAURI) {
+      apiPortPromise = Promise.resolve(19474);
+    } else {
+      apiPortPromise = invoke<number>("cmd_api_port").catch((err) => {
+        apiPortPromise = null;
+        throw err;
+      });
+    }
+  }
+  return apiPortPromise;
+}
+
+export async function apiBase(): Promise<string> {
+  return `http://127.0.0.1:${await getApiPort()}/api/v1`;
+}
+
+export async function wsBase(): Promise<string> {
+  return `ws://127.0.0.1:${await getApiPort()}/ws`;
+}
 
 /**
  * Loopback session token minted in Rust at startup.
@@ -90,7 +116,8 @@ export interface ModelInfo {
 
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
   const headers = await authHeaders(options?.headers);
-  const res = await fetch(`${API_BASE}${path}`, {
+  const base = await apiBase();
+  const res = await fetch(`${base}${path}`, {
     ...options,
     headers,
   });
@@ -114,7 +141,7 @@ export const api = {
     }),
   deleteConversation: async (id: string) => {
     const headers = await authHeaders();
-    return fetch(`${API_BASE}/conversations/${id}`, {
+    return fetch(`${await apiBase()}/conversations/${id}`, {
       method: "DELETE",
       headers,
     });
@@ -154,7 +181,7 @@ export const api = {
         return;
       }
 
-      fetch(`${API_BASE}/chat/stream`, {
+      fetch(`${await apiBase()}/chat/stream`, {
         method: "POST",
         headers,
         body: JSON.stringify({
@@ -225,3 +252,41 @@ export const api = {
       body: JSON.stringify({ key, value }),
     }),
 };
+
+/**
+ * Promise cache for getSetting — the Command Palette (Ctrl+K) previously
+ * fired up to 6 parallel settings round-trips on EVERY open. Cached per key
+ * for the app session so opening the palette is render-only (P1-5). The
+ * palette's own CRUD actions call saveSetting + invalidate below.
+ */
+const settingCache = new Map<string, Promise<SettingResponse>>();
+
+export function cachedGetSetting(key: string): Promise<SettingResponse> {
+  let p = settingCache.get(key);
+  if (!p) {
+    p = api.getSetting(key).catch((err) => {
+      settingCache.delete(key);
+      throw err;
+    });
+    settingCache.set(key, p);
+  }
+  return p;
+}
+
+export function invalidateCachedSetting(key: string): void {
+  settingCache.delete(key);
+}
+
+/** Best-effort value peek used by the palette for non-secret list keys. */
+export async function cachedSettingValue(
+  key: string,
+  parse: (raw: string | null) => unknown,
+  fallback: unknown
+): Promise<unknown> {
+  try {
+    const { value } = await cachedGetSetting(key);
+    return parse(value);
+  } catch {
+    return fallback;
+  }
+}

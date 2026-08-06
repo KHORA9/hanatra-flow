@@ -1,6 +1,10 @@
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback, useMemo, memo } from "react";
 import { motion } from "framer-motion";
-import { api } from "@/lib/api";
+import {
+  api,
+  cachedSettingValue,
+  invalidateCachedSetting,
+} from "@/lib/api";
 import {
   TOOL_OVERRIDES_KEY,
   BUILTIN_CLI_TOOLS,
@@ -89,6 +93,41 @@ interface Command {
   keywords: string;
 }
 
+/**
+ * Memo'd row: hovering re-renders only the two affected rows (prev/next
+ * selection), not the whole list — kills the 277-event/6s pointerover storm
+ * (P1-5).
+ */
+const PaletteRow = memo(function PaletteRow({
+  cmd,
+  selected,
+  onHover,
+  onPick,
+}: {
+  cmd: Command;
+  selected: boolean;
+  onHover: () => void;
+  onPick: () => void;
+}) {
+  return (
+    <button
+      onClick={onPick}
+      onMouseEnter={onHover}
+      className={`flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors ${
+        selected ? "bg-white/[0.05]" : ""
+      }`}
+    >
+      <span className={selected ? "text-indigo-400/80" : "text-[#4a4854]"}>
+        {cmd.icon}
+      </span>
+      <span className={`flex-1 text-[12px] ${selected ? "text-[#e8e6e3]" : "text-[#7a7880]"}`}>
+        {cmd.label}
+      </span>
+      {cmd.hint && <span className="text-[10px] text-[#4a4854]">{cmd.hint}</span>}
+    </button>
+  );
+});
+
 export function CommandPalette() {
   const setCommandPalette = useWorkspaceStore((s) => s.setCommandPalette);
   const openPanel = useWorkspaceStore((s) => s.openPanel);
@@ -124,31 +163,24 @@ export function CommandPalette() {
 
   useEffect(() => { inputRef.current?.focus(); }, []);
 
+  // P1-5: settings load through a module-level promise cache so every open of
+  // the palette is render-only — no 6 parallel HTTP round-trips on the hot
+  // path. CRUD actions invalidate their key after saving.
   useEffect(() => {
-    api
-      .getSetting(TOOL_OVERRIDES_KEY)
-      .then(({ value }) => setOverrides(parseToolOverrides(value)))
-      .catch(() => {});
-    api
-      .getSetting(WORKSPACE_LENS_KEY)
-      .then(({ value }) => setLens(parseWorkspaceLens(value).activeId))
-      .catch(() => {});
-    api
-      .getSetting(WORKSPACE_TOOLS_KEY)
-      .then(({ value }) => setCustomTools(parseWorkspaceTools(value)))
-      .catch(() => setCustomTools([]));
-    api
-      .getSetting(WORKSPACE_PRESETS_KEY)
-      .then(({ value }) => setPresets(parsePresetsStore(value).presets))
-      .catch(() => setPresets([]));
-    api
-      .getSetting(WORKSPACE_SCENES_KEY)
-      .then(({ value }) => setScenes(parseScenesStore(value).scenes))
-      .catch(() => setScenes([]));
-    api
-      .getSetting(WORKSPACE_RITUALS_KEY)
-      .then(({ value }) => setRituals(parseRitualsStore(value).rituals))
-      .catch(() => setRituals([]));
+    let mounted = true;
+    void cachedSettingValue(TOOL_OVERRIDES_KEY, parseToolOverrides, {})
+      .then((v) => { if (mounted) setOverrides(v as Record<string, string>); });
+    void cachedSettingValue(WORKSPACE_LENS_KEY, (raw) => parseWorkspaceLens(raw).activeId, "all")
+      .then((v) => { if (mounted) setLens(v as LensId); });
+    void cachedSettingValue(WORKSPACE_TOOLS_KEY, parseWorkspaceTools, [])
+      .then((v) => { if (mounted) setCustomTools(v as CustomTool[]); });
+    void cachedSettingValue(WORKSPACE_PRESETS_KEY, (raw) => parsePresetsStore(raw).presets, [])
+      .then((v) => { if (mounted) setPresets(v as LaunchPreset[]); });
+    void cachedSettingValue(WORKSPACE_SCENES_KEY, (raw) => parseScenesStore(raw).scenes, [])
+      .then((v) => { if (mounted) setScenes(v as NamedScene[]); });
+    void cachedSettingValue(WORKSPACE_RITUALS_KEY, (raw) => parseRitualsStore(raw).rituals, [])
+      .then((v) => { if (mounted) setRituals(v as RitualPack[]); });
+    return () => { mounted = false; };
   }, []);
 
   const cliCmd = (id: string, fallback: string) =>
@@ -224,6 +256,7 @@ export function CommandPalette() {
       WORKSPACE_SCENES_KEY,
       serializeScenesStore({ v: 1, scenes: next })
     );
+    invalidateCachedSetting(WORKSPACE_SCENES_KEY);
     setScenes(next);
   }, []);
 
@@ -232,6 +265,7 @@ export function CommandPalette() {
       WORKSPACE_PRESETS_KEY,
       serializePresetsStore({ v: 1, presets: next })
     );
+    invalidateCachedSetting(WORKSPACE_PRESETS_KEY);
     setPresets(next);
   }, []);
 
@@ -298,6 +332,7 @@ export function CommandPalette() {
   const persistAtmosphere = useCallback(
     (next: typeof atmosphere) => {
       setAtmosphere(next);
+      invalidateCachedSetting(WORKSPACE_ATMOSPHERE_KEY);
       api
         .saveSetting(WORKSPACE_ATMOSPHERE_KEY, serializeAtmospherePrefs(next))
         .catch((err) => console.warn("[flow] atmosphere save failed", err));
@@ -309,6 +344,7 @@ export function CommandPalette() {
     const next = !useWorkspaceStore.getState().alwaysOnTop;
     setAlwaysOnTop(next);
     void applyAlwaysOnTop(next);
+    invalidateCachedSetting(WORKSPACE_ALWAYS_ON_TOP_KEY);
     api
       .saveSetting(WORKSPACE_ALWAYS_ON_TOP_KEY, serializeAlwaysOnTop(next))
       .catch((err) => console.warn("[flow] always-on-top save failed", err));
@@ -384,6 +420,7 @@ export function CommandPalette() {
       WORKSPACE_RITUALS_KEY,
       serializeRitualsStore({ v: 1, rituals: next })
     );
+    invalidateCachedSetting(WORKSPACE_RITUALS_KEY);
     setRituals(next);
   }, []);
 
@@ -514,7 +551,7 @@ export function CommandPalette() {
     [persistRituals]
   );
 
-  const commands: Command[] = [
+  const commands: Command[] = useMemo(() => [
     { id: "launcher", label: "Open Command Deck", hint: "All tools", icon: <Rocket size={14} />, action: () => openPanel("launcher"), keywords: "launcher deck tools home hub unified" },
     { id: "terminal", label: "Open Terminal", hint: "Bare shell", icon: <Terminal size={14} />, action: () => openPanel("terminal"), keywords: "terminal shell cli" },
     ...cliLaunchCommands,
@@ -714,12 +751,31 @@ export function CommandPalette() {
       action: () => { void removeRitual(r.id); },
       keywords: `ritual delete ${r.name}`,
     })),
-  ];
+  ], [
+    cliLaunchCommands, webLaunchCommands, customLaunchCommands,
+    lens, runSoft, cascadePanels, ensureSiphonQuartet, tilePanels2,
+    restoreAllPanels, minimizeOthers, closeMinimizedChrome, closeAllPanels,
+    toggleFocusMode, toggleTheaterMode, toggleStageMode, toggleSnapPersist,
+    toggleAlwaysOnTopPersist, persistAtmosphere, pickAtmosphereMp4,
+    toggleGlance, saveScene, savePreset, presets, runPreset, removePreset,
+    scenes, recallScene, removeScene, saveRitual, runRitual, rituals, removeRitual,
+    edgeSnapEnabled, alwaysOnTop, atmosphere, openPanel,
+  ]);
 
-  const lensFiltered = commands.filter((c) => paletteCommandMatchesLens(c.id, lens));
-  const filtered = query.trim()
-    ? lensFiltered.filter((c) => c.label.toLowerCase().includes(query.toLowerCase()) || c.keywords.includes(query.toLowerCase()))
-    : lensFiltered;
+  const lensFiltered = useMemo(
+    () => commands.filter((c) => paletteCommandMatchesLens(c.id, lens)),
+    [commands, lens]
+  );
+  const filtered = useMemo(() => {
+    const q = query.trim();
+    if (!q) return lensFiltered;
+    const needle = q.toLowerCase();
+    return lensFiltered.filter(
+      (c) =>
+        c.label.toLowerCase().includes(needle) ||
+        c.keywords.includes(needle)
+    );
+  }, [lensFiltered, query]);
 
   const handleKey = (e: React.KeyboardEvent) => {
     if (e.key === "ArrowDown") { e.preventDefault(); setSelected((i) => Math.min(i + 1, filtered.length - 1)); }
@@ -758,7 +814,7 @@ export function CommandPalette() {
             onChange={(e) => { setQuery(e.target.value); setSelected(0); }}
             onKeyDown={handleKey}
             placeholder="Type a command..."
-            className="flex-1 bg-transparent text-[13px] text-[#e8e6e3] placeholder:text-[#4a4854] focus:outline-none"
+            className="flex-1 bg-transparent text-[13px] text-[#e8e6e3] placeholder:text-[#4a4854] focus:outline-none focus-visible:outline-none"
           />
           <kbd className="rounded bg-white/[0.04] px-1.5 py-0.5 text-[10px] text-[#4a4854]">esc</kbd>
         </div>
@@ -769,22 +825,13 @@ export function CommandPalette() {
             <p className="px-3 py-6 text-center text-[11px] text-[#4a4854]">No matches</p>
           ) : (
             filtered.map((cmd, i) => (
-              <button
+              <PaletteRow
                 key={cmd.id}
-                onClick={() => { cmd.action(); setCommandPalette(false); }}
-                onMouseEnter={() => setSelected(i)}
-                className={`flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors ${
-                  i === selected ? "bg-white/[0.05]" : ""
-                }`}
-              >
-                <span className={i === selected ? "text-indigo-400/80" : "text-[#4a4854]"}>
-                  {cmd.icon}
-                </span>
-                <span className={`flex-1 text-[12px] ${i === selected ? "text-[#e8e6e3]" : "text-[#7a7880]"}`}>
-                  {cmd.label}
-                </span>
-                {cmd.hint && <span className="text-[10px] text-[#4a4854]">{cmd.hint}</span>}
-              </button>
+                cmd={cmd}
+                selected={i === selected}
+                onHover={() => { if (i !== selected) setSelected(i); }}
+                onPick={() => { cmd.action(); setCommandPalette(false); }}
+              />
             ))
           )}
         </div>

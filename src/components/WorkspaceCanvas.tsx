@@ -46,7 +46,10 @@ export function WorkspaceCanvas() {
         </motion.div>
       )}
 
-      {/* Edge-snap preview — sticky morph between zones; reduced-motion = instant */}
+      {/* Edge-snap preview — sticky morph between zones; reduced-motion = instant.
+          z-[100] inside the z-10 isolate canvas: ABOVE the panels (z>=10) so the
+          magnet ghost is actually visible under the dragged panel, still below
+          CommandPalette/Glance (9999/9998, siblings outside this layer). */}
       {snapPreview && (
         <motion.div
           aria-hidden
@@ -61,7 +64,7 @@ export function WorkspaceCanvas() {
           }}
           transition={previewT}
           style={{
-            zIndex: 5,
+            zIndex: 100,
             background: "rgba(99, 102, 241, 0.10)",
             boxShadow: "inset 0 0 0 1.5px rgba(99, 102, 241, 0.38)",
           }}

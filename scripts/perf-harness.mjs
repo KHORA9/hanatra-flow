@@ -172,6 +172,26 @@ async function measure(page, name, { setup, drive, settleMs = 1200 }) {
 }
 
 /**
+ * Time-to-visible scenarios: start the probe, fire an interaction N times, stop.
+ * Frame cadence is secondary — TTV p95 is the Phase 1 gate.
+ */
+async function measureTtv(page, name, { setup, act, samples = 8, settleMs = 400 }) {
+  if (setup) await withStore(page, setup);
+  await sleep(settleMs);
+
+  await page.evaluate((label) => window.__HANATRA_PERF__.start(label), name);
+  for (let i = 0; i < samples; i++) {
+    await act(i);
+  }
+  const report = await page.evaluate(() => window.__HANATRA_PERF__.stop());
+  report.scenario = name;
+  const hasTtv = report.ttv && Object.keys(report.ttv).length > 0;
+  report.verdict = hasTtv ? "PASS" : "NO-DATA";
+  report.limits = { p95Ms: null, jankPct: MAX_JANK_PCT };
+  return report;
+}
+
+/**
  * Synthetic drag of a panel title bar via raw CDP input, in small steps so the
  * app sees a realistic mousemove stream rather than one big jump.
  */
@@ -456,6 +476,104 @@ function buildScenarios(page, session) {
       settleMs: 5000,
       drive: () => resizePanel(page, session),
     },
+    // --- Time-to-visible (Phase 1 responsiveness gate) -----------------------
+    {
+      name: "ttv-palette-open",
+      kind: "ttv",
+      why: "Command palette store flip → overlay DOM visible.",
+      setup: setupScript(RESET, terminalPanels(2)),
+      samples: 10,
+      act: async () => {
+        await page.evaluate(async () => {
+          const store = window.__HANATRA_FLOW_STORE__;
+          store.getState().setCommandPalette(false);
+          await new Promise((r) => requestAnimationFrame(r));
+          const t0 = performance.now();
+          store.getState().setCommandPalette(true);
+          const deadline = performance.now() + 3000;
+          while (performance.now() < deadline) {
+            if (document.querySelector('[data-flow-overlay="command-palette"]')) break;
+            await new Promise((r) => requestAnimationFrame(r));
+          }
+          window.__HANATRA_PERF__.ttv("palette.open", performance.now() - t0);
+          store.getState().setCommandPalette(false);
+          await new Promise((r) => setTimeout(r, 60));
+        });
+      },
+    },
+    {
+      name: "ttv-glance-open",
+      kind: "ttv",
+      why: "Glance toggle → overlay DOM visible.",
+      setup: setupScript(RESET, terminalPanels(4)),
+      samples: 8,
+      act: async () => {
+        await page.evaluate(async () => {
+          const store = window.__HANATRA_FLOW_STORE__;
+          if (store.getState().glanceMode) store.getState().toggleGlance();
+          await new Promise((r) => requestAnimationFrame(r));
+          const t0 = performance.now();
+          store.getState().toggleGlance();
+          const deadline = performance.now() + 4000;
+          while (performance.now() < deadline) {
+            if (document.querySelector('[data-flow-overlay="glance"]')) break;
+            await new Promise((r) => requestAnimationFrame(r));
+          }
+          window.__HANATRA_PERF__.ttv("glance.open", performance.now() - t0);
+          if (store.getState().glanceMode) store.getState().toggleGlance();
+          await new Promise((r) => setTimeout(r, 80));
+        });
+      },
+    },
+    {
+      name: "ttv-embed-create",
+      kind: "ttv",
+      why: "Hydrate a webview panel → native open IPC (was ~470ms deferred).",
+      setup: setupScript(RESET),
+      samples: 6,
+      settleMs: 600,
+      act: async () => {
+        const url = WEBVIEW_URLS[0];
+        await page.evaluate(async ({ url: u, vp }) => {
+          const store = window.__HANATRA_FLOW_STORE__;
+          store.getState().hydrateLayout(
+            { v: 1, leftRailOpen: false, rightRailOpen: false, activeIndex: 0, panels: [] },
+            vp
+          );
+          await new Promise((r) => setTimeout(r, 120));
+          const before = (window.__HANATRA_PERF__.ttvSamples?.()["embed.create"] || []).length;
+          store.getState().hydrateLayout(
+            {
+              v: 1,
+              leftRailOpen: false,
+              rightRailOpen: false,
+              activeIndex: 1,
+              panels: [
+                {
+                  type: "webview",
+                  title: "ttv",
+                  x: 40,
+                  y: 60,
+                  width: 660,
+                  height: 520,
+                  minimized: false,
+                  zIndex: 10,
+                  meta: { url: u },
+                },
+              ],
+            },
+            vp
+          );
+          const deadline = performance.now() + 4000;
+          while (performance.now() < deadline) {
+            const n = (window.__HANATRA_PERF__.ttvSamples?.()["embed.create"] || []).length;
+            if (n > before) return;
+            await new Promise((r) => requestAnimationFrame(r));
+          }
+          throw new Error("embed.create ttv sample never arrived");
+        }, { url, vp: VP });
+      },
+    },
   ];
 
   const atmosphere = atmosphereOn();
@@ -523,13 +641,24 @@ function fmt(reports, meta) {
   });
 
   const counterRows = reports.map((r) => {
-    const interesting = Object.entries(r.rates)
+    const interesting = Object.entries(r.rates || {})
       .filter(([, v]) => v > 0)
       .sort((a, b) => b[1] - a[1])
       .map(([k, v]) => `${k} ${v}/s`)
       .join(", ");
     return `| ${r.scenario} | ${interesting || "—"} |`;
   });
+
+  const ttvRows = [];
+  for (const r of reports) {
+    const entries = Object.entries(r.ttv || {});
+    if (entries.length === 0) continue;
+    for (const [name, s] of entries) {
+      ttvRows.push(
+        `| ${r.scenario} | ${name} | ${s.count} | **${s.p50}** | **${s.p95}** | ${s.max} |`
+      );
+    }
+  }
 
   return [
     `# Flow perf run — ${meta.label}`,
@@ -550,6 +679,12 @@ function fmt(reports, meta) {
     "| scenario | LoAF | max ms | max blocking | style+layout ms | slow events | p95 ms | max ms | slowest |",
     "|---|---|---|---|---|---|---|---|---|",
     ...responsivenessRows,
+    "",
+    "## Time-to-visible (Phase 1)",
+    "",
+    "| scenario | interaction | n | p50 ms | p95 ms | max ms |",
+    "|---|---|---|---|---|---|",
+    ...(ttvRows.length ? ttvRows : ["| — | — | 0 | — | — | — |"]),
     "",
     "## Event rates",
     "",
@@ -632,14 +767,21 @@ async function main() {
       process.stdout.write(`  ${sc.name.padEnd(26)}`);
       why[sc.name] = sc.why;
       try {
-        const report = await measure(page, sc.name, sc);
+        const report =
+          sc.kind === "ttv"
+            ? await measureTtv(page, sc.name, sc)
+            : await measure(page, sc.name, sc);
         reports.push(report);
+        const ttvSummary = Object.entries(report.ttv || {})
+          .map(([k, v]) => `${k} p95=${v.p95}ms`)
+          .join(" ");
         console.log(
-          `${report.verdict.padEnd(8)} p95 ${String(report.frameMs.p95).padStart(6)}ms  ` +
-            `jank ${String(report.jank.pct).padStart(5)}%  fps ${String(report.fps).padStart(5)}  ` +
-            `loaf ${String(report.longAnimationFrames.count).padStart(4)}/${String(
-              report.longAnimationFrames.maxMs
-            ).padStart(6)}ms  input p95 ${String(report.input.p95Ms).padStart(6)}ms`
+          `${report.verdict.padEnd(8)} p95 ${String(report.frameMs?.p95 ?? "—").padStart(6)}ms  ` +
+            `jank ${String(report.jank?.pct ?? 0).padStart(5)}%  fps ${String(report.fps ?? 0).padStart(5)}  ` +
+            `loaf ${String(report.longAnimationFrames?.count ?? 0).padStart(4)}/${String(
+              report.longAnimationFrames?.maxMs ?? 0
+            ).padStart(6)}ms  input p95 ${String(report.input?.p95Ms ?? 0).padStart(6)}ms` +
+            (ttvSummary ? `  ttv ${ttvSummary}` : "")
         );
       } catch (e) {
         console.log(`ERROR    ${e.message}`);

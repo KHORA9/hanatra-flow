@@ -4,14 +4,13 @@ import { Globe, Lock, ExternalLink, RefreshCw } from "lucide-react";
 import {
   cinemaVeilDucksEmbed,
   shouldPaintEmbedVeil,
-  type AtmospherePrefs,
 } from "@/lib/workspace-atmosphere";
 import { BUILTIN_TOOLS } from "@/lib/builtin-tools";
-import { perfCount } from "@/lib/perf-probe";
+import { perfCount, perfTtv } from "@/lib/perf-probe";
+import { computeWebviewSurface } from "@/lib/webview-surface";
 import {
   isPanelObscuredByHigher,
   isTheaterDuckingEmbed,
-  type PanelState,
   useWorkspaceStore,
 } from "@/stores/workspace-store";
 
@@ -29,32 +28,6 @@ function normalizeUrl(raw: string): string {
   const trimmed = raw.trim();
   if (!trimmed) return trimmed;
   return /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
-}
-
-function computeWebviewSurface(args: {
-  panel: PanelState;
-  panels: PanelState[];
-  glanceMode: boolean;
-  commandPaletteOpen: boolean;
-  theaterMode: boolean;
-  activePanelId: string | null;
-  atmosphere: AtmospherePrefs;
-}): boolean {
-  const {
-    panel: p,
-    panels: all,
-    glanceMode: g,
-    commandPaletteOpen: pal,
-    theaterMode: th,
-    activePanelId: act,
-    atmosphere: atm,
-  } = args;
-  if (p.minimized) return false;
-  if (isPanelObscuredByHigher(p, all)) return false;
-  if (g || pal) return false;
-  if (isTheaterDuckingEmbed(th, p.id, act)) return false;
-  if (cinemaVeilDucksEmbed(atm, act === p.id)) return false;
-  return true;
 }
 
 export function WebviewPanelContent({ url, panelId }: { url?: string; panelId: string }) {
@@ -95,9 +68,14 @@ export function WebviewPanelContent({ url, panelId }: { url?: string; panelId: s
       theaterMode: s.theaterMode,
       activePanelId: s.activePanelId,
       atmosphere: s.atmosphere,
+      leftRailOpen: s.leftRailOpen,
+      rightRailOpen: s.rightRailOpen,
+      stageMode: s.stageMode,
+      settlingPanelId: s.settlingPanelId,
+      viewport: { width: window.innerWidth, height: window.innerHeight },
     });
   });
-  // Mid-drag / snap-spring: keep HWND collapsed so it does not track mid-rect.
+  // Mid-drag / snap-spring: freeze last-good HWND (do not collapse — that blanks).
   const nativeLive = surface && !settling;
   const paintVeil = useWorkspaceStore((s) => {
     const p = s.panels.find((x) => x.id === panelId);
@@ -110,6 +88,11 @@ export function WebviewPanelContent({ url, panelId }: { url?: string; panelId: s
       theaterMode: s.theaterMode,
       activePanelId: s.activePanelId,
       atmosphere: s.atmosphere,
+      leftRailOpen: s.leftRailOpen,
+      rightRailOpen: s.rightRailOpen,
+      stageMode: s.stageMode,
+      settlingPanelId: s.settlingPanelId,
+      viewport: { width: window.innerWidth, height: window.innerHeight },
     });
     return shouldPaintEmbedVeil(s.atmosphere, p.minimized, surf);
   });
@@ -156,51 +139,63 @@ export function WebviewPanelContent({ url, panelId }: { url?: string; panelId: s
   // only happens when the panel is truly closed — minimized panels stay
   // mounted (WorkspaceCanvas hides them with CSS), so the webview session
   // survives a minimize instead of being destroyed and reloaded.
+  // Open after two frames (layout committed) — no 220/250ms artificial deferral.
+  // Surface effect below re-syncs once the summon spring finishes.
   useEffect(() => {
     if (!IS_TAURI) return;
-    // Defer past the panel entrance animation so getBoundingClientRect isn't
-    // measured while the panel is still scaled by framer-motion.
-    const timer = window.setTimeout(() => {
-      pushBounds("cmd_webview_open", { url: currentUrl });
-      // Re-sync once more after the entrance animation has fully settled so
-      // the overlay exactly matches the panel's content region — only if this
-      // panel is currently the surface; otherwise collapse immediately.
-      window.setTimeout(() => {
-        if (useWorkspaceStore.getState().panels.find((p) => p.id === panelId)) {
-          const s = useWorkspaceStore.getState();
-          const p = s.panels.find((x) => x.id === panelId);
-          if (
-            p &&
-            s.settlingPanelId !== panelId &&
-            computeWebviewSurface({
-              panel: p,
-              panels: s.panels,
-              glanceMode: s.glanceMode,
-              commandPaletteOpen: s.commandPaletteOpen,
-              theaterMode: s.theaterMode,
-              activePanelId: s.activePanelId,
-              atmosphere: s.atmosphere,
-            })
-          ) {
-            pushBounds("cmd_webview_set_bounds");
-          } else {
-            collapseNative();
-          }
-        }
-      }, 250);
-    }, 220);
+    let cancelled = false;
+    let raf2 = 0;
+    const openAt = performance.now();
+    // P3-C: register this panel's host with the Rust allow-list before open so
+    // operator-chosen custom web tools navigate (built-ins are pre-seeded).
+    const host = (() => {
+      try {
+        return new URL(currentUrl).hostname;
+      } catch {
+        return "";
+      }
+    })();
+    const open = () => {
+      if (cancelled) return;
+      const doOpen = () => {
+        pushBounds("cmd_webview_open", { url: currentUrl });
+        perfTtv("embed.create", performance.now() - openAt);
+      };
+      if (host) {
+        invoke("cmd_webview_allow_host", { host })
+          .then(doOpen)
+          .catch((err) => {
+            // Surface allow-list failures (P3-C) instead of silently blanking.
+            console.warn(`[flow] webview host not allowed: ${host}`, err);
+            setLoadFailed(true);
+          });
+      } else {
+        doOpen();
+      }
+    };
+    const raf1 = window.requestAnimationFrame(() => {
+      raf2 = window.requestAnimationFrame(open);
+    });
     return () => {
-      window.clearTimeout(timer);
+      cancelled = true;
+      window.cancelAnimationFrame(raf1);
+      if (raf2) window.cancelAnimationFrame(raf2);
+      // P1-4/audit: close-collapse — collapse the HWND in the SAME commit as
+      // unmount so the embed never lingers at full opacity while the shell
+      // fades/scales out (AnimatePresence exit ~150ms).
+      invoke("cmd_webview_set_bounds", { label, x: 0, y: 0, width: 0, height: 0 }).catch(() => {});
       invoke("cmd_webview_close", { label }).catch(() => {});
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [label]);
 
-  // Surface / settle / layout epoch: collapse mid-spring; otherwise double-rAF
-  // + short safety push so HWND matches post-spring / post-palette rects.
+  // Surface / settle / layout: freeze HWND mid-drag/snap; collapse only when
+  // the embed should truly hide (palette, glance, obscure, duck); otherwise
+  // double-rAF + short safety push so HWND matches post-spring rects.
   useEffect(() => {
     if (!IS_TAURI) return;
-    if (!nativeLive) {
+    if (settling) return;
+    if (!surface) {
       collapseNative();
       return;
     }
@@ -214,7 +209,6 @@ export function WebviewPanelContent({ url, panelId }: { url?: string; panelId: s
           if (!cancelled) pushBounds("cmd_webview_set_bounds");
         }, 50);
       });
-      // stash inner id on outer cleanup via cancelled flag only
       void raf2;
     });
     return () => {
@@ -222,7 +216,7 @@ export function WebviewPanelContent({ url, panelId }: { url?: string; panelId: s
       window.cancelAnimationFrame(raf1);
       if (safety != null) window.clearTimeout(safety);
     };
-  }, [nativeLive, layoutEpoch, geomKey, collapseNative, pushBounds]);
+  }, [surface, settling, layoutEpoch, geomKey, collapseNative, pushBounds]);
 
   // Follow layout changes inside the panel (rail toggles, url-bar wrapping).
   // Coalesce RO storms to one HWND push per frame.
@@ -265,6 +259,42 @@ export function WebviewPanelContent({ url, panelId }: { url?: string; panelId: s
       window.removeEventListener("resize", onResize);
     };
   }, [pushBounds, nativeLive]);
+
+  // P1-4/audit: during a snap spring the shell MOVES in real time while the
+  // HWND was frozen at last-good bounds — the site visibly slid out from under
+  // its panel. Chase the live rect once per frame while THIS panel settles so
+  // the embed stays glued to its shell through the spring (never teleports).
+  useEffect(() => {
+    if (!IS_TAURI || !settling || !surface) return;
+    let raf = 0;
+    const tick = () => {
+      raf = 0;
+      if (useWorkspaceStore.getState().settlingPanelId !== panelId) return;
+      pushBounds("cmd_webview_set_bounds");
+      if (useWorkspaceStore.getState().settlingPanelId === panelId) {
+        raf = window.requestAnimationFrame(tick);
+      }
+    };
+    raf = window.requestAnimationFrame(tick);
+    return () => {
+      if (raf) window.cancelAnimationFrame(raf);
+    };
+  }, [settling, surface, panelId, pushBounds]);
+
+  // P1-4/audit: the summon entrance scales 0.96 -> 1 over 150ms; bounds pushed
+  // during it capture a mid-scale rect (a few px dark rim, doubled at DPR2),
+  // and nothing re-syncs after the spring ends (transform changes don't fire
+  // ResizeObserver). One-shot re-push once the summon settles.
+  useEffect(() => {
+    if (!IS_TAURI || !surface) return;
+    const t = window.setTimeout(() => {
+      if (!useWorkspaceStore.getState().settlingPanelId) {
+        pushBounds("cmd_webview_set_bounds");
+      }
+    }, 200);
+    return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [surface, pushBounds]);
 
   const navigate = (raw: string) => {
     const next = normalizeUrl(raw);

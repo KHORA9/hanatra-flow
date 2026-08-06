@@ -33,6 +33,9 @@ describe("motion", () => {
     expect(snapSettleTransition(true)).toEqual({ duration: 0.01 });
     expect(snapSettleTransition(false)).toMatchObject({ type: "spring" });
     expect(SNAP_SETTLE_SAFETY_MS.reduced).toBeLessThan(SNAP_SETTLE_SAFETY_MS.normal);
-    expect(SNAP_SETTLE_SAFETY_MS.normal).toBeGreaterThan(450);
+    // P1-4: the ceiling is a genuine spring-derived bound, not the old 800ms
+    // hold — the 420/34/0.85 spring settles in ~350-500ms worst case.
+    expect(SNAP_SETTLE_SAFETY_MS.normal).toBeLessThanOrEqual(450);
+    expect(SNAP_SETTLE_SAFETY_MS.normal).toBeGreaterThan(300);
   });
 });

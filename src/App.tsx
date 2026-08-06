@@ -17,13 +17,21 @@ import { GlanceMode } from "@/components/GlanceMode";
 import { AnimatePresence, motion } from "framer-motion";
 import { Terminal, MessageSquare, Globe, BookOpen, Settings, Rocket } from "lucide-react";
 import { getMotionPresets, prefersReducedMotion } from "@/lib/motion";
-import { api } from "@/lib/api";
+import { api, cachedGetSetting } from "@/lib/api";
 import {
   WORKSPACE_ALWAYS_ON_TOP_KEY,
   atmosphereVideoActive,
   serializeAlwaysOnTop,
 } from "@/lib/workspace-atmosphere";
 import { applyAlwaysOnTop } from "@/lib/window-chrome";
+import {
+  TOOL_OVERRIDES_KEY,
+} from "@/lib/tool-overrides";
+import { WORKSPACE_LENS_KEY } from "@/lib/workspace-lens";
+import { WORKSPACE_TOOLS_KEY } from "@/lib/workspace-tools";
+import { WORKSPACE_PRESETS_KEY } from "@/lib/workspace-presets";
+import { WORKSPACE_SCENES_KEY } from "@/lib/workspace-scenes";
+import { WORKSPACE_RITUALS_KEY } from "@/lib/workspace-rituals";
 
 const PANEL_TYPE_ICON: Record<PanelType, typeof Terminal> = {
   terminal: Terminal,
@@ -38,6 +46,21 @@ const MAX_VISIBLE_PILLS = 6;
 
 export default function App() {
   const { hydrated } = useWorkspacePersistence();
+
+  // P1-5: pre-warm the palette settings cache once the boot layout hydrate
+  // lands, so the first Ctrl+K is render-only (no async populate flash).
+  useEffect(() => {
+    if (!hydrated) return;
+    const keys = [
+      TOOL_OVERRIDES_KEY,
+      WORKSPACE_LENS_KEY,
+      WORKSPACE_TOOLS_KEY,
+      WORKSPACE_PRESETS_KEY,
+      WORKSPACE_SCENES_KEY,
+      WORKSPACE_RITUALS_KEY,
+    ];
+    keys.forEach((k) => { void cachedGetSetting(k).catch(() => {}); });
+  }, [hydrated]);
   // Fine-grained selectors — bare useWorkspaceStore() re-rendered App (+ dock
   // pills) on every panel move/resize tick.
   const focusMode = useWorkspaceStore((s) => s.focusMode);

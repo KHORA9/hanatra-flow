@@ -7,7 +7,19 @@ use axum::{
 use portable_pty::{native_pty_system, CommandBuilder, PtySize};
 use std::collections::HashMap;
 use std::io::{Read, Write};
-use tokio::sync::mpsc;
+use std::sync::Arc;
+use tokio::sync::{mpsc, Semaphore};
+
+/// Siphon Quartet: hard cap on concurrent PTY sessions server-side. The
+/// frontend enforces 4 in store state, but a scripted client could open
+/// unbounded shells; this makes the cap structural (W2 audit).
+static PTY_SEMAPHORE: std::sync::OnceLock<Arc<Semaphore>> = std::sync::OnceLock::new();
+
+fn pty_semaphore() -> Arc<Semaphore> {
+    PTY_SEMAPHORE
+        .get_or_init(|| Arc::new(Semaphore::new(4)))
+        .clone()
+}
 
 /// WebSocket upgrade handler for terminal PTY sessions.
 /// An optional `?cmd=` query launches a CLI tool (e.g. `claude`, `opencode`)
@@ -40,6 +52,13 @@ pub async fn ws_terminal(
 }
 
 async fn handle_terminal_socket(socket: WebSocket, launch: Option<String>, cwd: Option<String>) {
+    // Quartet cap: acquire before doing any work. When 4 PTYs are live, further
+    // sessions wait rather than spawn unbounded shells.
+    let _permit = match pty_semaphore().acquire_owned().await {
+        Ok(p) => p,
+        Err(_) => return,
+    };
+
     let (mut ws_sender, mut ws_receiver) = socket.split();
 
     // Create PTY
@@ -57,13 +76,23 @@ async fn handle_terminal_socket(socket: WebSocket, launch: Option<String>, cwd: 
         }
     };
 
-    // Spawn shell. When a launch command is supplied, set the prompt and then
-    // run the requested CLI tool in the same session via `cmd /K`.
+    // Spawn shell. Without a launch command, a plain cmd prompt.
+    // With a launch command, spawn the CLI tool as the DIRECT PTY child so
+    // child.kill() terminates the agent process itself — the old `cmd /K`
+    // wrapper left grandchildren (claude/codex/opencode) running after the
+    // terminal closed (W2 audit: zombie agents).
     let mut cmd = CommandBuilder::new("cmd.exe");
-    cmd.arg("/K");
     match &launch {
-        Some(c) => cmd.arg(format!("prompt $P$G & {}", c)),
-        None => cmd.arg("prompt $P$G"),
+        Some(c) => {
+            // The CLI is the direct child: `cmd /C <tool>`. (The session ends
+            // when the tool exits — deliberate: the Quartet reopens on demand.)
+            cmd.arg("/C");
+            cmd.arg(c);
+        }
+        None => {
+            cmd.arg("/K");
+            cmd.arg("prompt $P$G");
+        }
     }
     // Start the shell in the user's chosen working directory when provided.
     if let Some(dir) = &cwd {
@@ -98,17 +127,19 @@ async fn handle_terminal_socket(socket: WebSocket, launch: Option<String>, cwd: 
     };
 
     // Channel for PTY output → WebSocket
-    let (tx, mut rx) = mpsc::channel::<String>(256);
+    let (tx, mut rx) = mpsc::channel::<Vec<u8>>(256);
 
-    // Spawn reader thread (PTY read is blocking)
+    // Spawn reader thread (PTY read is blocking). Raw BYTES are forwarded —
+    // the old `from_utf8_lossy` mangled codepage (chcp 437/850) output and
+    // split UTF-8 multibyte sequences into U+FFFD garbage (W2 audit). The
+    // frontend decodes with a streaming TextDecoder.
     let reader_handle = tokio::task::spawn_blocking(move || {
         let mut buf = [0u8; 4096];
         loop {
             match reader.read(&mut buf) {
                 Ok(0) => break,
                 Ok(n) => {
-                    let text = String::from_utf8_lossy(&buf[..n]).to_string();
-                    if tx.blocking_send(text).is_err() {
+                    if tx.blocking_send(buf[..n].to_vec()).is_err() {
                         break;
                     }
                 }
@@ -117,11 +148,11 @@ async fn handle_terminal_socket(socket: WebSocket, launch: Option<String>, cwd: 
         }
     });
 
-    // Forward PTY output to WebSocket
+    // Forward PTY output to WebSocket as binary frames.
     let output_task = tokio::spawn(async move {
         use futures::SinkExt;
-        while let Some(text) = rx.recv().await {
-            if ws_sender.send(Message::Text(text)).await.is_err() {
+        while let Some(bytes) = rx.recv().await {
+            if ws_sender.send(Message::Binary(bytes.into())).await.is_err() {
                 break;
             }
         }
