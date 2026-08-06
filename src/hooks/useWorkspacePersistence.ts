@@ -26,8 +26,9 @@ const DEBOUNCE_MS = 400;
  * Gates saves until the initial hydrate finishes so we never clobber a
  * saved layout with the empty boot state.
  */
-export function useWorkspacePersistence(): { hydrated: boolean } {
+export function useWorkspacePersistence(): { hydrated: boolean; restored: boolean } {
   const [hydrated, setHydrated] = useState(false);
+  const [restored, setRestored] = useState(false);
   const hydratedRef = useRef(false);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -66,7 +67,7 @@ export function useWorkspacePersistence(): { hydrated: boolean } {
         ]);
         if (cancelled) return;
         const snap = parseLayout(value);
-        if (snap) useWorkspaceStore.getState().hydrateLayout(snap);
+        if (snap) { useWorkspaceStore.getState().hydrateLayout(snap); setRestored(true); }
         const store = useWorkspaceStore.getState();
         store.setEdgeSnapEnabled(parseEdgeSnapEnabled(snapSetting.value));
         store.setAtmosphere(parseAtmospherePrefs(atmoSetting.value));
@@ -128,5 +129,5 @@ export function useWorkspacePersistence(): { hydrated: boolean } {
     };
   }, []);
 
-  return { hydrated };
+  return { hydrated, restored };
 }

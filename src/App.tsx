@@ -47,7 +47,7 @@ const PANEL_TYPE_ICON: Record<PanelType, typeof Terminal> = {
 const MAX_VISIBLE_PILLS = 6;
 
 export default function App() {
-  const { hydrated } = useWorkspacePersistence();
+  const { hydrated, restored } = useWorkspacePersistence();
 
   // P1-5: pre-warm the palette settings cache once the boot layout hydrate
   // lands, so the first Ctrl+K is render-only (no async populate flash).
@@ -272,7 +272,7 @@ export default function App() {
       )}
 
       <AnimatePresence>
-        {commandPaletteOpen && <CommandPalette />}
+        {commandPaletteOpen && <CommandPalette restored={restored} />}
       </AnimatePresence>
 
       <AnimatePresence>

@@ -134,7 +134,7 @@ const PaletteRow = memo(function PaletteRow({
   );
 });
 
-export function CommandPalette() {
+export function CommandPalette({ restored = false }: { restored?: boolean }) {
   const setCommandPalette = useWorkspaceStore((s) => s.setCommandPalette);
   const openPanel = useWorkspaceStore((s) => s.openPanel);
   const hydrateLayout = useWorkspaceStore((s) => s.hydrateLayout);
@@ -574,6 +574,7 @@ export function CommandPalette() {
     [hydrateLayout, openPanel]
   );
   const commands: Command[] = useMemo(() => [
+    { id: "session-state", label: restored ? "Session: restored workspace" : "Session: fresh boot", hint: restored ? "Saved layout loaded" : "No saved layout", icon: <Eye size={14} />, action: () => {}, keywords: "session boot restore cold fresh workspace" },
     { id: "launcher", label: "Open Command Deck", hint: "All tools", icon: <Rocket size={14} />, action: () => openPanel("launcher"), keywords: "launcher deck tools home hub unified" },
     { id: "terminal", label: "Open Terminal", hint: "Bare shell", icon: <Terminal size={14} />, action: () => openPanel("terminal"), keywords: "terminal shell cli" },
     ...cliLaunchCommands,
