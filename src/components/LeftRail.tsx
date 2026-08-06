@@ -1,9 +1,19 @@
-import { motion, AnimatePresence } from "framer-motion";
+﻿import { motion, AnimatePresence } from "framer-motion";
+import { useState, useEffect } from "react";
 import {
   useWorkspaceStore,
   type PanelState,
 } from "@/stores/workspace-store";
-import { Terminal, MessageSquare, Globe, BookOpen, Rocket } from "lucide-react";
+import { Terminal, MessageSquare, Globe, BookOpen, Rocket, FolderOpen, Plus, Trash2 } from "lucide-react";
+import { api } from "@/lib/api";
+import {
+  WORKSPACE_PROJECTS_KEY,
+  type Project,
+  parseProjectsStore,
+  serializeProjectsStore,
+  upsertProject,
+  deleteProject,
+} from "@/lib/workspace-projects";
 
 const EMPTY_PANELS: PanelState[] = [];
 
@@ -33,6 +43,54 @@ export function LeftRail() {
     if (minimized) restorePanel(id);
     else focusPanel(id);
     setLeftRail(false);
+  };
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [projectName, setProjectName] = useState("");
+  const [projectPath, setProjectPath] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const { value } = await api.getSetting(WORKSPACE_PROJECTS_KEY);
+        if (!cancelled) setProjects(parseProjectsStore(value).projects);
+      } catch { /* empty */ }
+    })();
+    return () => { cancelled = true; };
+  }, []);
+
+  const selectProject = async (project: Project) => {
+    await api.saveSetting("terminal-cwd", project.path).catch(() => {});
+    setLeftRail(false);
+  };
+
+  const addProject = async () => {
+    const name = projectName.trim();
+    const path = projectPath.trim();
+    if (!name || !path) return;
+    const project: Project = {
+      id: `proj-${Date.now()}`,
+      name,
+      path,
+      updatedAt: new Date().toISOString(),
+    };
+    const { value } = await api.getSetting(WORKSPACE_PROJECTS_KEY);
+    const result = upsertProject(parseProjectsStore(value), project);
+    if (result.ok) {
+      await api.saveSetting(WORKSPACE_PROJECTS_KEY, serializeProjectsStore(result.store));
+      setProjects(result.store.projects);
+      setProjectName("");
+      setProjectPath("");
+    }
+  };
+
+  const removeProject = async (id: string) => {
+    const { value } = await api.getSetting(WORKSPACE_PROJECTS_KEY);
+    const result = deleteProject(parseProjectsStore(value), id);
+    if (result.ok) {
+      await api.saveSetting(WORKSPACE_PROJECTS_KEY, serializeProjectsStore(result.store));
+      setProjects(result.store.projects);
+    }
   };
 
   return (
@@ -112,7 +170,59 @@ export function LeftRail() {
                 </div>
               )}
 
-              {/* Spacer */}
+              {/* Projects (Phase 4) */}
+              <div className="border-t border-white/[0.03] pt-3">
+                <p className="mb-1.5 px-2 text-[10px] uppercase tracking-widest text-[#4a4854]">Projects</p>
+                <div className="mb-1.5 space-y-0.5">
+                  {projects.length === 0 ? (
+                    <p className="px-2 text-[10px] text-[#4a4854]">No projects yet</p>
+                  ) : (
+                    projects.map((project) => (
+                      <div key={project.id} className="group flex items-center gap-1">
+                        <button
+                          onClick={() => void selectProject(project)}
+                          className="min-w-0 flex-1 truncate rounded px-2 py-1 text-left text-[11px] text-[#7a7880] transition-colors hover:bg-white/[0.04] hover:text-[#e8e6e3]"
+                          title={project.path}
+                        >
+                          <FolderOpen size={12} strokeWidth={1.5} className="mr-1.5 inline" />
+                          {project.name}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void removeProject(project.id)}
+                          className="shrink-0 rounded p-0.5 text-[#4a4854] opacity-0 transition-opacity hover:text-rose-400/80 group-hover:opacity-100"
+                          title="Remove project"
+                        >
+                          <Trash2 size={10} />
+                        </button>
+                      </div>
+                    ))
+                  )}
+                </div>
+                <div className="flex gap-1">
+                  <input
+                    value={projectName}
+                    onChange={(e) => setProjectName(e.target.value)}
+                    placeholder="Name"
+                    className="w-0 min-w-0 flex-1 rounded bg-white/[0.03] px-1.5 py-1 text-[10px] text-[#e8e6e3] placeholder:text-[#4a4854]/60 focus:outline-none"
+                  />
+                  <input
+                    value={projectPath}
+                    onChange={(e) => setProjectPath(e.target.value)}
+                    placeholder="D:\path"
+                    className="w-0 min-w-0 flex-1 rounded bg-white/[0.03] px-1.5 py-1 text-[10px] text-[#e8e6e3] placeholder:text-[#4a4854]/60 focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => void addProject()}
+                    disabled={!projectName.trim() || !projectPath.trim()}
+                    className="shrink-0 rounded bg-white/[0.04] px-1.5 py-1 text-[#7a7880] hover:text-[#e8e6e3] disabled:opacity-30"
+                    title="Add project"
+                  >
+                    <Plus size={11} />
+                  </button>
+                </div>
+              </div>
               <div className="flex-1" />
             </motion.aside>
           </>

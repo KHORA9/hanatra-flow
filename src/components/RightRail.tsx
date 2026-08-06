@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from "react";
+﻿import { useState, useEffect, useRef, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useWorkspaceStore } from "@/stores/workspace-store";
 import { Bookmark, StickyNote, Layers, Clipboard, Terminal, MessageSquare, Globe, BookOpen, Settings, Rocket } from "lucide-react";
@@ -6,6 +6,7 @@ import { api } from "@/lib/api";
 import type { PanelType } from "@/stores/workspace-store";
 
 const NOTES_KEY = "workspace-notes";
+const CLIPS_KEY = "workspace-clips";
 const BOOKMARKS_KEY = "research-bookmarks";
 
 const typeIcon: Record<PanelType, typeof Terminal> = {
@@ -60,15 +61,33 @@ export function RightRail() {
     return () => { cancelled = true; };
   }, [rightRailOpen]);
 
-  // Session-only clipboard history via a document copy listener.
+  // Clipboard history via a document copy listener, persisted to settings
+  // (Phase 4: durable across sessions).
   useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const { value } = await api.getSetting(CLIPS_KEY);
+        if (!cancelled) {
+          const list = value ? (JSON.parse(value) as unknown[]) : [];
+          if (Array.isArray(list)) setClips(list.filter((x): x is string => typeof x === "string"));
+        }
+      } catch { /* fresh */ }
+    })();
     const onCopy = () => {
       const text = window.getSelection?.()?.toString().trim();
       if (!text) return;
-      setClips((prev) => [text, ...prev.filter((c) => c !== text)].slice(0, 10));
+      setClips((prev) => {
+        const next = [text, ...prev.filter((c) => c !== text)].slice(0, 10);
+        void api.saveSetting(CLIPS_KEY, JSON.stringify(next)).catch(() => {});
+        return next;
+      });
     };
     document.addEventListener("copy", onCopy);
-    return () => document.removeEventListener("copy", onCopy);
+    return () => {
+      cancelled = true;
+      document.removeEventListener("copy", onCopy);
+    };
   }, []);
 
   // Debounced note persistence.
