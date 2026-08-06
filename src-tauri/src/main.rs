@@ -1,4 +1,4 @@
-#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+﻿#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod db;
 mod media;
@@ -14,12 +14,12 @@ use std::sync::Arc;
 pub struct AppState {
     pub db: sqlx::SqlitePool,
     /// Per-process secret for the loopback HTTP/WS plane. Minted at startup,
-    /// handed to the UI only over Tauri IPC — never over HTTP.
+    /// handed to the UI only over Tauri IPC â€” never over HTTP.
     pub session_token: String,
     /// Loopback port, handed to the UI over IPC so the frontend never
     /// hardcodes a second copy of the literal (P1-5/audit).
     pub api_port: u16,
-    /// Shared reqwest client with timeouts — one connection pool instead of a
+    /// Shared reqwest client with timeouts â€” one connection pool instead of a
     /// fresh Client per chat request (audit).
     pub http: reqwest::Client,
 }
@@ -33,7 +33,7 @@ fn mint_session_token() -> String {
     )
 }
 
-/// Loopback port. Single source of truth — the frontend reads it over IPC
+/// Loopback port. Single source of truth â€” the frontend reads it over IPC
 /// (cmd_api_port) instead of duplicating the literal.
 /// NOTE: the clone runs on 19474 so it can coexist with the original app
 /// (which holds 19473). The clone uses its own data dir too ("hanatra-flow-clone").
@@ -52,8 +52,8 @@ async fn main() {
         return;
     }
 
-    // Log to a file (instead of stdout) so runtime diagnostics — e.g. webview
-    // bounds — can be inspected after the fact regardless of how the app is launched.
+    // Log to a file (instead of stdout) so runtime diagnostics â€” e.g. webview
+    // bounds â€” can be inspected after the fact regardless of how the app is launched.
     let log_path = data_dir.join("hanatra-flow.log");
     let log_file = std::fs::OpenOptions::new()
         .create(true)
@@ -144,6 +144,7 @@ async fn main() {
             webview::cmd_webview_allow_host,
             webview::cmd_which,
             media::cmd_allow_media_file,
+            cmd_git_status,
         ])
         .run(tauri::generate_context!());
     if let Err(e) = result {
@@ -153,7 +154,7 @@ async fn main() {
 }
 
 /// Expose the loopback session token to the main webview only.
-/// Never served over HTTP — that is the whole point of P3-A.
+/// Never served over HTTP â€” that is the whole point of P3-A.
 #[tauri::command]
 async fn cmd_api_token(state: tauri::State<'_, Arc<AppState>>) -> Result<String, String> {
     Ok(state.session_token.clone())
@@ -269,3 +270,36 @@ async fn cmd_load_settings(
         .await
         .map_err(|e| e.to_string())
 }
+
+/// Read-only git pulse: branch + porcelain status for a project dir.
+/// Async + timeout so a slow/absent git never blocks the UI.
+#[tauri::command]
+async fn cmd_git_status(dir: String) -> Result<serde_json::Value, String> {
+    if dir.trim().is_empty() {
+        return Ok(serde_json::json!({ "ok": false, "error": "no dir" }));
+    }
+    let output = tokio::process::Command::new("git")
+        .args(["-C", dir.trim(), "status", "--porcelain", "-b"])
+        .output()
+        .await
+        .map_err(|e| e.to_string())?;
+    if !output.status.success() {
+        return Ok(serde_json::json!({ "ok": false, "error": "not a git repo" }));
+    }
+    let text = String::from_utf8_lossy(&output.stdout);
+    let mut branch = String::new();
+    let mut dirty = 0usize;
+    for line in text.lines() {
+        if let Some(rest) = line.strip_prefix("## ") {
+            branch = rest.split("...").next().unwrap_or(rest).to_string();
+        } else if !line.trim().is_empty() {
+            dirty += 1;
+        }
+    }
+    Ok(serde_json::json!({
+        "ok": true,
+        "branch": branch,
+        "dirty": dirty,
+    }))
+}
+

@@ -1,5 +1,42 @@
-import { getCurrentWindow } from "@tauri-apps/api/window";
+﻿import { getCurrentWindow, PhysicalSize, PhysicalPosition } from "@tauri-apps/api/window";
+import { api } from "@/lib/api";
 
+export const WINDOW_GEOMETRY_KEY = "window-geometry";
+export interface WindowGeometry {
+  width: number;
+  height: number;
+  x: number | null;
+  y: number | null;
+}
+
+export function parseWindowGeometry(raw: string | null): WindowGeometry | null {
+  if (!raw) return null;
+  try {
+    const d = JSON.parse(raw) as Record<string, unknown>;
+    if (typeof d.width !== "number" || typeof d.height !== "number") return null;
+    return {
+      width: d.width,
+      height: d.height,
+      x: typeof d.x === "number" ? d.x : null,
+      y: typeof d.y === "number" ? d.y : null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function serializeWindowGeometry(g: WindowGeometry): string {
+  return JSON.stringify(g);
+}
+
+/** Apply a saved geometry at boot (size + position), clamped to the work area. */
+export async function applyWindowGeometry(g: WindowGeometry): Promise<void> {
+  const w = getCurrentWindow();
+  await w.setSize(new PhysicalSize(Math.max(900, Math.round(g.width)), Math.max(600, Math.round(g.height))));
+  if (g.x != null && g.y != null) {
+    try { await w.setPosition(new PhysicalPosition(Math.round(g.x), Math.round(g.y))); } catch { /* off-screen — ignore */ }
+  }
+}
 const IS_TAURI =
   typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
@@ -28,4 +65,55 @@ export async function closeMainWindow(): Promise<void> {
   } catch (err) {
     console.warn("[flow] close failed", err);
   }
+}
+
+/**
+ * Wire persistence: on mount, restore saved geometry; on resize/move
+ * (debounced 600ms), save the new geometry to the settings kv.
+ * Returns an unsubscribe.
+ */
+export function persistWindowGeometry(): () => void {
+  if (!IS_TAURI) return () => {};
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  let disposed = false;
+  let onResize: (() => void) | null = null;
+  let onMove: (() => void) | null = null;
+
+  void (async () => {
+    try {
+      const { value } = await api.getSetting(WINDOW_GEOMETRY_KEY);
+      const g = parseWindowGeometry(value);
+      if (g) await applyWindowGeometry(g);
+    } catch { /* first run — keep default */ }
+
+    const save = async () => {
+      if (disposed) return;
+      try {
+        const w = getCurrentWindow();
+        const size = await w.outerSize();
+        const pos = await w.outerPosition();
+        await api.saveSetting(WINDOW_GEOMETRY_KEY, serializeWindowGeometry({
+          width: size.width,
+          height: size.height,
+          x: pos.x,
+          y: pos.y,
+        }));
+      } catch { /* ignore */ }
+    };
+    const schedule = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => { void save(); }, 600);
+    };
+    onResize = schedule;
+    onMove = schedule;
+    window.addEventListener("resize", onResize);
+    window.addEventListener("move", onMove);
+  })();
+
+  return () => {
+    disposed = true;
+    if (timer) clearTimeout(timer);
+    if (onResize) window.removeEventListener("resize", onResize);
+    if (onMove) window.removeEventListener("move", onMove);
+  };
 }

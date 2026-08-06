@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from "react";
+﻿import { useEffect, useState, useRef } from "react";
 import {
   useWorkspaceStore,
   type PanelType,
@@ -14,6 +14,8 @@ import { RightRail } from "@/components/RightRail";
 import { WorkspaceCanvas } from "@/components/WorkspaceCanvas";
 import { CommandPalette } from "@/components/CommandPalette";
 import { GlanceMode } from "@/components/GlanceMode";
+import { HelpOverlay } from "@/components/HelpOverlay";
+import { GitPulse } from "@/components/GitPulse";
 import { AnimatePresence, motion } from "framer-motion";
 import { Terminal, MessageSquare, Globe, BookOpen, Settings, Rocket } from "lucide-react";
 import { getMotionPresets, prefersReducedMotion } from "@/lib/motion";
@@ -23,7 +25,7 @@ import {
   atmosphereVideoActive,
   serializeAlwaysOnTop,
 } from "@/lib/workspace-atmosphere";
-import { applyAlwaysOnTop } from "@/lib/window-chrome";
+import { applyAlwaysOnTop, persistWindowGeometry } from "@/lib/window-chrome";
 import {
   TOOL_OVERRIDES_KEY,
 } from "@/lib/tool-overrides";
@@ -61,7 +63,7 @@ export default function App() {
     ];
     keys.forEach((k) => { void cachedGetSetting(k).catch(() => {}); });
   }, [hydrated]);
-  // Fine-grained selectors — bare useWorkspaceStore() re-rendered App (+ dock
+  // Fine-grained selectors â€” bare useWorkspaceStore() re-rendered App (+ dock
   // pills) on every panel move/resize tick.
   const focusMode = useWorkspaceStore((s) => s.focusMode);
   const commandPaletteOpen = useWorkspaceStore((s) => s.commandPaletteOpen);
@@ -69,7 +71,7 @@ export default function App() {
   const stageMode = useWorkspaceStore((s) => s.stageMode);
   const atmosphere = useWorkspaceStore((s) => s.atmosphere);
   const openPanel = useWorkspaceStore((s) => s.openPanel);
-  // Dock only cares about minimized id/type/title + visible count — not x/y spam.
+  // Dock only cares about minimized id/type/title + visible count â€” not x/y spam.
   const dockSig = useWorkspaceStore((s) => {
     const minimized = s.panels.filter((p) => p.minimized);
     const visibleCount = s.panels.length - minimized.length;
@@ -79,6 +81,7 @@ export default function App() {
   });
   const presets = getMotionPresets(prefersReducedMotion());
   const [dockExpanded, setDockExpanded] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
   const [letterboxPx, setLetterboxPx] = useState(0);
   const videoOn = atmosphereVideoActive(atmosphere);
   const letterbox = shouldShowStageLetterbox(stageMode, atmosphere);
@@ -100,6 +103,9 @@ export default function App() {
     window.addEventListener("resize", syncLetterbox);
     return () => window.removeEventListener("resize", syncLetterbox);
   }, []);
+
+  // Phase 4: persist + restore window geometry (size/position).
+  useEffect(() => persistWindowGeometry(), []);
 
   // Transparent shell when atmosphere video paints; subtle tint fallback otherwise.
   useEffect(() => {
@@ -124,7 +130,7 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hydrated]);
 
-  // Stable key handler — read live state via getState() so we don't tear down
+  // Stable key handler â€” read live state via getState() so we don't tear down
   // / re-bind capture listeners on every palette/theater/focus flip.
   useEffect(() => {
     const persistAot = (on: boolean) => {
@@ -139,6 +145,10 @@ export default function App() {
       const mod = e.ctrlKey || e.metaKey;
       const s = useWorkspaceStore.getState();
 
+      if (mod && e.key === "/") {
+        e.preventDefault();
+        setHelpOpen((v) => !v);
+      }
       if (mod && e.key === "k") {
         e.preventDefault();
         s.setCommandPalette(!s.commandPaletteOpen);
@@ -188,6 +198,7 @@ export default function App() {
         if (!e.repeat) s.cycleSiphon(e.shiftKey ? -1 : 1);
       }
       if (e.key === "Escape") {
+        if (helpOpen) { setHelpOpen(false); return; }
         if (s.glanceMode) {
           s.toggleGlance();
         } else if (s.commandPaletteOpen) {
@@ -240,6 +251,7 @@ export default function App() {
         {!focusMode && <OverlayControls />}
       </AnimatePresence>
 
+      <GitPulse />
       <LeftRail />
       <RightRail />
       <WorkspaceCanvas />
@@ -265,6 +277,10 @@ export default function App() {
 
       <AnimatePresence>
         {glanceMode && <GlanceMode />}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {helpOpen && <HelpOverlay onClose={() => setHelpOpen(false)} />}
       </AnimatePresence>
 
       <AnimatePresence>
