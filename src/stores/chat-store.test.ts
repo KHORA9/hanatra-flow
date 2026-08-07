@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+﻿import { describe, it, expect, vi, beforeEach } from "vitest";
 import { api } from "@/lib/api";
 import {
   __resetChatColdStartLatchForTests,
@@ -31,7 +31,7 @@ vi.mock("@/lib/api", () => ({
         created_at: "2026-07-19T00:00:01Z",
       },
     }),
-    streamChat: vi.fn((_convId, _content, _modelId, onToken, onDone) => {
+    streamChat: vi.fn((_convId: string, _content: string, _modelId: string, onToken: (t: string) => void, onDone: (f: string) => void) => {
       onToken("Hello! How can I help?");
       onDone("Hello! How can I help?");
       return () => {};

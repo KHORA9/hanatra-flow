@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+﻿import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { cachedGetSetting, invalidateCachedSetting } from "./api";
 
 // api.ts's cache is module-level and private; exercise it through the public
@@ -45,7 +45,7 @@ describe("cachedGetSetting", () => {
     expect(a1.value).toBe("value:a");
     expect(a2.value).toBe("value:a");
     // Two reads, one underlying fetch (plus auth/api base plumbing).
-    const fetches = fetchMock.mock.calls.filter(([u]) => String(u).includes("/settings/"));
+    const fetches = fetchMock.mock.calls.filter((call) => String(call[0]).includes("/settings/"));
     expect(fetches.length).toBe(1);
   });
 
@@ -74,7 +74,7 @@ describe("cachedGetSetting", () => {
     invalidateCachedSetting("a");
     const again = await cachedGetSetting("a");
     expect(again.value).toBe("value:a");
-    const fetches = fetchMock.mock.calls.filter(([u]) => String(u).includes("/settings/"));
+    const fetches = fetchMock.mock.calls.filter((call) => String(call[0]).includes("/settings/"));
     expect(fetches.length).toBe(2);
   });
 });
