@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="brass" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#e8b95c"/>
+      <stop offset="1" stop-color="#b8863b"/>
+    </linearGradient>
+  </defs>
+  <rect width="256" height="256" rx="48" fill="#111118"/>
+  <!-- aperture/lens mark: concentric cut shapes (D4, no letterform) -->
+  <circle cx="128" cy="128" r="86" fill="none" stroke="url(#brass)" stroke-width="10"/>
+  <circle cx="128" cy="128" r="56" fill="none" stroke="url(#brass)" stroke-width="6" opacity="0.6"/>
+  <circle cx="128" cy="128" r="26" fill="url(#brass)"/>
+  <!-- the six blade cuts -->
+  <path d="M128 42 L148 108 L128 128 L108 108 Z" fill="#111118"/>
+  <path d="M214 128 L148 108 L128 128 L108 148 Z" fill="#111118"/>
+  <path d="M128 214 L108 148 L128 128 L148 148 Z" fill="#111118"/>
+  <path d="M42 128 L108 148 L128 128 L148 108 Z" fill="#111118"/>
+</svg>

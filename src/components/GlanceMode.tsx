@@ -81,7 +81,7 @@ export function GlanceMode() {
                 boxShadow: "0 0 0 1px rgba(255,255,255,0.04) inset",
               }}
             >
-              <div className="flex items-center gap-2 text-[#7a7880] group-hover:text-indigo-400/80">
+              <div className="flex items-center gap-2 text-[#7a7880] group-hover:text-amber-400/80">
                 {typeIcon[p.type]}
                 <span className="truncate text-[12px] text-[#e8e6e3]">{p.title}</span>
               </div>

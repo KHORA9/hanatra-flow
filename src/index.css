@@ -1,7 +1,22 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+/* Phase 5 (P3-D): self-hosted fonts - no Google Fonts CDN dependency */
+@font-face { font-family: "Outfit"; font-style: normal; font-weight: 300 600; font-display: swap; src: url("/fonts/outfit-500.ttf") format("truetype"); }
+@font-face { font-family: "Syne"; font-style: normal; font-weight: 500 700; font-display: swap; src: url("/fonts/syne-600.ttf") format("truetype"); }
+@font-face { font-family: "JetBrains Mono"; font-style: normal; font-weight: 400 500; font-display: swap; src: url("/fonts/jetbrains-400.ttf") format("truetype"); }
 
+
+
+:root {
+  /* Phase 5 (D5): warm amber/brass on graphite - replaces stock indigo */
+  --accent: #d4a24e;
+  --accent-strong: #e8b95c;
+  --accent-dim: rgba(212, 162, 78, 0.14);
+  --accent-text: rgba(232, 185, 92, 0.85);
+  --graphite: #111118;
+  --graphite-raise: rgba(255, 255, 255, 0.03);
+}
 :root {
   --motion-summon: 0.15s;
   --motion-dismiss: 0.12s;

@@ -123,7 +123,7 @@ const PaletteRow = memo(function PaletteRow({
         selected ? "bg-white/[0.05]" : ""
       }`}
     >
-      <span className={selected ? "text-indigo-400/80" : "text-[#4a4854]"}>
+      <span className={selected ? "text-amber-400/80" : "text-[#4a4854]"}>
         {cmd.icon}
       </span>
       <span className={`flex-1 text-[12px] ${selected ? "text-[#e8e6e3]" : "text-[#7a7880]"}`}>

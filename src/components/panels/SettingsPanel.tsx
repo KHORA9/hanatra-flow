@@ -60,6 +60,7 @@ import {
 } from "@/lib/workspace-atmosphere";
 import { useWorkspaceStore } from "@/stores/workspace-store";
 import { RecipeManager } from "@/components/RecipeManager";
+import { AboutPanel } from "@/components/AboutPanel";
 import { loadSettingsState, probeCliPaths } from "@/lib/settings-load";
 
 const PROVIDERS = [
@@ -561,12 +562,12 @@ export function SettingsPanelContent() {
                       }))
                     }
                     placeholder={state.isSet ? "â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢ â€” paste a new key to replace" : p.env}
-                    className="flex-1 rounded-md bg-white/[0.03] px-2.5 py-1.5 text-[11px] text-[#e8e6e3] placeholder:text-[#4a4854]/50 focus:outline-none focus:ring-1 focus:ring-indigo-500/20"
+                    className="flex-1 rounded-md bg-white/[0.03] px-2.5 py-1.5 text-[11px] text-[#e8e6e3] placeholder:text-[#4a4854]/50 focus:outline-none focus:ring-1 focus:ring-amber-500/20"
                   />
                   <button
                     onClick={() => saveKey(p.id, state.draft)}
                     disabled={!state.draft || state.status === "saving"}
-                    className="rounded-md bg-indigo-500/10 px-2.5 py-1.5 text-[11px] text-indigo-400/80 transition-colors hover:bg-indigo-500/20 disabled:opacity-30"
+                    className="rounded-md bg-amber-500/10 px-2.5 py-1.5 text-[11px] text-amber-400/80 transition-colors hover:bg-amber-500/20 disabled:opacity-30"
                   >
                     {state.isSet ? "Replace" : "Save"}
                   </button>
@@ -593,13 +594,13 @@ export function SettingsPanelContent() {
             onChange={(e) => { setCwd(e.target.value); setCwdStatus("empty"); }}
             onKeyDown={(e) => { if (e.key === "Enter") saveCwd(cwd); }}
             placeholder="e.g. D:\HANATRA  (leave empty for default)"
-            className="flex-1 rounded-md bg-white/[0.03] px-2.5 py-1.5 text-[11px] text-[#e8e6e3] placeholder:text-[#4a4854]/50 focus:outline-none focus:ring-1 focus:ring-indigo-500/20"
+            className="flex-1 rounded-md bg-white/[0.03] px-2.5 py-1.5 text-[11px] text-[#e8e6e3] placeholder:text-[#4a4854]/50 focus:outline-none focus:ring-1 focus:ring-amber-500/20"
             spellCheck={false}
           />
           <button
             onClick={() => saveCwd(cwd)}
             disabled={cwdStatus === "saving"}
-            className="rounded-md bg-indigo-500/10 px-2.5 py-1.5 text-[11px] text-indigo-400/80 transition-colors hover:bg-indigo-500/20 disabled:opacity-30"
+            className="rounded-md bg-amber-500/10 px-2.5 py-1.5 text-[11px] text-amber-400/80 transition-colors hover:bg-amber-500/20 disabled:opacity-30"
           >
             Save
           </button>
@@ -671,7 +672,7 @@ export function SettingsPanelContent() {
                   <button
                     type="button"
                     onClick={() => startCliEdit(row.id, row.cmd)}
-                    className="shrink-0 text-[#4a4854] opacity-0 transition-opacity hover:text-indigo-400/80 group-hover:opacity-100"
+                    className="shrink-0 text-[#4a4854] opacity-0 transition-opacity hover:text-amber-400/80 group-hover:opacity-100"
                     title="Edit launch command"
                   >
                     <Pencil size={11} />
@@ -719,14 +720,14 @@ export function SettingsPanelContent() {
               onChange={(e) =>
                 persistAtmosphere({ ...atmosphere, enabled: e.target.checked })
               }
-              className="accent-indigo-500"
+              className="accent-amber-500"
             />
             Enable
           </label>
           <button
             type="button"
             onClick={() => void pickAtmosphereFile()}
-            className="rounded-md bg-indigo-500/10 px-2.5 py-1.5 text-[11px] text-indigo-400/80 transition-colors hover:bg-indigo-500/20"
+            className="rounded-md bg-amber-500/10 px-2.5 py-1.5 text-[11px] text-amber-400/80 transition-colors hover:bg-amber-500/20"
           >
             Pick MP4â€¦
           </button>
@@ -764,7 +765,7 @@ export function SettingsPanelContent() {
               opacity: Number(e.target.value),
             })
           }
-          className="mb-2 w-full accent-indigo-500"
+          className="mb-2 w-full accent-amber-500"
         />
         <label className="mb-1 block text-[10px] text-[#4a4854]">
           Volume {Math.round(atmosphere.volume * 100)}%
@@ -781,7 +782,7 @@ export function SettingsPanelContent() {
               volume: Number(e.target.value),
             })
           }
-          className="mb-2 w-full accent-indigo-500"
+          className="mb-2 w-full accent-amber-500"
         />
         <label className="flex items-center gap-1.5 text-[11px] text-[#7a7880]">
           <input
@@ -790,7 +791,7 @@ export function SettingsPanelContent() {
             onChange={(e) =>
               persistAtmosphere({ ...atmosphere, muted: e.target.checked })
             }
-            className="accent-indigo-500"
+            className="accent-amber-500"
           />
           Mute
         </label>
@@ -801,7 +802,7 @@ export function SettingsPanelContent() {
             onChange={(e) =>
               persistAtmosphere({ ...atmosphere, veilEmbeds: e.target.checked })
             }
-            className="accent-indigo-500"
+            className="accent-amber-500"
           />
           Cinema veil on web embeds
         </label>
@@ -830,7 +831,7 @@ export function SettingsPanelContent() {
             value={presetName}
             onChange={(e) => setPresetName(e.target.value)}
             placeholder="Preset name"
-            className="w-full rounded-md bg-white/[0.03] px-2.5 py-1.5 text-[11px] text-[#e8e6e3] placeholder:text-[#4a4854]/50 focus:outline-none focus:ring-1 focus:ring-indigo-500/20"
+            className="w-full rounded-md bg-white/[0.03] px-2.5 py-1.5 text-[11px] text-[#e8e6e3] placeholder:text-[#4a4854]/50 focus:outline-none focus:ring-1 focus:ring-amber-500/20"
             spellCheck={false}
           />
           <div className="flex gap-2">
@@ -841,7 +842,7 @@ export function SettingsPanelContent() {
                 if (e.key === "Enter") void saveLaunchPreset();
               }}
               placeholder="b-claude, b-zai"
-              className="flex-1 rounded-md bg-white/[0.03] px-2.5 py-1.5 font-mono text-[11px] text-[#e8e6e3] placeholder:text-[#4a4854]/50 focus:outline-none focus:ring-1 focus:ring-indigo-500/20"
+              className="flex-1 rounded-md bg-white/[0.03] px-2.5 py-1.5 font-mono text-[11px] text-[#e8e6e3] placeholder:text-[#4a4854]/50 focus:outline-none focus:ring-1 focus:ring-amber-500/20"
               spellCheck={false}
             />
             <button
@@ -852,7 +853,7 @@ export function SettingsPanelContent() {
                 !presetIds.trim() ||
                 presets.length >= MAX_PRESETS
               }
-              className="rounded-md bg-indigo-500/10 px-2.5 py-1.5 text-[11px] text-indigo-400/80 transition-colors hover:bg-indigo-500/20 disabled:opacity-30"
+              className="rounded-md bg-amber-500/10 px-2.5 py-1.5 text-[11px] text-amber-400/80 transition-colors hover:bg-amber-500/20 disabled:opacity-30"
             >
               Save
             </button>
@@ -870,7 +871,7 @@ export function SettingsPanelContent() {
                 <button
                   type="button"
                   onClick={() => void runLaunchPreset(preset)}
-                  className="min-w-0 flex-1 truncate text-left text-[11px] text-[#e8e6e3] hover:text-indigo-300"
+                  className="min-w-0 flex-1 truncate text-left text-[11px] text-[#e8e6e3] hover:text-amber-300"
                   title="Run preset"
                 >
                   {preset.name}
@@ -947,7 +948,7 @@ export function SettingsPanelContent() {
               rituals.length >= MAX_RITUALS
             }
             onClick={() => { void saveRitualPack(); }}
-            className="rounded-md bg-indigo-500/20 px-2 py-1 text-[11px] text-indigo-200 disabled:opacity-40"
+            className="rounded-md bg-amber-500/20 px-2 py-1 text-[11px] text-amber-200 disabled:opacity-40"
           >
             Save
           </button>
@@ -963,7 +964,7 @@ export function SettingsPanelContent() {
                 <button
                   type="button"
                   onClick={() => { void runRitual(r); }}
-                  className="rounded px-1.5 py-0.5 text-indigo-300/90 hover:bg-white/[0.04]"
+                  className="rounded px-1.5 py-0.5 text-amber-300/90 hover:bg-white/[0.04]"
                 >
                   Run
                 </button>
@@ -1002,13 +1003,13 @@ export function SettingsPanelContent() {
               if (e.key === "Enter") void saveCurrentAsScene();
             }}
             placeholder="Scene name"
-            className="flex-1 rounded-md bg-white/[0.03] px-2.5 py-1.5 text-[11px] text-[#e8e6e3] placeholder:text-[#4a4854]/50 focus:outline-none focus:ring-1 focus:ring-indigo-500/20"
+            className="flex-1 rounded-md bg-white/[0.03] px-2.5 py-1.5 text-[11px] text-[#e8e6e3] placeholder:text-[#4a4854]/50 focus:outline-none focus:ring-1 focus:ring-amber-500/20"
             spellCheck={false}
           />
           <button
             onClick={() => void saveCurrentAsScene()}
             disabled={sceneBusy || !sceneDraft.trim() || scenes.length >= MAX_SCENES}
-            className="rounded-md bg-indigo-500/10 px-2.5 py-1.5 text-[11px] text-indigo-400/80 transition-colors hover:bg-indigo-500/20 disabled:opacity-30"
+            className="rounded-md bg-amber-500/10 px-2.5 py-1.5 text-[11px] text-amber-400/80 transition-colors hover:bg-amber-500/20 disabled:opacity-30"
           >
             Save
           </button>
@@ -1040,7 +1041,7 @@ export function SettingsPanelContent() {
                   <button
                     type="button"
                     onClick={() => recallNamedScene(scene)}
-                    className="min-w-0 flex-1 truncate text-left text-[11px] text-[#e8e6e3] hover:text-indigo-300"
+                    className="min-w-0 flex-1 truncate text-left text-[11px] text-[#e8e6e3] hover:text-amber-300"
                     title="Recall (replaces layout)"
                   >
                     {scene.name}
@@ -1054,7 +1055,7 @@ export function SettingsPanelContent() {
                     type="button"
                     onClick={() => void commitRename(scene.id)}
                     disabled={sceneBusy || !renameVal.trim()}
-                    className="shrink-0 text-[10px] text-indigo-400/80 disabled:opacity-30"
+                    className="shrink-0 text-[10px] text-amber-400/80 disabled:opacity-30"
                   >
                     OK
                   </button>
@@ -1088,6 +1089,7 @@ export function SettingsPanelContent() {
 
       <div className="mt-4 rounded-lg bg-white/[0.02] p-3">
         <p className="text-[10px] leading-relaxed text-[#4a4854]">
+      <AboutPanel />
           Keys are persisted in the local database and never leave your machine except to call
           the provider you configured. Environment variables (e.g. {PROVIDERS.map((p) => p.env).join(", ")})
           are used as a fallback when no key is set here.

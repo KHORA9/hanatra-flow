@@ -50,7 +50,7 @@ export function OverlayControls() {
           title={alwaysOnTop ? "Unpin (Ctrl+Shift+A)" : "Always on top (Ctrl+Shift+A)"}
           className={`rounded p-1.5 transition-colors ${
             alwaysOnTop
-              ? "text-indigo-400/90 hover:text-indigo-300"
+              ? "text-amber-400/90 hover:text-amber-300"
               : "text-[#4a4854] hover:text-[#7a7880]"
           }`}
         >
