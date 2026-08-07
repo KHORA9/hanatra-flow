@@ -120,16 +120,16 @@ const PaletteRow = memo(function PaletteRow({
       onClick={onPick}
       onMouseEnter={onHover}
       className={`flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors ${
-        selected ? "bg-white/[0.05]" : ""
+        selected ? "bg-brass-400/10 glow-soft" : ""
       }`}
     >
-      <span className={selected ? "text-amber-400/80" : "text-[#4a4854]"}>
+      <span className={selected ? "text-amber-400/80" : "text-[var(--fg-faint)]"}>
         {cmd.icon}
       </span>
-      <span className={`flex-1 text-[12px] ${selected ? "text-[#e8e6e3]" : "text-[#7a7880]"}`}>
+      <span className={`flex-1 text-[12px] ${selected ? "text-[var(--fg)]" : "text-[var(--fg-muted)]"}`}>
         {cmd.label}
       </span>
-      {cmd.hint && <span className="text-[10px] text-[#4a4854]">{cmd.hint}</span>}
+      {cmd.hint && <span className="text-[10px] text-[var(--fg-faint)]">{cmd.hint}</span>}
     </button>
   );
 });
@@ -844,42 +844,42 @@ export function CommandPalette({ restored = false }: { restored?: boolean }) {
         exit={summon.exit}
         transition={summon.transition}
         className="w-full max-w-md overflow-hidden rounded-xl panel-shadow"
-        style={{ background: "rgba(17, 17, 24, 0.92)", backdropFilter: "blur(24px)" }}
+        style={{ background: "rgba(13,13,19,0.94)", backdropFilter: "blur(24px)" }}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Input */}
         <div className="flex items-center gap-3 px-4 py-3">
-          <Search size={15} className="text-[#4a4854]" />
+          <Search size={15} className="text-[var(--fg-faint)]" />
           <input
             ref={inputRef}
             value={query}
             onChange={(e) => { setQuery(e.target.value); setSelected(0); }}
             onKeyDown={handleKey}
             placeholder="Type a command... or >search messages"
-            className="flex-1 bg-transparent text-[13px] text-[#e8e6e3] placeholder:text-[#4a4854] focus:outline-none focus-visible:outline-none"
+            className="flex-1 bg-transparent text-[13px] text-[var(--fg)] placeholder:text-[var(--fg-faint)] focus:outline-none focus-visible:outline-none"
           />
-          <kbd className="rounded bg-white/[0.04] px-1.5 py-0.5 text-[10px] text-[#4a4854]">esc</kbd>
+          <kbd className="rounded bg-white/[0.06] px-1.5 py-0.5 text-[10px] text-[var(--fg-faint)]">esc</kbd>
         </div>
 
         {/* Results */}
-        <div className="max-h-72 overflow-y-auto scrollbar-ghost border-t border-white/[0.04] p-1.5">
+        <div className="max-h-72 overflow-y-auto scrollbar-ghost border-t border-[var(--line)] p-1.5">
           {query.trim().startsWith(">") ? (
             searchResults.length === 0 ? (
-              <p className="px-3 py-6 text-center text-[11px] text-[#4a4854]">No message matches</p>
+              <p className="px-3 py-6 text-center text-[11px] text-[var(--fg-faint)]">No message matches</p>
             ) : (
               searchResults.map((r) => (
                 <button
                   key={r.id}
                   onClick={() => { openPanel("chat", { conversationId: r.conversation_id }); setCommandPalette(false); }}
-                  className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors hover:bg-white/[0.05]"
+                  className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors hover:bg-white/[0.06]"
                 >
-                  <Search size={14} className="text-[#4a4854]" />
-                  <span className="min-w-0 flex-1 truncate text-[12px] text-[#7a7880]">{r.content}</span>
+                  <Search size={14} className="text-[var(--fg-faint)]" />
+                  <span className="min-w-0 flex-1 truncate text-[12px] text-[var(--fg-muted)]">{r.content}</span>
                 </button>
               ))
             )
           ) : filtered.length === 0 ? (
-            <p className="px-3 py-6 text-center text-[11px] text-[#4a4854]">No matches</p>
+            <p className="px-3 py-6 text-center text-[11px] text-[var(--fg-faint)]">No matches</p>
           ) : (
             filtered.map((cmd, i) => (
               <PaletteRow

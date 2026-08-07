@@ -135,7 +135,7 @@ export function RightRail() {
               className="glass absolute inset-y-0 right-0 z-50 flex w-[280px] flex-col pt-12 pb-4 px-3"
               onMouseLeave={() => setRightRail(false)}
             >
-              <p className="mb-3 px-2 text-[10px] uppercase tracking-widest text-[#4a4854]">
+              <p className="mb-3 px-2 text-[10px] uppercase tracking-widest text-[var(--fg-faint)]">
                 Workspace
               </p>
               <div className="flex-1 space-y-0.5 overflow-y-auto scrollbar-ghost">
@@ -146,20 +146,20 @@ export function RightRail() {
                         if (s.id === "research") { openPanel("research"); setRightRail(false); return; }
                         toggle(s.id);
                       }}
-                      className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left transition-colors hover:bg-white/[0.04]"
+                      className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left transition-colors hover:bg-white/[0.06]"
                     >
-                      <s.icon size={14} strokeWidth={1.5} className="text-[#7a7880]" />
+                      <s.icon size={14} strokeWidth={1.5} className="text-[var(--fg-muted)]" />
                       <div className="flex-1">
-                        <div className="text-[12px] text-[#e8e6e3]">{s.label}</div>
-                        <div className="text-[10px] text-[#4a4854]">{s.desc}</div>
+                        <div className="text-[12px] text-[var(--fg)]">{s.label}</div>
+                        <div className="text-[10px] text-[var(--fg-faint)]">{s.desc}</div>
                       </div>
                     </button>
 
                     {/* Context: live list of open panels */}
                     {s.id === "context" && open === "context" && (
-                      <div className="mb-1 ml-4 space-y-0.5 border-l border-white/[0.05] pl-2">
+                      <div className="mb-1 ml-4 space-y-0.5 border-l border-[var(--line)] pl-2">
                         {panels.length === 0 ? (
-                          <p className="px-2 py-1.5 text-[11px] text-[#4a4854]">No panels open</p>
+                          <p className="px-2 py-1.5 text-[11px] text-[var(--fg-faint)]">No panels open</p>
                         ) : (
                           panels.map((p) => {
                             const Icon = typeIcon[p.type];
@@ -167,11 +167,11 @@ export function RightRail() {
                               <button
                                 key={p.id}
                                 onClick={() => { if (p.minimized) restorePanel(p.id); else focusPanel(p.id); }}
-                                className="group flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-white/[0.04]"
+                                className="group flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-white/[0.06]"
                               >
-                                <Icon size={11} className="text-[#4a4854] group-hover:text-amber-400/70" />
-                                <span className="flex-1 truncate text-[11px] text-[#7a7880] group-hover:text-[#e8e6e3]">{p.title}</span>
-                                {p.minimized && <span className="text-[9px] text-[#4a4854]">min</span>}
+                                <Icon size={11} className="text-[var(--fg-faint)] group-hover:text-amber-400/70" />
+                                <span className="flex-1 truncate text-[11px] text-[var(--fg-muted)] group-hover:text-[var(--fg)]">{p.title}</span>
+                                {p.minimized && <span className="text-[9px] text-[var(--fg-faint)]">min</span>}
                               </button>
                             );
                           })
@@ -181,15 +181,15 @@ export function RightRail() {
 
                     {/* Clipboard: session copy history */}
                     {s.id === "clipboard" && open === "clipboard" && (
-                      <div className="mb-1 ml-4 space-y-0.5 border-l border-white/[0.05] pl-2">
+                      <div className="mb-1 ml-4 space-y-0.5 border-l border-[var(--line)] pl-2">
                         {clips.length === 0 ? (
-                          <p className="px-2 py-1.5 text-[11px] text-[#4a4854]">Copy text to collect it here</p>
+                          <p className="px-2 py-1.5 text-[11px] text-[var(--fg-faint)]">Copy text to collect it here</p>
                         ) : (
                           clips.map((c, i) => (
                             <button
                               key={`${i}-${c.slice(0, 12)}`}
                               onClick={() => navigator.clipboard?.writeText(c).catch(() => {})}
-                              className="block w-full truncate rounded-md px-2 py-1.5 text-left text-[11px] text-[#7a7880] transition-colors hover:bg-white/[0.04] hover:text-[#e8e6e3]"
+                              className="block w-full truncate rounded-md px-2 py-1.5 text-left text-[11px] text-[var(--fg-muted)] transition-colors hover:bg-white/[0.06] hover:text-[var(--fg)]"
                               title="Click to copy again"
                             >
                               {c}
@@ -203,8 +203,8 @@ export function RightRail() {
               </div>
 
               {/* Quick note area (persistent, debounced save) */}
-              <div className="mt-2 rounded-lg bg-white/[0.02] p-3">
-                <p className="mb-1.5 text-[10px] uppercase tracking-widest text-[#4a4854]">
+              <div className="mt-2 rounded-lg bg-white/[0.06] p-3">
+                <p className="mb-1.5 text-[10px] uppercase tracking-widest text-[var(--fg-faint)]">
                   Quick Note
                 </p>
                 <textarea
@@ -212,7 +212,7 @@ export function RightRail() {
                   onChange={(e) => onNoteChange(e.target.value)}
                   disabled={!noteLoaded}
                   placeholder={noteLoaded ? "Jot something down..." : "loading..."}
-                  className="h-20 w-full resize-none bg-transparent text-[12px] text-[#e8e6e3] placeholder:text-[#4a4854] focus:outline-none disabled:opacity-50"
+                  className="h-20 w-full resize-none bg-transparent text-[12px] text-[var(--fg)] placeholder:text-[var(--fg-faint)] focus:outline-none disabled:opacity-50"
                 />
               </div>
             </motion.aside>

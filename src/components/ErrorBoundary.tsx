@@ -47,20 +47,20 @@ export class ErrorBoundary extends Component<Props, State> {
         role="alert"
         className={
           isRoot
-            ? "flex h-full w-full flex-col items-center justify-center gap-3 bg-[#111118] p-8 text-center"
+            ? "flex h-full w-full flex-col items-center justify-center gap-3 bg-[var(--bg-1)] p-8 text-center"
             : "flex h-full w-full flex-col items-center justify-center gap-3 p-6 text-center"
         }
       >
         <AlertTriangle size={isRoot ? 20 : 16} className="text-amber-400/70" />
-        <div className="text-[12px] text-[#e8e6e3]">
+        <div className="text-[12px] text-[var(--fg)]">
           {this.props.label ?? "This panel"} stopped working
         </div>
-        <div className="max-w-[36ch] break-words font-mono text-[10px] leading-relaxed text-[#7a7880]">
+        <div className="max-w-[36ch] break-words font-mono text-[10px] leading-relaxed text-[var(--fg-muted)]">
           {error.message || String(error)}
         </div>
         <button
           onClick={this.retry}
-          className="mt-1 flex items-center gap-1.5 rounded-md bg-white/[0.04] px-2.5 py-1.5 text-[11px] text-[#e8e6e3] transition-colors hover:bg-white/[0.08]"
+          className="mt-1 flex items-center gap-1.5 rounded-md bg-white/[0.06] px-2.5 py-1.5 text-[11px] text-[var(--fg)] transition-colors hover:bg-white/[0.08]"
         >
           <RotateCcw size={11} /> Retry
         </button>

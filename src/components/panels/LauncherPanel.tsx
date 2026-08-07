@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
-import { Terminal, Globe, Youtube, Plus, Trash2, Loader2, Search, Rocket, Pencil, Check } from "lucide-react";
+import { Terminal, Globe, Youtube, Plus, Trash2, Loader2, Search, Aperture, Pencil, Check } from "lucide-react";
 import { api } from "@/lib/api";
 import {
   TOOL_OVERRIDES_KEY,
@@ -195,11 +195,13 @@ export function LauncherPanelContent() {
 
   return (
     <div className="flex h-full flex-col p-3">
-      {/* Header + search */}
-      <div className="mb-3 flex items-center gap-2">
-        <Rocket size={13} className="text-indigo-400/70" />
-        <p className="text-[12px] text-[#e8e6e3]">Command Deck</p>
-        <span className="text-[10px] text-[#4a4854]">launch any tool without leaving here</span>
+      {/* Brand header */}
+      <div className="mb-4 flex items-center gap-3">
+        <Aperture size={20} className="brand-mark text-brass-200" />
+        <div>
+          <p className="brand-wordmark text-[14px]">HANATRA</p>
+          <p className="text-[10px] text-graphite-100">Command Deck - launch any tool without leaving here</p>
+        </div>
       </div>
 
       {/* Workspace lens chips */}
@@ -211,40 +213,40 @@ export function LauncherPanelContent() {
             onClick={() => persistLens(chip.id)}
             className={`rounded-md px-2 py-1 text-[10px] uppercase tracking-wider transition-colors ${
               lens === chip.id
-                ? "bg-indigo-500/15 text-indigo-300/90"
-                : "text-[#4a4854] hover:bg-white/[0.03] hover:text-[#7a7880]"
+                ? "bg-indigo-500/15 text-brass-100/90"
+                : "text-[var(--fg-faint)] hover:bg-white/[0.06] hover:text-[var(--fg-muted)]"
             }`}
           >
             {chip.label}
           </button>
         ))}
         {lens !== "all" && (
-          <span className="ml-1 text-[10px] text-[#4a4854]">Enter soft start</span>
+          <span className="ml-1 text-[10px] text-[var(--fg-faint)]">Enter soft start</span>
         )}
       </div>
 
-      <div className="mb-3 flex items-center gap-2 rounded-lg bg-white/[0.03] px-3 py-2">
-        <Search size={12} className="text-[#4a4854]" />
+      <div className="mb-3 flex items-center gap-2 rounded-lg bg-white/[0.06] px-3 py-2">
+        <Search size={12} className="text-[var(--fg-faint)]" />
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Filter tools..."
-          className="flex-1 bg-transparent text-[12px] text-[#e8e6e3] placeholder:text-[#4a4854] focus:outline-none"
+          className="flex-1 bg-transparent text-[12px] text-[var(--fg)] placeholder:text-[var(--fg-faint)] focus:outline-none"
         />
       </div>
 
       <div className="flex-1 space-y-4 overflow-y-auto scrollbar-ghost">
         {loading ? (
-          <div className="flex items-center gap-2 px-1 text-[11px] text-[#4a4854]">
+          <div className="flex items-center gap-2 px-1 text-[11px] text-[var(--fg-faint)]">
             <Loader2 size={11} className="animate-spin" /> loading deck
           </div>
         ) : filtered.length === 0 ? (
           <div className="px-1 py-8 text-center">
-            <p className="text-[12px] text-[#4a4854]">Nothing in this lens</p>
+            <p className="text-[12px] text-[var(--fg-faint)]">Nothing in this lens</p>
             <button
               type="button"
               onClick={() => persistLens("all")}
-              className="mt-2 text-[11px] text-indigo-400/80 hover:text-indigo-300"
+              className="mt-2 text-[11px] text-brass-200/90 hover:text-brass-100"
             >
               Show All
             </button>
@@ -256,14 +258,14 @@ export function LauncherPanelContent() {
             const Meta = KIND_META[kind];
             return (
               <div key={kind}>
-                <p className="mb-2 flex items-center gap-1.5 text-[10px] uppercase tracking-widest text-[#4a4854]">
+                <p className="mb-2 flex items-center gap-1.5 text-[10px] uppercase tracking-widest text-[var(--fg-faint)]">
                   <Meta.icon size={11} /> {Meta.label}
                 </p>
                 <div className="grid grid-cols-2 gap-1.5">
                   {items.map((t) => (
                     <div
                       key={t.id}
-                      className="group flex items-center gap-2 rounded-lg bg-white/[0.02] px-2.5 py-2 transition-colors hover:bg-white/[0.05]"
+                      className="group flex items-center gap-2 rounded-lg bg-white/[0.06] px-2.5 py-2 transition-colors hover:bg-white/[0.06]"
                     >
                       {editingId === t.id ? (
                         <div className="flex flex-1 items-center gap-1">
@@ -273,7 +275,7 @@ export function LauncherPanelContent() {
                             onChange={(e) => setEditVal(e.target.value)}
                             onKeyDown={(e) => { if (e.key === "Enter") saveEdit(t); if (e.key === "Escape") setEditingId(null); }}
                             placeholder="command on your PATH"
-                            className="flex-1 rounded bg-white/[0.05] px-1.5 py-1 text-[11px] text-[#e8e6e3] placeholder:text-[#4a4854]/60 focus:outline-none"
+                            className="flex-1 rounded bg-white/[0.06] px-1.5 py-1 text-[11px] text-[var(--fg)] placeholder:text-[var(--fg-faint)]/60 focus:outline-none"
                           />
                           <button onClick={() => saveEdit(t)} className="text-emerald-400/70 hover:text-emerald-400" title="Save command">
                             <Check size={12} />
@@ -282,15 +284,15 @@ export function LauncherPanelContent() {
                       ) : (
                         <>
                           <button onClick={() => launch(t)} className="flex flex-1 flex-col items-start text-left">
-                            <span className="text-[12px] text-[#e8e6e3]">{t.name}</span>
-                            <span className="truncate text-[10px] text-[#4a4854]">
+                            <span className="text-[12px] text-[var(--fg)]">{t.name}</span>
+                            <span className="truncate text-[10px] text-[var(--fg-faint)]">
                               {t.kind === "cli" ? (effectiveTarget(t) || "shell") : t.target.replace(/^https?:\/\//, "")}
                             </span>
                           </button>
                           {t.kind === "cli" && (
                             <button
                               onClick={() => startEdit(t)}
-                              className="text-[#4a4854] opacity-0 transition-opacity hover:text-indigo-400/80 group-hover:opacity-100"
+                              className="text-[var(--fg-faint)] opacity-0 transition-opacity hover:text-brass-200/90 group-hover:opacity-100"
                               title="Edit launch command"
                             >
                               <Pencil size={11} />
@@ -299,7 +301,7 @@ export function LauncherPanelContent() {
                           {!t.builtin && (
                             <button
                               onClick={() => removeTool(t.id)}
-                              className="text-[#4a4854] opacity-0 transition-opacity hover:text-red-400/80 group-hover:opacity-100"
+                              className="text-[var(--fg-faint)] opacity-0 transition-opacity hover:text-red-400/80 group-hover:opacity-100"
                               title="Remove"
                             >
                               <Trash2 size={11} />
@@ -318,19 +320,19 @@ export function LauncherPanelContent() {
 
       {/* Add custom tool */}
       {adding ? (
-        <div className="mt-2 space-y-1.5 rounded-lg bg-white/[0.02] p-2.5">
+        <div className="mt-2 space-y-1.5 rounded-lg bg-white/[0.06] p-2.5">
           <div className="flex gap-1.5">
             <input
               autoFocus
               value={draft.name}
               onChange={(e) => setDraft({ ...draft, name: e.target.value })}
               placeholder="Name"
-              className="flex-1 rounded-md bg-white/[0.03] px-2.5 py-1.5 text-[11px] text-[#e8e6e3] placeholder:text-[#4a4854]/60 focus:outline-none"
+              className="flex-1 rounded-md bg-white/[0.06] px-2.5 py-1.5 text-[11px] text-[var(--fg)] placeholder:text-[var(--fg-faint)]/60 focus:outline-none"
             />
             <select
               value={draft.kind}
               onChange={(e) => setDraft({ ...draft, kind: e.target.value as ToolKind })}
-              className="rounded-md bg-white/[0.03] px-2 py-1.5 text-[11px] text-[#e8e6e3] focus:outline-none"
+              className="rounded-md bg-white/[0.06] px-2 py-1.5 text-[11px] text-[var(--fg)] focus:outline-none"
             >
               <option value="cli">CLI</option>
               <option value="web">Web</option>
@@ -342,19 +344,19 @@ export function LauncherPanelContent() {
             onChange={(e) => setDraft({ ...draft, target: e.target.value })}
             onKeyDown={(e) => { if (e.key === "Enter") addTool(); }}
             placeholder={draft.kind === "cli" ? "Command (e.g. opencode)" : "URL (e.g. chat.z.ai)"}
-            className="w-full rounded-md bg-white/[0.03] px-2.5 py-1.5 text-[11px] text-[#e8e6e3] placeholder:text-[#4a4854]/60 focus:outline-none"
+            className="w-full rounded-md bg-white/[0.06] px-2.5 py-1.5 text-[11px] text-[var(--fg)] placeholder:text-[var(--fg-faint)]/60 focus:outline-none"
           />
           <div className="flex gap-1.5">
             <button
               onClick={addTool}
               disabled={!draft.name.trim() || (draft.kind !== "cli" && !draft.target.trim())}
-              className="rounded-md bg-indigo-500/10 px-3 py-1.5 text-[11px] text-indigo-400/80 transition-colors hover:bg-indigo-500/20 disabled:opacity-30"
+              className="rounded-md bg-brass-400/10 px-3 py-1.5 text-[11px] text-brass-200/90 transition-colors hover:bg-brass-400/20 disabled:opacity-30"
             >
               Add
             </button>
             <button
               onClick={() => { setAdding(false); setDraft({ name: "", kind: "cli", target: "" }); }}
-              className="rounded-md px-2 py-1.5 text-[11px] text-[#4a4854] hover:text-[#7a7880]"
+              className="rounded-md px-2 py-1.5 text-[11px] text-[var(--fg-faint)] hover:text-[var(--fg-muted)]"
             >
               Cancel
             </button>
@@ -363,7 +365,7 @@ export function LauncherPanelContent() {
       ) : (
         <button
           onClick={() => setAdding(true)}
-          className="mt-2 flex items-center justify-center gap-1.5 rounded-lg py-2 text-[11px] text-[#4a4854] transition-colors hover:bg-white/[0.03] hover:text-[#7a7880]"
+          className="mt-2 flex items-center justify-center gap-1.5 rounded-lg py-2 text-[11px] text-[var(--fg-faint)] transition-colors hover:bg-white/[0.06] hover:text-[var(--fg-muted)]"
         >
           <Plus size={11} /> Add tool
         </button>

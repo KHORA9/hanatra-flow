@@ -71,39 +71,39 @@ export function ResearchPanelContent() {
   return (
     <div className="flex h-full flex-col p-3">
       {/* Search */}
-      <div className="mb-3 flex items-center gap-2 rounded-lg bg-white/[0.03] px-3 py-2">
-        <Search size={12} className="text-[#4a4854]" />
+      <div className="mb-3 flex items-center gap-2 rounded-lg bg-white/[0.06] px-3 py-2">
+        <Search size={12} className="text-[var(--fg-faint)]" />
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search research..."
-          className="flex-1 bg-transparent text-[12px] text-[#e8e6e3] placeholder:text-[#4a4854] focus:outline-none"
+          className="flex-1 bg-transparent text-[12px] text-[var(--fg)] placeholder:text-[var(--fg-faint)] focus:outline-none"
         />
       </div>
 
       {/* Bookmarks */}
       <div className="flex-1 space-y-1 overflow-y-auto scrollbar-ghost">
-        <p className="mb-2 text-[10px] uppercase tracking-widest text-[#4a4854]">Bookmarks</p>
+        <p className="mb-2 text-[10px] uppercase tracking-widest text-[var(--fg-faint)]">Bookmarks</p>
         {loading ? (
-          <div className="flex items-center gap-2 px-1 text-[11px] text-[#4a4854]">
+          <div className="flex items-center gap-2 px-1 text-[11px] text-[var(--fg-faint)]">
             <Loader2 size={11} className="animate-spin" /> loading
           </div>
         ) : filtered.length === 0 ? (
-          <p className="px-1 text-[11px] text-[#4a4854]">No matches</p>
+          <p className="px-1 text-[11px] text-[var(--fg-faint)]">No matches</p>
         ) : (
           filtered.map((b) => (
             <div
               key={b.url}
-              className="group flex items-center gap-2 rounded-lg px-2.5 py-2 transition-colors hover:bg-white/[0.03]"
+              className="group flex items-center gap-2 rounded-lg px-2.5 py-2 transition-colors hover:bg-white/[0.06]"
             >
               <button onClick={() => open(b.url)} className="flex flex-1 items-center gap-2 text-left">
-                <Globe size={11} className="text-[#4a4854] group-hover:text-indigo-400/70" />
-                <span className="flex-1 truncate text-[12px] text-[#7a7880] group-hover:text-[#e8e6e3]">{b.title}</span>
+                <Globe size={11} className="text-[var(--fg-faint)] group-hover:text-indigo-400/70" />
+                <span className="flex-1 truncate text-[12px] text-[var(--fg-muted)] group-hover:text-[var(--fg)]">{b.title}</span>
               </button>
-              <span className="rounded bg-white/[0.04] px-1.5 py-0.5 text-[9px] text-[#4a4854]">{b.tag}</span>
+              <span className="rounded bg-white/[0.06] px-1.5 py-0.5 text-[9px] text-[var(--fg-faint)]">{b.tag}</span>
               <button
                 onClick={() => removeBookmark(b.url)}
-                className="text-[#4a4854] opacity-0 transition-opacity hover:text-red-400/80 group-hover:opacity-100"
+                className="text-[var(--fg-faint)] opacity-0 transition-opacity hover:text-red-400/80 group-hover:opacity-100"
                 title="Remove"
               >
                 <Trash2 size={11} />
@@ -115,27 +115,27 @@ export function ResearchPanelContent() {
 
       {/* Add bookmark */}
       {adding ? (
-        <div className="mt-2 space-y-1.5 rounded-lg bg-white/[0.02] p-2.5">
+        <div className="mt-2 space-y-1.5 rounded-lg bg-white/[0.06] p-2.5">
           <input
             autoFocus
             value={draft.title}
             onChange={(e) => setDraft({ ...draft, title: e.target.value })}
             placeholder="Title"
-            className="w-full rounded-md bg-white/[0.03] px-2.5 py-1.5 text-[11px] text-[#e8e6e3] placeholder:text-[#4a4854]/60 focus:outline-none"
+            className="w-full rounded-md bg-white/[0.06] px-2.5 py-1.5 text-[11px] text-[var(--fg)] placeholder:text-[var(--fg-faint)]/60 focus:outline-none"
           />
           <input
             value={draft.url}
             onChange={(e) => setDraft({ ...draft, url: e.target.value })}
             onKeyDown={(e) => { if (e.key === "Enter") addBookmark(); }}
             placeholder="URL (e.g. chat.z.ai)"
-            className="w-full rounded-md bg-white/[0.03] px-2.5 py-1.5 text-[11px] text-[#e8e6e3] placeholder:text-[#4a4854]/60 focus:outline-none"
+            className="w-full rounded-md bg-white/[0.06] px-2.5 py-1.5 text-[11px] text-[var(--fg)] placeholder:text-[var(--fg-faint)]/60 focus:outline-none"
           />
           <div className="flex gap-1.5">
             <input
               value={draft.tag}
               onChange={(e) => setDraft({ ...draft, tag: e.target.value })}
               placeholder="tag"
-              className="flex-1 rounded-md bg-white/[0.03] px-2.5 py-1.5 text-[11px] text-[#e8e6e3] placeholder:text-[#4a4854]/60 focus:outline-none"
+              className="flex-1 rounded-md bg-white/[0.06] px-2.5 py-1.5 text-[11px] text-[var(--fg)] placeholder:text-[var(--fg-faint)]/60 focus:outline-none"
             />
             <button
               onClick={addBookmark}
@@ -146,7 +146,7 @@ export function ResearchPanelContent() {
             </button>
             <button
               onClick={() => { setAdding(false); setDraft({ title: "", url: "", tag: "" }); }}
-              className="rounded-md px-2 py-1.5 text-[11px] text-[#4a4854] hover:text-[#7a7880]"
+              className="rounded-md px-2 py-1.5 text-[11px] text-[var(--fg-faint)] hover:text-[var(--fg-muted)]"
             >
               Cancel
             </button>
@@ -155,7 +155,7 @@ export function ResearchPanelContent() {
       ) : (
         <button
           onClick={() => setAdding(true)}
-          className="mt-2 flex items-center justify-center gap-1.5 rounded-lg py-2 text-[11px] text-[#4a4854] transition-colors hover:bg-white/[0.03] hover:text-[#7a7880]"
+          className="mt-2 flex items-center justify-center gap-1.5 rounded-lg py-2 text-[11px] text-[var(--fg-faint)] transition-colors hover:bg-white/[0.06] hover:text-[var(--fg-muted)]"
         >
           <Plus size={11} /> Add bookmark
         </button>

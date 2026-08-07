@@ -55,14 +55,14 @@ export function GlanceMode() {
       }}
       onClick={() => toggleGlance()}
     >
-      <p className="mb-6 flex items-center gap-2 text-[11px] uppercase tracking-widest text-[#4a4854]">
+      <p className="mb-6 flex items-center gap-2 text-[11px] uppercase tracking-widest text-[var(--fg-faint)]">
         <LayoutGrid size={12} /> Glance
       </p>
 
       {panels.length === 0 ? (
         <div className="text-center">
-          <p className="text-[13px] text-[#7a7880]">No panels open</p>
-          <p className="mt-1 text-[11px] text-[#4a4854]">Ctrl+K to summon a tool</p>
+          <p className="text-[13px] text-[var(--fg-muted)]">No panels open</p>
+          <p className="mt-1 text-[11px] text-[var(--fg-faint)]">Ctrl+K to summon a tool</p>
         </div>
       ) : (
         <div
@@ -81,15 +81,15 @@ export function GlanceMode() {
                 boxShadow: "0 0 0 1px rgba(255,255,255,0.04) inset",
               }}
             >
-              <div className="flex items-center gap-2 text-[#7a7880] group-hover:text-amber-400/80">
+              <div className="flex items-center gap-2 text-[var(--fg-muted)] group-hover:text-amber-400/80">
                 {typeIcon[p.type]}
-                <span className="truncate text-[12px] text-[#e8e6e3]">{p.title}</span>
+                <span className="truncate text-[12px] text-[var(--fg)]">{p.title}</span>
               </div>
               <div className="flex-1" />
               <div className="flex items-center justify-between">
-                <span className="text-[10px] uppercase tracking-widest text-[#4a4854]">{p.type}</span>
+                <span className="text-[10px] uppercase tracking-widest text-[var(--fg-faint)]">{p.type}</span>
                 {p.minimized && (
-                  <span className="rounded bg-white/[0.04] px-1.5 py-0.5 text-[9px] text-[#4a4854]">
+                  <span className="rounded bg-white/[0.06] px-1.5 py-0.5 text-[9px] text-[var(--fg-faint)]">
                     minimized
                   </span>
                 )}
@@ -99,7 +99,7 @@ export function GlanceMode() {
         </div>
       )}
 
-      <p className="mt-6 text-[10px] text-[#4a4854]">Esc or Ctrl+G to close</p>
+      <p className="mt-6 text-[10px] text-[var(--fg-faint)]">Esc or Ctrl+G to close</p>
     </motion.div>
   );
 }

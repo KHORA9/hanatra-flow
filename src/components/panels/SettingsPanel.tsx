@@ -520,15 +520,15 @@ export function SettingsPanelContent() {
   return (
     <div className="flex h-full flex-col overflow-y-auto scrollbar-ghost p-4">
       <div className="mb-4">
-        <h3 className="text-[13px] font-medium text-[#e8e6e3]">API Keys</h3>
-        <p className="mt-0.5 text-[11px] text-[#4a4854]">
+        <h3 className="text-[13px] font-medium text-[var(--fg)]">API Keys</h3>
+        <p className="mt-0.5 text-[11px] text-[var(--fg-faint)]">
           Stored on this machine and used by the chat panel to route messages.
           Write-only â€” a saved key is never displayed again, only replaced.
         </p>
       </div>
 
       {loading ? (
-        <div className="flex items-center gap-2 px-1 text-[11px] text-[#4a4854]">
+        <div className="flex items-center gap-2 px-1 text-[11px] text-[var(--fg-faint)]">
           <Loader2 size={11} className="animate-spin" /> loading keys
         </div>
       ) : (
@@ -536,19 +536,19 @@ export function SettingsPanelContent() {
           {PROVIDERS.map((p) => {
             const state: KeyState = keys[p.id] || { draft: "", isSet: false, status: "empty" };
             return (
-              <div key={p.id} className="rounded-lg bg-white/[0.02] p-3">
+              <div key={p.id} className="rounded-lg bg-white/[0.06] p-3">
                 <div className="mb-2 flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <Key size={12} className="text-[#7a7880]" />
-                    <span className="text-[12px] text-[#e8e6e3]">{p.name}</span>
-                    <span className="text-[10px] text-[#4a4854]">{p.models}</span>
+                    <Key size={12} className="text-[var(--fg-muted)]" />
+                    <span className="text-[12px] text-[var(--fg)]">{p.name}</span>
+                    <span className="text-[10px] text-[var(--fg-faint)]">{p.models}</span>
                   </div>
                   <div className="flex items-center gap-1.5">
                     {state.isSet && (
-                      <span className="text-[10px] text-[#4a4854]">stored</span>
+                      <span className="text-[10px] text-[var(--fg-faint)]">stored</span>
                     )}
                     {state.isSet && <Check size={11} className="text-emerald-400/70" />}
-                    {state.status === "saving" && <Loader2 size={11} className="animate-spin text-[#7a7880]" />}
+                    {state.status === "saving" && <Loader2 size={11} className="animate-spin text-[var(--fg-muted)]" />}
                   </div>
                 </div>
                 <div className="flex gap-2">
@@ -562,7 +562,7 @@ export function SettingsPanelContent() {
                       }))
                     }
                     placeholder={state.isSet ? "â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢ â€” paste a new key to replace" : p.env}
-                    className="flex-1 rounded-md bg-white/[0.03] px-2.5 py-1.5 text-[11px] text-[#e8e6e3] placeholder:text-[#4a4854]/50 focus:outline-none focus:ring-1 focus:ring-amber-500/20"
+                    className="flex-1 rounded-md bg-white/[0.06] px-2.5 py-1.5 text-[11px] text-[var(--fg)] placeholder:text-[var(--fg-faint)]/50 focus:outline-none focus:ring-1 focus:ring-amber-500/20"
                   />
                   <button
                     onClick={() => saveKey(p.id, state.draft)}
@@ -579,14 +579,14 @@ export function SettingsPanelContent() {
       )}
 
       {/* Default working directory for terminals */}
-      <div className="mt-4 rounded-lg bg-white/[0.02] p-3">
+      <div className="mt-4 rounded-lg bg-white/[0.06] p-3">
         <div className="mb-2 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Folder size={12} className="text-[#7a7880]" />
-            <span className="text-[12px] text-[#e8e6e3]">Terminal working directory</span>
+            <Folder size={12} className="text-[var(--fg-muted)]" />
+            <span className="text-[12px] text-[var(--fg)]">Terminal working directory</span>
           </div>
           {cwdStatus === "saved" && <Check size={11} className="text-emerald-400/70" />}
-          {cwdStatus === "saving" && <Loader2 size={11} className="animate-spin text-[#7a7880]" />}
+          {cwdStatus === "saving" && <Loader2 size={11} className="animate-spin text-[var(--fg-muted)]" />}
         </div>
         <div className="flex gap-2">
           <input
@@ -594,7 +594,7 @@ export function SettingsPanelContent() {
             onChange={(e) => { setCwd(e.target.value); setCwdStatus("empty"); }}
             onKeyDown={(e) => { if (e.key === "Enter") saveCwd(cwd); }}
             placeholder="e.g. D:\HANATRA  (leave empty for default)"
-            className="flex-1 rounded-md bg-white/[0.03] px-2.5 py-1.5 text-[11px] text-[#e8e6e3] placeholder:text-[#4a4854]/50 focus:outline-none focus:ring-1 focus:ring-amber-500/20"
+            className="flex-1 rounded-md bg-white/[0.06] px-2.5 py-1.5 text-[11px] text-[var(--fg)] placeholder:text-[var(--fg-faint)]/50 focus:outline-none focus:ring-1 focus:ring-amber-500/20"
             spellCheck={false}
           />
           <button
@@ -605,22 +605,22 @@ export function SettingsPanelContent() {
             Save
           </button>
         </div>
-        <p className="mt-2 text-[10px] leading-relaxed text-[#4a4854]">
+        <p className="mt-2 text-[10px] leading-relaxed text-[var(--fg-faint)]">
           New terminals (and CLI agents) start in this directory instead of your home folder.
         </p>
       </div>
 
       {/* CLI launch commands â€” edit tool-overrides (shared with Deck / Palette) */}
-      <div className="mt-4 rounded-lg bg-white/[0.02] p-3">
+      <div className="mt-4 rounded-lg bg-white/[0.06] p-3">
         <div className="mb-2 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Terminal size={12} className="text-[#7a7880]" />
-            <span className="text-[12px] text-[#e8e6e3]">CLI launch commands</span>
+            <Terminal size={12} className="text-[var(--fg-muted)]" />
+            <span className="text-[12px] text-[var(--fg)]">CLI launch commands</span>
           </div>
           {cliSaveStatus === "saved" && <Check size={11} className="text-emerald-400/70" />}
-          {cliSaveStatus === "saving" && <Loader2 size={11} className="animate-spin text-[#7a7880]" />}
+          {cliSaveStatus === "saving" && <Loader2 size={11} className="animate-spin text-[var(--fg-muted)]" />}
         </div>
-        <p className="mb-2 text-[10px] leading-relaxed text-[#4a4854]">
+        <p className="mb-2 text-[10px] leading-relaxed text-[var(--fg-faint)]">
           Override the PATH command for each builtin CLI. Same `tool-overrides` kv Deck and Palette read.
           Clear the field (or restore the catalog default) to remove an override.
         </p>
@@ -628,9 +628,9 @@ export function SettingsPanelContent() {
           {cliRows.map((row) => (
             <div
               key={row.id}
-              className="group flex items-center gap-2 rounded-md bg-white/[0.02] px-2 py-1.5"
+              className="group flex items-center gap-2 rounded-md bg-white/[0.06] px-2 py-1.5"
             >
-              <span className="w-24 shrink-0 truncate text-[11px] text-[#e8e6e3]">{row.name}</span>
+              <span className="w-24 shrink-0 truncate text-[11px] text-[var(--fg)]">{row.name}</span>
               {editingCliId === row.id ? (
                 <div className="flex min-w-0 flex-1 items-center gap-1">
                   <input
@@ -648,7 +648,7 @@ export function SettingsPanelContent() {
                       }
                     }}
                     placeholder="command on your PATH"
-                    className="min-w-0 flex-1 rounded bg-white/[0.05] px-1.5 py-1 font-mono text-[10px] text-[#e8e6e3] placeholder:text-[#4a4854]/60 focus:outline-none"
+                    className="min-w-0 flex-1 rounded bg-white/[0.06] px-1.5 py-1 font-mono text-[10px] text-[var(--fg)] placeholder:text-[var(--fg-faint)]/60 focus:outline-none"
                     spellCheck={false}
                   />
                   <button
@@ -664,7 +664,7 @@ export function SettingsPanelContent() {
               ) : (
                 <>
                   <span
-                    className="min-w-0 flex-1 truncate font-mono text-[10px] text-[#7a7880]"
+                    className="min-w-0 flex-1 truncate font-mono text-[10px] text-[var(--fg-muted)]"
                     title={row.resolved || row.cmd}
                   >
                     {row.cmd || "(empty)"}
@@ -672,7 +672,7 @@ export function SettingsPanelContent() {
                   <button
                     type="button"
                     onClick={() => startCliEdit(row.id, row.cmd)}
-                    className="shrink-0 text-[#4a4854] opacity-0 transition-opacity hover:text-amber-400/80 group-hover:opacity-100"
+                    className="shrink-0 text-[var(--fg-faint)] opacity-0 transition-opacity hover:text-amber-400/80 group-hover:opacity-100"
                     title="Edit launch command"
                   >
                     <Pencil size={11} />
@@ -680,7 +680,7 @@ export function SettingsPanelContent() {
                 </>
               )}
               {row.pathStatus === "checking" && (
-                <Loader2 size={10} className="shrink-0 animate-spin text-[#4a4854]" />
+                <Loader2 size={10} className="shrink-0 animate-spin text-[var(--fg-faint)]" />
               )}
               {row.pathStatus === "found" && (
                 <span className="shrink-0 rounded bg-emerald-500/10 px-1.5 py-0.5 text-[9px] uppercase tracking-wide text-emerald-400/80">
@@ -693,7 +693,7 @@ export function SettingsPanelContent() {
                 </span>
               )}
               {row.pathStatus === "skipped" && (
-                <span className="shrink-0 rounded bg-white/[0.04] px-1.5 py-0.5 text-[9px] uppercase tracking-wide text-[#4a4854]">
+                <span className="shrink-0 rounded bg-white/[0.06] px-1.5 py-0.5 text-[9px] uppercase tracking-wide text-[var(--fg-faint)]">
                   n/a
                 </span>
               )}
@@ -703,17 +703,17 @@ export function SettingsPanelContent() {
       </div>
 
       {/* Atmosphere â€” local MP4 background */}
-      <div className="mt-4 rounded-lg bg-white/[0.02] p-3">
+      <div className="mt-4 rounded-lg bg-white/[0.06] p-3">
         <div className="mb-2 flex items-center gap-2">
-          <Film size={12} className="text-[#7a7880]" />
-          <span className="text-[12px] text-[#e8e6e3]">Atmosphere video</span>
+          <Film size={12} className="text-[var(--fg-muted)]" />
+          <span className="text-[12px] text-[var(--fg)]">Atmosphere video</span>
         </div>
-        <p className="mb-2 text-[10px] leading-relaxed text-[#4a4854]">
+        <p className="mb-2 text-[10px] leading-relaxed text-[var(--fg-faint)]">
           Local MP4 as the workspace background. Panels stay interactive glass over it.
           Native embeds stay opaque (WebView2 HWND ceiling).
         </p>
         <div className="mb-2 flex flex-wrap items-center gap-2">
-          <label className="flex items-center gap-1.5 text-[11px] text-[#7a7880]">
+          <label className="flex items-center gap-1.5 text-[11px] text-[var(--fg-muted)]">
             <input
               type="checkbox"
               checked={atmosphere.enabled}
@@ -737,20 +737,20 @@ export function SettingsPanelContent() {
               persistAtmosphere({ ...atmosphere, path: null, enabled: false })
             }
             disabled={!atmosphere.path}
-            className="rounded-md bg-white/[0.04] px-2.5 py-1.5 text-[11px] text-[#7a7880] transition-colors hover:text-[#e8e6e3] disabled:opacity-30"
+            className="rounded-md bg-white/[0.06] px-2.5 py-1.5 text-[11px] text-[var(--fg-muted)] transition-colors hover:text-[var(--fg)] disabled:opacity-30"
           >
             Clear
           </button>
         </div>
         {atmosphere.path && (
           <p
-            className="mb-2 truncate font-mono text-[10px] text-[#4a4854]"
+            className="mb-2 truncate font-mono text-[10px] text-[var(--fg-faint)]"
             title={atmosphere.path}
           >
             {atmosphere.path}
           </p>
         )}
-        <label className="mb-1 block text-[10px] text-[#4a4854]">
+        <label className="mb-1 block text-[10px] text-[var(--fg-faint)]">
           Opacity {atmosphere.opacity.toFixed(2)}
         </label>
         <input
@@ -767,7 +767,7 @@ export function SettingsPanelContent() {
           }
           className="mb-2 w-full accent-amber-500"
         />
-        <label className="mb-1 block text-[10px] text-[#4a4854]">
+        <label className="mb-1 block text-[10px] text-[var(--fg-faint)]">
           Volume {Math.round(atmosphere.volume * 100)}%
         </label>
         <input
@@ -784,7 +784,7 @@ export function SettingsPanelContent() {
           }
           className="mb-2 w-full accent-amber-500"
         />
-        <label className="flex items-center gap-1.5 text-[11px] text-[#7a7880]">
+        <label className="flex items-center gap-1.5 text-[11px] text-[var(--fg-muted)]">
           <input
             type="checkbox"
             checked={atmosphere.muted}
@@ -795,7 +795,7 @@ export function SettingsPanelContent() {
           />
           Mute
         </label>
-        <label className="mt-2 flex items-center gap-1.5 text-[11px] text-[#7a7880]">
+        <label className="mt-2 flex items-center gap-1.5 text-[11px] text-[var(--fg-muted)]">
           <input
             type="checkbox"
             checked={atmosphere.veilEmbeds}
@@ -806,7 +806,7 @@ export function SettingsPanelContent() {
           />
           Cinema veil on web embeds
         </label>
-        <p className="text-[10px] text-[#4a4854]">
+        <p className="text-[10px] text-[var(--fg-faint)]">
           Inactive web panels show atmosphere; only the focused web panel is live.
         </p>
       </div>
@@ -814,15 +814,15 @@ export function SettingsPanelContent() {
       <RecipeManager />
 
       {/* Launch presets (legacy) */}
-      <div className="mt-4 rounded-lg bg-white/[0.02] p-3">
+      <div className="mt-4 rounded-lg bg-white/[0.06] p-3">
         <div className="mb-2 flex items-center gap-2">
-          <Layers size={12} className="text-[#7a7880]" />
-          <span className="text-[12px] text-[#e8e6e3]">Launch presets</span>
-          <span className="text-[10px] text-[#4a4854]">
+          <Layers size={12} className="text-[var(--fg-muted)]" />
+          <span className="text-[12px] text-[var(--fg)]">Launch presets</span>
+          <span className="text-[10px] text-[var(--fg-faint)]">
             {presets.length}/{MAX_PRESETS}
           </span>
         </div>
-        <p className="mb-2 text-[10px] leading-relaxed text-[#4a4854]">
+        <p className="mb-2 text-[10px] leading-relaxed text-[var(--fg-faint)]">
           Ordered catalog / custom tool ids â†’ sequential launches. Not layout scenes.
           Example ids: b-claude, b-zai, c-â€¦
         </p>
@@ -831,7 +831,7 @@ export function SettingsPanelContent() {
             value={presetName}
             onChange={(e) => setPresetName(e.target.value)}
             placeholder="Preset name"
-            className="w-full rounded-md bg-white/[0.03] px-2.5 py-1.5 text-[11px] text-[#e8e6e3] placeholder:text-[#4a4854]/50 focus:outline-none focus:ring-1 focus:ring-amber-500/20"
+            className="w-full rounded-md bg-white/[0.06] px-2.5 py-1.5 text-[11px] text-[var(--fg)] placeholder:text-[var(--fg-faint)]/50 focus:outline-none focus:ring-1 focus:ring-amber-500/20"
             spellCheck={false}
           />
           <div className="flex gap-2">
@@ -842,7 +842,7 @@ export function SettingsPanelContent() {
                 if (e.key === "Enter") void saveLaunchPreset();
               }}
               placeholder="b-claude, b-zai"
-              className="flex-1 rounded-md bg-white/[0.03] px-2.5 py-1.5 font-mono text-[11px] text-[#e8e6e3] placeholder:text-[#4a4854]/50 focus:outline-none focus:ring-1 focus:ring-amber-500/20"
+              className="flex-1 rounded-md bg-white/[0.06] px-2.5 py-1.5 font-mono text-[11px] text-[var(--fg)] placeholder:text-[var(--fg-faint)]/50 focus:outline-none focus:ring-1 focus:ring-amber-500/20"
               spellCheck={false}
             />
             <button
@@ -860,22 +860,22 @@ export function SettingsPanelContent() {
           </div>
         </div>
         {presets.length === 0 ? (
-          <p className="text-[10px] text-[#4a4854]">No presets yet â€” save here or from the palette.</p>
+          <p className="text-[10px] text-[var(--fg-faint)]">No presets yet â€” save here or from the palette.</p>
         ) : (
           <div className="space-y-1.5">
             {presets.map((preset) => (
               <div
                 key={preset.id}
-                className="flex items-center gap-2 rounded-md bg-white/[0.02] px-2 py-1.5"
+                className="flex items-center gap-2 rounded-md bg-white/[0.06] px-2 py-1.5"
               >
                 <button
                   type="button"
                   onClick={() => void runLaunchPreset(preset)}
-                  className="min-w-0 flex-1 truncate text-left text-[11px] text-[#e8e6e3] hover:text-amber-300"
+                  className="min-w-0 flex-1 truncate text-left text-[11px] text-[var(--fg)] hover:text-amber-300"
                   title="Run preset"
                 >
                   {preset.name}
-                  <span className="ml-2 font-mono text-[9px] text-[#4a4854]">
+                  <span className="ml-2 font-mono text-[9px] text-[var(--fg-faint)]">
                     {preset.toolIds.join(", ")}
                   </span>
                 </button>
@@ -883,7 +883,7 @@ export function SettingsPanelContent() {
                   type="button"
                   onClick={() => void removeLaunchPreset(preset.id)}
                   disabled={presetBusy}
-                  className="shrink-0 text-[#4a4854] hover:text-rose-400/80 disabled:opacity-30"
+                  className="shrink-0 text-[var(--fg-faint)] hover:text-rose-400/80 disabled:opacity-30"
                   title="Delete"
                 >
                   <Trash2 size={11} />
@@ -895,15 +895,15 @@ export function SettingsPanelContent() {
       </div>
 
       {/* Ritual packs â€” scene + preset composition */}
-      <div className="mt-4 mb-4 rounded-lg border border-white/[0.06] p-3">
+      <div className="mt-4 mb-4 rounded-lg border border-[var(--line)] p-3">
         <div className="mb-2 flex items-center gap-2">
-          <Rocket size={12} className="text-[#7a7880]" />
-          <span className="text-[12px] text-[#e8e6e3]">Ritual packs</span>
-          <span className="text-[10px] text-[#4a4854]">
+          <Rocket size={12} className="text-[var(--fg-muted)]" />
+          <span className="text-[12px] text-[var(--fg)]">Ritual packs</span>
+          <span className="text-[10px] text-[var(--fg-faint)]">
             {rituals.length}/{MAX_RITUALS} Â· confirm â†’ scene â†’ missing preset tools
           </span>
         </div>
-        <p className="mb-2 text-[10px] leading-relaxed text-[#4a4854]">
+        <p className="mb-2 text-[10px] leading-relaxed text-[var(--fg-faint)]">
           Lenses and soft-start packs stay separate; rituals replace via scene then fill
           missing preset tools.
         </p>
@@ -912,12 +912,12 @@ export function SettingsPanelContent() {
             value={ritualName}
             onChange={(e) => setRitualName(e.target.value)}
             placeholder="Name"
-            className="min-w-[8rem] flex-1 rounded-md border border-white/[0.08] bg-black/20 px-2 py-1 text-[11px] text-[#e8e6e3]"
+            className="min-w-[8rem] flex-1 rounded-md border border-[var(--line-strong)] bg-black/20 px-2 py-1 text-[11px] text-[var(--fg)]"
           />
           <select
             value={ritualSceneId}
             onChange={(e) => setRitualSceneId(e.target.value)}
-            className="rounded-md border border-white/[0.08] bg-black/20 px-2 py-1 text-[11px] text-[#e8e6e3]"
+            className="rounded-md border border-[var(--line-strong)] bg-black/20 px-2 py-1 text-[11px] text-[var(--fg)]"
           >
             <option value="">Sceneâ€¦</option>
             {scenes.map((s) => (
@@ -929,7 +929,7 @@ export function SettingsPanelContent() {
           <select
             value={ritualPresetId}
             onChange={(e) => setRitualPresetId(e.target.value)}
-            className="rounded-md border border-white/[0.08] bg-black/20 px-2 py-1 text-[11px] text-[#e8e6e3]"
+            className="rounded-md border border-[var(--line-strong)] bg-black/20 px-2 py-1 text-[11px] text-[var(--fg)]"
           >
             <option value="">Presetâ€¦</option>
             {presets.map((p) => (
@@ -964,7 +964,7 @@ export function SettingsPanelContent() {
                 <button
                   type="button"
                   onClick={() => { void runRitual(r); }}
-                  className="rounded px-1.5 py-0.5 text-amber-300/90 hover:bg-white/[0.04]"
+                  className="rounded px-1.5 py-0.5 text-amber-300/90 hover:bg-white/[0.06]"
                 >
                   Run
                 </button>
@@ -972,7 +972,7 @@ export function SettingsPanelContent() {
                   type="button"
                   disabled={ritualBusy}
                   onClick={() => { void removeRitual(r.id); }}
-                  className="rounded px-1.5 py-0.5 text-[#7a7880] hover:bg-white/[0.04] disabled:opacity-30"
+                  className="rounded px-1.5 py-0.5 text-[var(--fg-muted)] hover:bg-white/[0.06] disabled:opacity-30"
                 >
                   Delete
                 </button>
@@ -983,15 +983,15 @@ export function SettingsPanelContent() {
       </div>
 
       {/* Named scenes â€” replace layout snapshots (independent of lenses) */}
-      <div className="mt-4 rounded-lg bg-white/[0.02] p-3">
+      <div className="mt-4 rounded-lg bg-white/[0.06] p-3">
         <div className="mb-2 flex items-center gap-2">
-          <Clapperboard size={12} className="text-[#7a7880]" />
-          <span className="text-[12px] text-[#e8e6e3]">Named scenes</span>
-          <span className="text-[10px] text-[#4a4854]">
+          <Clapperboard size={12} className="text-[var(--fg-muted)]" />
+          <span className="text-[12px] text-[var(--fg)]">Named scenes</span>
+          <span className="text-[10px] text-[var(--fg-faint)]">
             {scenes.length}/{MAX_SCENES}
           </span>
         </div>
-        <p className="mb-2 text-[10px] leading-relaxed text-[#4a4854]">
+        <p className="mb-2 text-[10px] leading-relaxed text-[var(--fg-faint)]">
           Save / recall panel layouts. Recall replaces the current workspace (ends live
           PTY / webview sessions). Lenses and soft-start packs stay separate.
         </p>
@@ -1003,7 +1003,7 @@ export function SettingsPanelContent() {
               if (e.key === "Enter") void saveCurrentAsScene();
             }}
             placeholder="Scene name"
-            className="flex-1 rounded-md bg-white/[0.03] px-2.5 py-1.5 text-[11px] text-[#e8e6e3] placeholder:text-[#4a4854]/50 focus:outline-none focus:ring-1 focus:ring-amber-500/20"
+            className="flex-1 rounded-md bg-white/[0.06] px-2.5 py-1.5 text-[11px] text-[var(--fg)] placeholder:text-[var(--fg-faint)]/50 focus:outline-none focus:ring-1 focus:ring-amber-500/20"
             spellCheck={false}
           />
           <button
@@ -1015,13 +1015,13 @@ export function SettingsPanelContent() {
           </button>
         </div>
         {scenes.length === 0 ? (
-          <p className="text-[10px] text-[#4a4854]">No scenes yet â€” save from here or the palette.</p>
+          <p className="text-[10px] text-[var(--fg-faint)]">No scenes yet â€” save from here or the palette.</p>
         ) : (
           <div className="space-y-1.5">
             {scenes.map((scene) => (
               <div
                 key={scene.id}
-                className="flex items-center gap-2 rounded-md bg-white/[0.02] px-2 py-1.5"
+                className="flex items-center gap-2 rounded-md bg-white/[0.06] px-2 py-1.5"
               >
                 {renamingId === scene.id ? (
                   <input
@@ -1035,17 +1035,17 @@ export function SettingsPanelContent() {
                         setRenameVal("");
                       }
                     }}
-                    className="min-w-0 flex-1 rounded bg-white/[0.04] px-1.5 py-0.5 text-[11px] text-[#e8e6e3] focus:outline-none"
+                    className="min-w-0 flex-1 rounded bg-white/[0.06] px-1.5 py-0.5 text-[11px] text-[var(--fg)] focus:outline-none"
                   />
                 ) : (
                   <button
                     type="button"
                     onClick={() => recallNamedScene(scene)}
-                    className="min-w-0 flex-1 truncate text-left text-[11px] text-[#e8e6e3] hover:text-amber-300"
+                    className="min-w-0 flex-1 truncate text-left text-[11px] text-[var(--fg)] hover:text-amber-300"
                     title="Recall (replaces layout)"
                   >
                     {scene.name}
-                    <span className="ml-2 text-[9px] text-[#4a4854]">
+                    <span className="ml-2 text-[9px] text-[var(--fg-faint)]">
                       {scene.layout.panels.length} panels
                     </span>
                   </button>
@@ -1066,7 +1066,7 @@ export function SettingsPanelContent() {
                       setRenamingId(scene.id);
                       setRenameVal(scene.name);
                     }}
-                    className="shrink-0 text-[#4a4854] hover:text-[#7a7880]"
+                    className="shrink-0 text-[var(--fg-faint)] hover:text-[var(--fg-muted)]"
                     title="Rename"
                   >
                     <Pencil size={11} />
@@ -1076,7 +1076,7 @@ export function SettingsPanelContent() {
                   type="button"
                   onClick={() => void removeNamedScene(scene.id)}
                   disabled={sceneBusy}
-                  className="shrink-0 text-[#4a4854] hover:text-rose-400/80 disabled:opacity-30"
+                  className="shrink-0 text-[var(--fg-faint)] hover:text-rose-400/80 disabled:opacity-30"
                   title="Delete"
                 >
                   <Trash2 size={11} />
@@ -1087,8 +1087,8 @@ export function SettingsPanelContent() {
         )}
       </div>
 
-      <div className="mt-4 rounded-lg bg-white/[0.02] p-3">
-        <p className="text-[10px] leading-relaxed text-[#4a4854]">
+      <div className="mt-4 rounded-lg bg-white/[0.06] p-3">
+        <p className="text-[10px] leading-relaxed text-[var(--fg-faint)]">
       <AboutPanel />
           Keys are persisted in the local database and never leave your machine except to call
           the provider you configured. Environment variables (e.g. {PROVIDERS.map((p) => p.env).join(", ")})

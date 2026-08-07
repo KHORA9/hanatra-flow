@@ -98,7 +98,7 @@ export function ChatPanelContent({
       <div ref={scrollRef} className="flex-1 overflow-y-auto scrollbar-ghost px-4 py-3">
         {messages.length === 0 ? (
           <div className="flex h-full items-center justify-center">
-            <p className="text-[11px] text-[#4a4854]">Ask anything. Responses stream in real-time.</p>
+            <p className="text-[11px] text-[var(--fg-faint)]">Ask anything. Responses stream in real-time.</p>
           </div>
         ) : (
           <div className="space-y-3">
@@ -107,8 +107,8 @@ export function ChatPanelContent({
                 <div
                   className={`inline-block max-w-[90%] rounded-lg px-3 py-2 text-[12px] leading-relaxed ${
                     msg.role === "user"
-                      ? "bg-indigo-500/10 text-[#e8e6e3]"
-                      : "bg-white/[0.03] text-[#e8e6e3]/90"
+                      ? "bg-indigo-500/10 text-[var(--fg)]"
+                      : "bg-white/[0.06] text-[var(--fg)]/90"
                   }`}
                 >
                   <p className="whitespace-pre-wrap">{msg.content}</p>
@@ -116,7 +116,7 @@ export function ChatPanelContent({
               </div>
             ))}
             {isSending && (
-              <div className="flex items-center gap-1.5 text-[11px] text-[#4a4854]">
+              <div className="flex items-center gap-1.5 text-[11px] text-[var(--fg-faint)]">
                 <Loader2 size={10} className="animate-spin" /> thinking
               </div>
             )}
@@ -126,18 +126,18 @@ export function ChatPanelContent({
 
       {/* Composer */}
       <div className="shrink-0 p-3 pt-0">
-        <div className="flex items-center gap-2 rounded-lg bg-white/[0.03] px-3 py-2 transition-colors focus-within:bg-white/[0.05]">
+        <div className="flex items-center gap-2 rounded-lg bg-white/[0.06] px-3 py-2 transition-colors focus-within:bg-white/[0.06]">
           <input
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); handleSend(); } }}
             placeholder={`Message ${selectedModelId}...`}
-            className="flex-1 bg-transparent text-[12px] text-[#e8e6e3] placeholder:text-[#4a4854] focus:outline-none"
+            className="flex-1 bg-transparent text-[12px] text-[var(--fg)] placeholder:text-[var(--fg-faint)] focus:outline-none"
           />
           <button
             onClick={handleSend}
             disabled={isSending || !input.trim()}
-            className="rounded p-1 text-[#7a7880] transition-colors hover:text-indigo-400 disabled:opacity-30"
+            className="rounded p-1 text-[var(--fg-muted)] transition-colors hover:text-indigo-400 disabled:opacity-30"
           >
             {isSending ? <Loader2 size={13} className="animate-spin" /> : <Send size={13} />}
           </button>

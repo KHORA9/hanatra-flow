@@ -362,7 +362,7 @@ function FloatingPanelImpl({ panel }: { panel: PanelState }) {
         }
         settleRef.current.onAnimationComplete();
       }}
-      className="absolute flex flex-col overflow-hidden rounded-xl panel-shadow"
+      className={`absolute flex flex-col overflow-hidden rounded-xl panel-shadow ${isActive ? "glow-brass" : ""}`}
       style={{
         zIndex: panel.zIndex,
         transformOrigin: "center center",
@@ -400,7 +400,7 @@ function FloatingPanelImpl({ panel }: { panel: PanelState }) {
           background: shellSeeThrough ? "rgba(255,255,255,0.04)" : "rgba(255,255,255,0.02)",
         }}
       >
-        <span className="min-w-0 truncate text-[11px] font-medium text-[#7a7880] select-none">
+        <span className="min-w-0 truncate text-[11px] font-medium text-[var(--fg-muted)] select-none">
           {panel.title}
         </span>
         <div
@@ -410,13 +410,13 @@ function FloatingPanelImpl({ panel }: { panel: PanelState }) {
           {showSiphonStrip && <SiphonTabStrip panelId={panel.id} />}
           <button
             onClick={() => minimizePanel(panel.id)}
-            className="rounded p-1 text-[#4a4854] transition-colors hover:text-[#7a7880]"
+            className="rounded p-1 text-[var(--fg-faint)] transition-colors hover:text-[var(--fg-muted)]"
           >
             <Minus size={12} />
           </button>
           <button
             onClick={() => closePanel(panel.id)}
-            className="rounded p-1 text-[#4a4854] transition-colors hover:text-red-400/80"
+            className="rounded p-1 text-[var(--fg-faint)] transition-colors hover:text-red-400/80"
           >
             <X size={12} />
           </button>
@@ -462,14 +462,14 @@ function FloatingPanelImpl({ panel }: { panel: PanelState }) {
         onMouseDown={onResizeStart}
         className="absolute bottom-0 right-0 -m-1 h-6 w-6 cursor-se-resize touch-none"
       >
-        <svg className="absolute bottom-1 right-1 text-[#4a4854]" width="8" height="8" viewBox="0 0 8 8">
+        <svg className="absolute bottom-1 right-1 text-[var(--fg-faint)]" width="8" height="8" viewBox="0 0 8 8">
           <path d="M7 1L1 7M7 4L4 7" stroke="currentColor" strokeWidth="1" fill="none" />
         </svg>
       </div>
 
       {/* Live WxH readout while resizing (instrumented feel, not blind). */}
       {dragging && resizeRef.current && liveGeo && (
-        <div className="pointer-events-none absolute bottom-3 right-3 rounded bg-black/70 px-2 py-0.5 text-[10px] text-[#7a7880]">
+        <div className="pointer-events-none absolute bottom-3 right-3 rounded bg-black/70 px-2 py-0.5 text-[10px] text-[var(--fg-muted)]">
           {Math.round(liveGeo.width)} × {Math.round(liveGeo.height)}
         </div>
       )}

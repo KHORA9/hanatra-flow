@@ -315,18 +315,18 @@ export function WebviewPanelContent({ url, panelId }: { url?: string; panelId: s
     <div className="flex h-full flex-col">
       {/* URL bar */}
       <div className="flex shrink-0 items-center gap-2 px-3 py-1.5" style={{ background: "rgba(255,255,255,0.02)" }}>
-        <Lock size={10} className="text-[#4a4854]" />
+        <Lock size={10} className="text-[var(--fg-faint)]" />
         <input
           value={inputUrl}
           onChange={(e) => setInputUrl(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter") navigate(inputUrl); }}
-          className="flex-1 bg-transparent text-[11px] text-[#7a7880] focus:outline-none focus:text-[#e8e6e3]"
+          className="flex-1 bg-transparent text-[11px] text-[var(--fg-muted)] focus:outline-none focus:text-[var(--fg)]"
           spellCheck={false}
         />
-        <button onClick={() => navigate(inputUrl)} className="text-[#4a4854] hover:text-[#7a7880]" title="Reload">
+        <button onClick={() => navigate(inputUrl)} className="text-[var(--fg-faint)] hover:text-[var(--fg-muted)]" title="Reload">
           <RefreshCw size={11} />
         </button>
-        <button onClick={openExternal} className="text-[#4a4854] hover:text-[#7a7880]" title="Open in browser">
+        <button onClick={openExternal} className="text-[var(--fg-faint)] hover:text-[var(--fg-muted)]" title="Open in browser">
           <ExternalLink size={11} />
         </button>
       </div>
@@ -365,16 +365,16 @@ export function WebviewPanelContent({ url, panelId }: { url?: string; panelId: s
                 onError={() => setLoadFailed(true)}
               />
               {loadFailed && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-[#111118]">
-                  <Globe size={24} className="text-[#4a4854]" />
-                  <p className="text-[12px] text-[#7a7880]">This site blocks embedded viewing</p>
+                <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-[var(--bg-1)]">
+                  <Globe size={24} className="text-[var(--fg-faint)]" />
+                  <p className="text-[12px] text-[var(--fg-muted)]">This site blocks embedded viewing</p>
                   <button
                     onClick={openExternal}
                     className="rounded-lg bg-indigo-500/10 px-4 py-2 text-[12px] text-indigo-400/80 transition-colors hover:bg-indigo-500/20"
                   >
                     Open in browser
                   </button>
-                  <p className="text-[10px] text-[#4a4854]">
+                  <p className="text-[10px] text-[var(--fg-faint)]">
                     The native HANATRA build embeds this as a real webview
                   </p>
                 </div>
@@ -393,7 +393,7 @@ export function WebviewPanelContent({ url, panelId }: { url?: string; panelId: s
             className={`rounded px-2 py-0.5 text-[10px] transition-colors ${
               currentUrl === link.url
                 ? "bg-indigo-500/10 text-indigo-400/70"
-                : "text-[#4a4854] hover:text-[#7a7880]"
+                : "text-[var(--fg-faint)] hover:text-[var(--fg-muted)]"
             }`}
           >
             {link.label}

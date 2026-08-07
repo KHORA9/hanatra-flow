@@ -49,7 +49,7 @@ export function GitPulse() {
   if (!status || !status.ok || !status.branch) return null;
   return (
     <div
-      className="pointer-events-none absolute bottom-4 left-4 z-30 flex items-center gap-2 rounded-full bg-black/40 px-2.5 py-1 font-mono text-[10px] text-[#7a7880] backdrop-blur-sm"
+      className="pointer-events-none absolute bottom-4 left-4 z-30 flex items-center gap-2 rounded-full bg-black/40 px-2.5 py-1 font-mono text-[10px] text-[var(--fg-muted)] backdrop-blur-sm"
       title="Git status of the terminal working directory"
     >
       <span className="h-1.5 w-1.5 rounded-full bg-emerald-400/70" />

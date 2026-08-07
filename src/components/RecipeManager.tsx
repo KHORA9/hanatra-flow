@@ -135,15 +135,15 @@ export function RecipeManager() {
   };
 
   return (
-    <div className="mt-4 rounded-lg bg-white/[0.02] p-3">
+    <div className="mt-4 rounded-lg bg-white/[0.06] p-3">
       <div className="mb-2 flex items-center gap-2">
-        <Layers size={12} className="text-[#7a7880]" />
-        <span className="text-[12px] text-[#e8e6e3]">Workspace recipes</span>
-        <span className="text-[10px] text-[#4a4854]">
+        <Layers size={12} className="text-[var(--fg-muted)]" />
+        <span className="text-[12px] text-[var(--fg)]">Workspace recipes</span>
+        <span className="text-[10px] text-[var(--fg-faint)]">
           {loaded ? `${recipes.length}/${MAX_RECIPES}` : "loading…"}
         </span>
       </div>
-      <p className="mb-2 text-[10px] leading-relaxed text-[#4a4854]">
+      <p className="mb-2 text-[10px] leading-relaxed text-[var(--fg-faint)]">
         One arrangement: a saved layout, a tool list, or both. Run recalls the
         layout and fills missing tools. Replaces scenes, presets and rituals.
       </p>
@@ -152,17 +152,17 @@ export function RecipeManager() {
           value={name}
           onChange={(e) => setName(e.target.value)}
           placeholder="Recipe name"
-          className="w-full rounded-md bg-white/[0.03] px-2.5 py-1.5 text-[11px] text-[#e8e6e3] placeholder:text-[#4a4854]/50 focus:outline-none focus:ring-1 focus:ring-amber-500/20"
+          className="w-full rounded-md bg-white/[0.06] px-2.5 py-1.5 text-[11px] text-[var(--fg)] placeholder:text-[var(--fg-faint)]/50 focus:outline-none focus:ring-1 focus:ring-amber-500/20"
           spellCheck={false}
         />
         <input
           value={toolIds}
           onChange={(e) => setToolIds(e.target.value)}
           placeholder="Tool ids (optional): b-claude, b-zai, c-…"
-          className="w-full rounded-md bg-white/[0.03] px-2.5 py-1.5 font-mono text-[11px] text-[#e8e6e3] placeholder:text-[#4a4854]/50 focus:outline-none focus:ring-1 focus:ring-amber-500/20"
+          className="w-full rounded-md bg-white/[0.06] px-2.5 py-1.5 font-mono text-[11px] text-[var(--fg)] placeholder:text-[var(--fg-faint)]/50 focus:outline-none focus:ring-1 focus:ring-amber-500/20"
           spellCheck={false}
         />
-        <label className="flex items-center gap-1.5 text-[11px] text-[#7a7880]">
+        <label className="flex items-center gap-1.5 text-[11px] text-[var(--fg-muted)]">
           <input
             type="checkbox"
             checked={saveLayout}
@@ -182,13 +182,13 @@ export function RecipeManager() {
 
 
       {recipes.length === 0 ? (
-        <p className="text-[10px] text-[#4a4854]">No recipes yet. Save one above.</p>
+        <p className="text-[10px] text-[var(--fg-faint)]">No recipes yet. Save one above.</p>
       ) : (
         <div className="space-y-1.5">
           {recipes.map((recipe) => (
             <div
               key={recipe.id}
-              className="flex items-center gap-2 rounded-md bg-white/[0.02] px-2 py-1.5"
+              className="flex items-center gap-2 rounded-md bg-white/[0.06] px-2 py-1.5"
             >
               {renamingId === recipe.id ? (
                 <input
@@ -199,17 +199,17 @@ export function RecipeManager() {
                     if (e.key === "Enter") void commitRename(recipe.id);
                     if (e.key === "Escape") { setRenamingId(null); setRenameVal(""); }
                   }}
-                  className="min-w-0 flex-1 rounded bg-white/[0.04] px-1.5 py-0.5 text-[11px] text-[#e8e6e3] focus:outline-none"
+                  className="min-w-0 flex-1 rounded bg-white/[0.06] px-1.5 py-0.5 text-[11px] text-[var(--fg)] focus:outline-none"
                 />
               ) : (
                 <button
                   type="button"
                   onClick={() => void runRecipe(recipe)}
-                  className="min-w-0 flex-1 truncate text-left text-[11px] text-[#e8e6e3] hover:text-amber-300"
+                  className="min-w-0 flex-1 truncate text-left text-[11px] text-[var(--fg)] hover:text-amber-300"
                   title="Run recipe"
                 >
                   {recipe.name}
-                  <span className="ml-2 text-[9px] text-[#4a4854]">
+                  <span className="ml-2 text-[9px] text-[var(--fg-faint)]">
                     {recipe.layout ? "layout " : ""}
                     {recipe.toolIds.length ? `${recipe.toolIds.length} tools` : ""}
                   </span>
@@ -228,7 +228,7 @@ export function RecipeManager() {
                 <button
                   type="button"
                   onClick={() => { setRenamingId(recipe.id); setRenameVal(recipe.name); }}
-                  className="shrink-0 text-[#4a4854] hover:text-[#7a7880]"
+                  className="shrink-0 text-[var(--fg-faint)] hover:text-[var(--fg-muted)]"
                   title="Rename"
                 >
                   <Pencil size={11} />
@@ -238,7 +238,7 @@ export function RecipeManager() {
                 type="button"
                 onClick={() => void removeRecipe(recipe.id)}
                 disabled={busy}
-                className="shrink-0 text-[#4a4854] hover:text-rose-400/80 disabled:opacity-30"
+                className="shrink-0 text-[var(--fg-faint)] hover:text-rose-400/80 disabled:opacity-30"
                 title="Delete"
               >
                 <Trash2 size={11} />

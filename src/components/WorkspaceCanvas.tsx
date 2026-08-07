@@ -36,10 +36,10 @@ export function WorkspaceCanvas() {
           transition={m.transition}
         >
           <div className="text-center">
-            <p className="font-display text-[28px] font-semibold tracking-[0.08em] text-[#e8e6e3]/90">
+            <p className="font-display text-[28px] font-semibold tracking-[0.08em] text-[var(--fg)]/90">
               HANATRA
             </p>
-            <p className="mt-3 text-[12px] text-[#4a4854]">
+            <p className="mt-3 text-[12px] text-[var(--fg-faint)]">
               Ctrl+K to summon a tool
             </p>
           </div>

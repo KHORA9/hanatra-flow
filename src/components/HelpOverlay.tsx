@@ -45,26 +45,26 @@ export function HelpOverlay({ onClose }: { onClose: () => void }) {
         style={{ background: "rgba(17, 17, 24, 0.95)", backdropFilter: "blur(24px)" }}
         onClick={(e) => e.stopPropagation()}
       >
-        <h2 className="mb-3 text-[13px] font-medium text-[#e8e6e3]">HANATRA Flow - help</h2>
-        <p className="mb-4 text-[11px] text-[#4a4854]">
+        <h2 className="mb-3 text-[13px] font-medium text-[var(--fg)]">HANATRA Flow - help</h2>
+        <p className="mb-4 text-[11px] text-[var(--fg-faint)]">
           Press Esc or click outside to close. Ctrl+K opens the command palette.
         </p>
-        <h3 className="mb-1.5 text-[10px] uppercase tracking-widest text-[#4a4854]">Shortcuts</h3>
+        <h3 className="mb-1.5 text-[10px] uppercase tracking-widest text-[var(--fg-faint)]">Shortcuts</h3>
         <div className="mb-4 space-y-1">
           {SHORTCUTS.map((s) => (
             <div key={s.keys} className="flex items-center justify-between text-[11px]">
-              <span className="text-[#7a7880]">{s.label}</span>
-              <kbd className="rounded bg-white/[0.05] px-1.5 py-0.5 text-[10px] text-[#e8e6e3]">{s.keys}</kbd>
+              <span className="text-[var(--fg-muted)]">{s.label}</span>
+              <kbd className="rounded bg-white/[0.06] px-1.5 py-0.5 text-[10px] text-[var(--fg)]">{s.keys}</kbd>
             </div>
           ))}
         </div>
 
-        <h3 className="mb-1.5 text-[10px] uppercase tracking-widest text-[#4a4854]">Modes</h3>
+        <h3 className="mb-1.5 text-[10px] uppercase tracking-widest text-[var(--fg-faint)]">Modes</h3>
         <div className="space-y-1">
           {MODES.map((m) => (
             <div key={m.name} className="flex items-baseline justify-between gap-4 text-[11px]">
-              <span className="shrink-0 text-[#e8e6e3]">{m.name}</span>
-              <span className="text-right text-[#7a7880]">{m.desc}</span>
+              <span className="shrink-0 text-[var(--fg)]">{m.name}</span>
+              <span className="text-right text-[var(--fg-muted)]">{m.desc}</span>
             </div>
           ))}
         </div>

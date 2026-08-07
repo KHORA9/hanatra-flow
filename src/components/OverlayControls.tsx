@@ -51,7 +51,7 @@ export function OverlayControls() {
           className={`rounded p-1.5 transition-colors ${
             alwaysOnTop
               ? "text-amber-400/90 hover:text-amber-300"
-              : "text-[#4a4854] hover:text-[#7a7880]"
+              : "text-[var(--fg-faint)] hover:text-[var(--fg-muted)]"
           }`}
         >
           <Pin size={12} strokeWidth={1.75} />
@@ -60,7 +60,7 @@ export function OverlayControls() {
           type="button"
           onClick={() => void minimizeMainWindow()}
           title="Minimize window"
-          className="rounded p-1.5 text-[#4a4854] transition-colors hover:text-[#7a7880]"
+          className="rounded p-1.5 text-[var(--fg-faint)] transition-colors hover:text-[var(--fg-muted)]"
         >
           <Minus size={12} />
         </button>
@@ -68,7 +68,7 @@ export function OverlayControls() {
           type="button"
           onClick={() => void closeMainWindow()}
           title="Close window"
-          className="rounded p-1.5 text-[#4a4854] transition-colors hover:text-red-400/80"
+          className="rounded p-1.5 text-[var(--fg-faint)] transition-colors hover:text-red-400/80"
         >
           <X size={12} />
         </button>

@@ -18,15 +18,15 @@ export function AboutPanel() {
   }, []);
 
   return (
-    <div className="mt-4 rounded-lg border border-white/[0.06] p-3">
+    <div className="mt-4 rounded-lg border border-[var(--line)] p-3">
       <div className="flex items-center gap-3">
         <Aperture size={18} className="text-amber-400/80" />
         <div>
-          <p className="text-[12px] text-[#e8e6e3]">HANATRA Flow</p>
-          <p className="text-[10px] text-[#4a4854]">v{version} | HANATRA LIMITED | MIT licence</p>
+          <p className="text-[12px] text-[var(--fg)]">HANATRA Flow</p>
+          <p className="text-[10px] text-[var(--fg-faint)]">v{version} | HANATRA LIMITED | MIT licence</p>
         </div>
       </div>
-      <p className="mt-2 text-[10px] leading-relaxed text-[#4a4854]">
+      <p className="mt-2 text-[10px] leading-relaxed text-[var(--fg-faint)]">
         Local-first context-switching overlay: terminals, webviews, chat and
         agent workspaces in one frameless surface. Keys stay on this machine.
       </p>

@@ -124,7 +124,7 @@ export function LeftRail() {
             >
               {/* Tools */}
               <div className="mb-6">
-                <p className="mb-2 px-2 text-[10px] uppercase tracking-widest text-[#4a4854]">
+                <p className="mb-2 px-2 text-[10px] uppercase tracking-widest text-[var(--fg-faint)]">
                   Tools
                 </p>
                 <div className="space-y-0.5">
@@ -132,7 +132,7 @@ export function LeftRail() {
                     <button
                       key={tool.label}
                       onClick={() => { tool.action(); setLeftRail(false); }}
-                      className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-[12px] text-[#7a7880] transition-colors hover:bg-white/[0.04] hover:text-[#e8e6e3]"
+                      className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-[12px] text-[var(--fg-muted)] transition-colors hover:bg-white/[0.06] hover:text-[var(--fg)]"
                     >
                       <tool.icon size={14} strokeWidth={1.5} />
                       {tool.label}
@@ -144,7 +144,7 @@ export function LeftRail() {
               {/* Active Sessions */}
               {activeSessions.length > 0 && (
                 <div className="mb-6">
-                  <p className="mb-2 px-2 text-[10px] uppercase tracking-widest text-[#4a4854]">
+                  <p className="mb-2 px-2 text-[10px] uppercase tracking-widest text-[var(--fg-faint)]">
                     Active
                   </p>
                   <div className="space-y-0.5">
@@ -153,7 +153,7 @@ export function LeftRail() {
                         key={p.id}
                         type="button"
                         onClick={() => bringToFront(p.id, p.minimized)}
-                        className="flex w-full items-center gap-2 rounded-lg px-3 py-1.5 text-left text-[11px] text-[#7a7880] transition-colors hover:bg-white/[0.04] hover:text-[#e8e6e3]"
+                        className="flex w-full items-center gap-2 rounded-lg px-3 py-1.5 text-left text-[11px] text-[var(--fg-muted)] transition-colors hover:bg-white/[0.06] hover:text-[var(--fg)]"
                       >
                         <div
                           className={`h-1 w-1 shrink-0 rounded-full ${
@@ -162,7 +162,7 @@ export function LeftRail() {
                         />
                         <span className="min-w-0 flex-1 truncate">{p.title}</span>
                         {p.minimized && (
-                          <span className="shrink-0 text-[9px] text-[#4a4854]">min</span>
+                          <span className="shrink-0 text-[9px] text-[var(--fg-faint)]">min</span>
                         )}
                       </button>
                     ))}
@@ -171,17 +171,17 @@ export function LeftRail() {
               )}
 
               {/* Projects (Phase 4) */}
-              <div className="border-t border-white/[0.03] pt-3">
-                <p className="mb-1.5 px-2 text-[10px] uppercase tracking-widest text-[#4a4854]">Projects</p>
+              <div className="border-t border-[var(--line)] pt-3">
+                <p className="mb-1.5 px-2 text-[10px] uppercase tracking-widest text-[var(--fg-faint)]">Projects</p>
                 <div className="mb-1.5 space-y-0.5">
                   {projects.length === 0 ? (
-                    <p className="px-2 text-[10px] text-[#4a4854]">No projects yet</p>
+                    <p className="px-2 text-[10px] text-[var(--fg-faint)]">No projects yet</p>
                   ) : (
                     projects.map((project) => (
                       <div key={project.id} className="group flex items-center gap-1">
                         <button
                           onClick={() => void selectProject(project)}
-                          className="min-w-0 flex-1 truncate rounded px-2 py-1 text-left text-[11px] text-[#7a7880] transition-colors hover:bg-white/[0.04] hover:text-[#e8e6e3]"
+                          className="min-w-0 flex-1 truncate rounded px-2 py-1 text-left text-[11px] text-[var(--fg-muted)] transition-colors hover:bg-white/[0.06] hover:text-[var(--fg)]"
                           title={project.path}
                         >
                           <FolderOpen size={12} strokeWidth={1.5} className="mr-1.5 inline" />
@@ -190,7 +190,7 @@ export function LeftRail() {
                         <button
                           type="button"
                           onClick={() => void removeProject(project.id)}
-                          className="shrink-0 rounded p-0.5 text-[#4a4854] opacity-0 transition-opacity hover:text-rose-400/80 group-hover:opacity-100"
+                          className="shrink-0 rounded p-0.5 text-[var(--fg-faint)] opacity-0 transition-opacity hover:text-rose-400/80 group-hover:opacity-100"
                           title="Remove project"
                         >
                           <Trash2 size={10} />
@@ -204,19 +204,19 @@ export function LeftRail() {
                     value={projectName}
                     onChange={(e) => setProjectName(e.target.value)}
                     placeholder="Name"
-                    className="w-0 min-w-0 flex-1 rounded bg-white/[0.03] px-1.5 py-1 text-[10px] text-[#e8e6e3] placeholder:text-[#4a4854]/60 focus:outline-none"
+                    className="w-0 min-w-0 flex-1 rounded bg-white/[0.06] px-1.5 py-1 text-[10px] text-[var(--fg)] placeholder:text-[var(--fg-faint)]/60 focus:outline-none"
                   />
                   <input
                     value={projectPath}
                     onChange={(e) => setProjectPath(e.target.value)}
                     placeholder="D:\path"
-                    className="w-0 min-w-0 flex-1 rounded bg-white/[0.03] px-1.5 py-1 text-[10px] text-[#e8e6e3] placeholder:text-[#4a4854]/60 focus:outline-none"
+                    className="w-0 min-w-0 flex-1 rounded bg-white/[0.06] px-1.5 py-1 text-[10px] text-[var(--fg)] placeholder:text-[var(--fg-faint)]/60 focus:outline-none"
                   />
                   <button
                     type="button"
                     onClick={() => void addProject()}
                     disabled={!projectName.trim() || !projectPath.trim()}
-                    className="shrink-0 rounded bg-white/[0.04] px-1.5 py-1 text-[#7a7880] hover:text-[#e8e6e3] disabled:opacity-30"
+                    className="shrink-0 rounded bg-white/[0.06] px-1.5 py-1 text-[var(--fg-muted)] hover:text-[var(--fg)] disabled:opacity-30"
                     title="Add project"
                   >
                     <Plus size={11} />

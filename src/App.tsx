@@ -230,7 +230,7 @@ export default function App() {
   return (
     <div
       className={`relative h-screen w-screen overflow-hidden ${
-        videoOn ? "bg-transparent" : "bg-[#111118]"
+        videoOn ? "bg-transparent" : "bg-[#0b0b10]"
       }`}
     >
       <AtmosphereLayer prefs={atmosphere} />
@@ -290,7 +290,7 @@ export default function App() {
             animate={{ opacity: 1 }}
             exit={presets.dismiss.exit}
             transition={presets.dismiss.transition}
-            className="absolute bottom-6 right-6 h-2 w-2 rounded-full bg-indigo-400/60 animate-breathe"
+            className="absolute bottom-6 right-6 h-2 w-2 rounded-full bg-brass-200/80 animate-breathe"
           />
         )}
       </AnimatePresence>
@@ -311,7 +311,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setDockExpanded(false)}
-                  className="rounded-full px-2 py-1.5 text-[10px] text-[#4a4854] transition-colors hover:text-[#7a7880]"
+                  className="rounded-full px-2 py-1.5 text-[10px] text-[var(--fg-faint)] transition-colors hover:text-[var(--fg-muted)]"
                   title="Collapse dock"
                 >
                   Less
@@ -335,7 +335,7 @@ function CollapsedDock({ count, onExpand }: { count: number; onExpand: () => voi
       transition={pill.transition}
       onClick={onExpand}
       title="Show docked sessions"
-      className="glass-light rounded-full px-3.5 py-1.5 text-[11px] tracking-wide text-[#4a4854] transition-colors hover:text-[#7a7880] panel-shadow"
+      className="glass-light rounded-full px-3.5 py-1.5 text-[11px] tracking-wide text-[var(--fg-faint)] transition-colors hover:text-[var(--fg-muted)] panel-shadow"
     >
       {count} docked
     </motion.button>
@@ -362,7 +362,7 @@ function MinimizedPill({
       transition={pill.transition}
       onClick={() => restorePanel(id)}
       title={title}
-      className="glass-light flex max-w-[calc(18ch+28px)] items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] text-[#7a7880] transition-colors hover:text-[#e8e6e3] panel-shadow"
+      className="glass-light flex max-w-[calc(18ch+28px)] items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] text-[var(--fg-muted)] transition-colors hover:text-[var(--fg)] panel-shadow"
     >
       <Icon size={11} strokeWidth={1.5} className="shrink-0" />
       <span className="truncate" style={{ maxWidth: "18ch" }}>{title}</span>
@@ -399,7 +399,7 @@ function OverflowPill({
         exit={pill.exit}
         transition={pill.transition}
         onClick={() => setOpen((v) => !v)}
-        className="glass-light rounded-full px-3 py-1.5 text-[11px] text-[#7a7880] transition-colors hover:text-[#e8e6e3] panel-shadow"
+        className="glass-light rounded-full px-3 py-1.5 text-[11px] text-[var(--fg-muted)] transition-colors hover:text-[var(--fg)] panel-shadow"
         aria-expanded={open}
         aria-haspopup="listbox"
       >
@@ -422,7 +422,7 @@ function OverflowPill({
                   setOpen(false);
                 }}
                 title={p.title}
-                className="flex w-full items-center gap-2 px-3 py-2 text-left text-[11px] text-[#7a7880] transition-colors hover:bg-white/[0.04] hover:text-[#e8e6e3]"
+                className="flex w-full items-center gap-2 px-3 py-2 text-left text-[11px] text-[var(--fg-muted)] transition-colors hover:bg-white/[0.06] hover:text-[var(--fg)]"
               >
                 <Icon size={11} strokeWidth={1.5} className="shrink-0" />
                 <span className="truncate">{p.title}</span>

@@ -1,28 +1,44 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
-/* Phase 5 (P3-D): self-hosted fonts - no Google Fonts CDN dependency */
+
+/* Self-hosted fonts (no CDN) */
 @font-face { font-family: "Outfit"; font-style: normal; font-weight: 300 600; font-display: swap; src: url("/fonts/outfit-500.ttf") format("truetype"); }
 @font-face { font-family: "Syne"; font-style: normal; font-weight: 500 700; font-display: swap; src: url("/fonts/syne-600.ttf") format("truetype"); }
 @font-face { font-family: "JetBrains Mono"; font-style: normal; font-weight: 400 500; font-display: swap; src: url("/fonts/jetbrains-400.ttf") format("truetype"); }
 
-
-
 :root {
-  /* Phase 5 (D5): warm amber/brass on graphite - replaces stock indigo */
-  --accent: #d4a24e;
-  --accent-strong: #e8b95c;
-  --accent-dim: rgba(212, 162, 78, 0.14);
-  --accent-text: rgba(232, 185, 92, 0.85);
-  --graphite: #111118;
-  --graphite-raise: rgba(255, 255, 255, 0.03);
-}
-:root {
+  /* Motion */
   --motion-summon: 0.15s;
   --motion-dismiss: 0.12s;
   --motion-chrome: 0.18s;
+  /* Display + UI fonts */
   --font-display: "Syne", system-ui, sans-serif;
   --font-ui: "Outfit", system-ui, sans-serif;
+  /* ---- HANATRA design system: warm brass on deep graphite ---- */
+  --bg-0: #0b0b10;            /* deepest graphite */
+  --bg-1: #101018;            /* shell */
+  --bg-2: #171722;            /* raised */
+  --bg-3: #1e1e2b;            /* hover */
+  --fg: #ece9e2;              /* warm white */
+  --fg-muted: #9a958c;        /* warm grey */
+  --fg-faint: #5c5760;        /* dimmed */
+  --line: rgba(236, 233, 226, 0.07);
+  --line-strong: rgba(236, 233, 226, 0.12);
+  /* Brass accent — the signature */
+  --accent: #d9a94e;
+  --accent-strong: #f0c465;
+  --accent-deep: #8a6a2f;
+  --accent-dim: rgba(217, 169, 78, 0.14);
+  --accent-glow: rgba(240, 196, 101, 0.35);
+  --accent-text: rgba(240, 196, 101, 0.9);
+  /* Gradients */
+  --grad-shell: radial-gradient(120% 120% at 20% 0%, #171722 0%, #0b0b10 55%);
+  --grad-brass: linear-gradient(135deg, #f0c465 0%, #d9a94e 45%, #8a6a2f 100%);
+  --grad-brass-text: linear-gradient(135deg, #f7d98a 0%, #e0b457 60%, #b08a3c 100%);
+  /* Shadows */
+  --shadow-panel: 0 8px 40px rgba(0,0,0,0.55), 0 0 0 1px rgba(240,196,101,0.05), 0 0 60px rgba(217,169,78,0.04);
+  --shadow-float: 0 12px 48px rgba(0,0,0,0.6), 0 0 0 1px rgba(240,196,101,0.08), 0 0 80px rgba(217,169,78,0.06);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -34,101 +50,86 @@
 }
 
 @layer base {
-  * {
-    border: none;
-  }
-  html {
-    background: transparent;
-  }
+  * { border: none; }
+  html { background: transparent; }
   body {
-    @apply text-[#e8e6e3] antialiased;
-    background: #111118;
+    color: var(--fg);
+    background: var(--bg-1);
     font-family: var(--font-ui);
     font-size: 13px;
     letter-spacing: -0.01em;
+    -webkit-font-smoothing: antialiased;
   }
-  html[data-atmosphere="on"] body {
-    background: transparent;
-  }
-  #root {
-    background: transparent;
-    min-height: 100%;
-  }
-  ::selection {
-    background: rgba(99, 102, 241, 0.25);
-    color: #e8e6e3;
-  }
-
-  /* Keyboard-first: every focusable control gets a visible focus ring. The app
-     previously removed outlines everywhere with zero substitute (W2 audit). */
+  html[data-atmosphere="on"] body { background: transparent; }
+  #root { background: transparent; min-height: 100%; }
+  ::selection { background: rgba(240,196,101,0.22); color: var(--fg); }
   :focus-visible {
-    outline: 1.5px solid rgba(99, 102, 241, 0.6);
+    outline: 1.5px solid var(--accent-glow);
     outline-offset: 2px;
     border-radius: 4px;
   }
 }
 
 @layer components {
-  .font-display {
-    font-family: var(--font-display);
-  }
-
+  .font-display { font-family: var(--font-display); }
   .glass {
-    background: rgba(17, 17, 24, 0.75);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
+    background: rgba(13,13,19,0.78);
+    backdrop-filter: blur(20px) saturate(1.15);
+    -webkit-backdrop-filter: blur(20px) saturate(1.15);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow-panel);
   }
-
   .glass-light {
-    background: rgba(30, 30, 42, 0.6);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
+    background: rgba(23,23,34,0.6);
+    backdrop-filter: blur(14px) saturate(1.1);
+    -webkit-backdrop-filter: blur(14px) saturate(1.1);
+    border: 1px solid var(--line);
   }
-
-  /* HD atmosphere under chrome: continuous blur of full-bleed video @ DPR=2
-     is a GPU cliff — opaque scrim only while video paints. */
   html[data-atmosphere="on"] .glass,
   html[data-atmosphere="on"] .glass-light {
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
-    background: rgba(17, 17, 24, 0.82);
+    background: rgba(11,11,16,0.85);
   }
-
-  .hairline-left {
-    background: linear-gradient(to right, rgba(99, 102, 241, 0.15), transparent);
+  .hairline-left { background: linear-gradient(to right, rgba(240,196,101,0.18), transparent); }
+  .hairline-right { background: linear-gradient(to left, rgba(240,196,101,0.18), transparent); }
+  .topbar-fade { background: linear-gradient(to bottom, rgba(11,11,16,0.85), transparent); }
+  .scrollbar-ghost { scrollbar-width: none; }
+  .scrollbar-ghost::-webkit-scrollbar { display: none; }
+  .text-muted { color: var(--fg-muted); }
+  .text-faint { color: var(--fg-faint); }
+  /* Brass glow for active surfaces */
+  .glow-soft { box-shadow: 0 0 30px rgba(217,169,78,0.08); }
+  .glow-brass {
+    box-shadow: 0 0 24px rgba(217,169,78,0.14), 0 0 1px rgba(240,196,101,0.4) inset;
   }
-
-  .hairline-right {
-    background: linear-gradient(to left, rgba(99, 102, 241, 0.15), transparent);
+  .panel-shadow { box-shadow: var(--shadow-panel); }
+  .panel-shadow-float { box-shadow: var(--shadow-float); }
+  /* Brand wordmark + mark */
+  .brand-mark {
+    filter: drop-shadow(0 0 18px rgba(240,196,101,0.35));
   }
-
-  .topbar-fade {
-    background: linear-gradient(to bottom, rgba(17, 17, 24, 0.8), transparent);
+  .brand-wordmark {
+    font-family: var(--font-display);
+    font-weight: 700;
+    letter-spacing: 0.32em;
+    background: var(--grad-brass-text);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    text-transform: uppercase;
   }
-
-  .scrollbar-ghost {
-    scrollbar-width: none;
+  /* Brass button */
+  .btn-brass {
+    background: linear-gradient(135deg, rgba(240,196,101,0.16), rgba(217,169,78,0.08));
+    border: 1px solid rgba(240,196,101,0.28);
+    color: var(--accent-text);
+    transition: all 0.15s ease;
   }
-  .scrollbar-ghost::-webkit-scrollbar {
-    display: none;
-  }
-
-  .text-muted {
-    color: #7a7880;
-  }
-
-  .text-faint {
-    color: #4a4854;
-  }
-
-  .glow-soft {
-    box-shadow: 0 0 30px rgba(99, 102, 241, 0.06);
-  }
-
-  .panel-shadow {
-    box-shadow:
-      0 4px 24px rgba(0, 0, 0, 0.4),
-      0 0 0 1px rgba(255, 255, 255, 0.03) inset;
+  .btn-brass:hover {
+    background: linear-gradient(135deg, rgba(240,196,101,0.26), rgba(217,169,78,0.14));
+    border-color: rgba(240,196,101,0.45);
+    box-shadow: 0 0 18px rgba(217,169,78,0.18);
   }
 }
 
@@ -136,14 +137,7 @@
   0%, 100% { opacity: 0.4; }
   50% { opacity: 1; }
 }
-
-.animate-breathe {
-  animation: breathe 3s ease-in-out infinite;
-}
-
+.animate-breathe { animation: breathe 3s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) {
-  .animate-breathe {
-    animation: none;
-    opacity: 0.7;
-  }
+  .animate-breathe { animation: none; opacity: 0.7; }
 }
