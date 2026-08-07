@@ -23,7 +23,8 @@
     "smoke:brand-empty": "node scripts/playwright-brand-empty-smoke.mjs",
     "smoke:daily-ops": "node scripts/playwright-daily-ops-smoke.mjs",
     "smoke:webview-scale": "node scripts/playwright-webview-scale.mjs",
-    "smoke:embed-focus": "node scripts/playwright-embed-focus-recheck.mjs"
+    "smoke:embed-focus": "node scripts/playwright-embed-focus-recheck.mjs",
+    "lint": "tsc --noEmit && cd src-tauri && cargo check"
   },
   "dependencies": {
     "@tauri-apps/api": "^2",
@@ -55,7 +56,7 @@
     "playwright": "^1.61.1",
     "postcss": "^8.4.0",
     "tailwindcss": "^3.4.0",
-    "typescript": "^5.6.0",
+    "typescript": "^5.6.3",
     "vite": "^6.0.0",
     "vitest": "^2.1.0"
   }
