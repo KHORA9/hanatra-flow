@@ -1,4 +1,4 @@
-﻿#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod db;
 mod media;
@@ -37,7 +37,7 @@ fn mint_session_token() -> String {
 /// (cmd_api_port) instead of duplicating the literal.
 /// NOTE: the clone runs on 19474 so it can coexist with the original app
 /// (which holds 19473). The clone uses its own data dir too ("hanatra-flow-clone").
-pub const API_PORT: u16 = 19474;
+pub const API_PORT: u16 = 19473;
 
 #[tokio::main]
 async fn main() {
@@ -46,7 +46,7 @@ async fn main() {
     let data_dir = dirs::data_local_dir()
         .unwrap_or_else(|| std::path::PathBuf::from("."))
         // Clone isolates its DB/log from the original app's data dir.
-        .join("hanatra-flow-clone");
+        .join("hanatra-flow");
     if let Err(e) = std::fs::create_dir_all(&data_dir) {
         eprintln!("[flow] FATAL: cannot create data dir {:?}: {}", data_dir, e);
         return;
