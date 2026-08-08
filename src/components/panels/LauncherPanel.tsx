@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
-import { Terminal, Globe, Youtube, Plus, Trash2, Loader2, Search, Aperture, Pencil, Check } from "lucide-react";
+import { Terminal, Globe, Youtube, Plus, Trash2, Loader2, Search, Aperture, Pencil, Check, Zap, X } from "lucide-react";
+import { motion } from "framer-motion";
 import { api } from "@/lib/api";
 import {
   TOOL_OVERRIDES_KEY,
@@ -194,78 +195,121 @@ export function LauncherPanelContent() {
   const groups: ToolKind[] = ["cli", "web", "research"];
 
   return (
-    <div className="flex h-full flex-col p-3">
-      {/* Brand header */}
-      <div className="mb-4 flex items-center gap-3">
-        <Aperture size={20} className="brand-mark text-brass-200" />
+    <div className="flex h-full flex-col p-4">
+      {/* Brand header with enhanced visual hierarchy */}
+      <div className="mb-5 flex items-center gap-3 animate-slide-up">
+        <div className="relative">
+          <Aperture size={24} className="brand-mark text-brass-200 animate-glow-pulse" />
+          <div className="absolute inset-0 animate-pulse-ring rounded-full" />
+        </div>
         <div>
-          <p className="brand-wordmark text-[14px]">HANATRA</p>
-          <p className="text-[10px] text-graphite-100">Command Deck - launch any tool without leaving here</p>
+          <p className="brand-wordmark text-[16px] tracking-[0.35em]">HANATRA</p>
+          <p className="text-[10px] text-[var(--fg-faint)] mt-0.5">Command Deck — launch any tool instantly</p>
         </div>
       </div>
 
-      {/* Workspace lens chips */}
-      <div className="mb-3 flex items-center gap-1">
+      {/* Workspace lens chips with improved interaction */}
+      <div className="mb-4 flex items-center gap-1.5 flex-wrap">
         {LENS_CHIPS.map((chip) => (
-          <button
+          <motion.button
             key={chip.id}
             type="button"
             onClick={() => persistLens(chip.id)}
-            className={`rounded-md px-2 py-1 text-[10px] uppercase tracking-wider transition-colors ${
+            whileHover={{ scale: 1.05 }}
+            whileTap={{ scale: 0.95 }}
+            className={`rounded-lg px-3 py-1.5 text-[10px] uppercase tracking-wider font-medium transition-all duration-200 border ${
               lens === chip.id
-                ? "bg-indigo-500/15 text-brass-100/90"
-                : "text-[var(--fg-faint)] hover:bg-white/[0.06] hover:text-[var(--fg-muted)]"
+                ? "bg-[var(--accent-dim)] text-[var(--accent-text)] border-[var(--accent)]/30 glow-soft"
+                : "text-[var(--fg-faint)] border-transparent hover:bg-white/[0.06] hover:text-[var(--fg-muted)] hover:border-[var(--line)]"
             }`}
           >
             {chip.label}
-          </button>
+          </motion.button>
         ))}
         {lens !== "all" && (
-          <span className="ml-1 text-[10px] text-[var(--fg-faint)]">Enter soft start</span>
+          <motion.span 
+            initial={{ opacity: 0, x: -8 }}
+            animate={{ opacity: 1, x: 0 }}
+            className="ml-1 text-[10px] text-[var(--fg-faint)] flex items-center gap-1"
+          >
+            <Zap size={8} className="text-[var(--accent)]" /> Press Enter for soft start
+          </motion.span>
         )}
       </div>
 
-      <div className="mb-3 flex items-center gap-2 rounded-lg bg-white/[0.06] px-3 py-2">
-        <Search size={12} className="text-[var(--fg-faint)]" />
+      {/* Enhanced search input */}
+      <div className="mb-4 relative group">
+        <div className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--fg-faint)] group-focus-within:text-[var(--accent)] transition-colors">
+          <Search size={14} />
+        </div>
         <input
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="Filter tools..."
-          className="flex-1 bg-transparent text-[12px] text-[var(--fg)] placeholder:text-[var(--fg-faint)] focus:outline-none"
+          onChange={(e) => { setQuery(e.target.value); setSelected(0); }}
+          placeholder="Filter tools by name or URL..."
+          className="w-full pl-10 pr-4 py-2.5 rounded-lg bg-white/[0.06] border border-[var(--line)] text-[12px] text-[var(--fg)] placeholder:text-[var(--fg-faint)]/60 focus:outline-none focus:ring-2 focus:ring-[var(--accent-glow)] focus:border-transparent transition-all duration-200 group-hover:border-[var(--line-strong)]"
         />
+        {query && (
+          <motion.button
+            initial={{ opacity: 0, scale: 0.8 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.8 }}
+            onClick={() => setQuery("")}
+            className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--fg-faint)] hover:text-[var(--fg)] transition-colors"
+          >
+            <X size={12} />
+          </motion.button>
+        )}
       </div>
 
-      <div className="flex-1 space-y-4 overflow-y-auto scrollbar-ghost">
+      <div className="flex-1 space-y-5 overflow-y-auto scrollbar-ghost pr-1">
         {loading ? (
-          <div className="flex items-center gap-2 px-1 text-[11px] text-[var(--fg-faint)]">
-            <Loader2 size={11} className="animate-spin" /> loading deck
+          <div className="flex items-center gap-2 px-1 py-4 text-[11px] text-[var(--fg-faint)] animate-pulse">
+            <Loader2 size={12} className="animate-spin" /> Initializing Command Deck...
           </div>
         ) : filtered.length === 0 ? (
-          <div className="px-1 py-8 text-center">
-            <p className="text-[12px] text-[var(--fg-faint)]">Nothing in this lens</p>
-            <button
-              type="button"
-              onClick={() => persistLens("all")}
-              className="mt-2 text-[11px] text-brass-200/90 hover:text-brass-100"
-            >
-              Show All
-            </button>
-          </div>
+          <motion.div 
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="px-1 py-12 text-center"
+          >
+            <Aperture size={32} className="mx-auto mb-3 text-[var(--fg-faint)]/40" />
+            <p className="text-[12px] text-[var(--fg-muted)]">No tools match your filter</p>
+            {lens !== "all" && (
+              <button
+                type="button"
+                onClick={() => persistLens("all")}
+                className="mt-3 inline-flex items-center gap-1.5 text-[11px] text-[var(--accent-text)] hover:text-[var(--accent-strong)] transition-colors"
+              >
+                Show all tools
+              </button>
+            )}
+          </motion.div>
         ) : (
           groups.map((kind) => {
             const items = filtered.filter((t) => t.kind === kind);
             if (items.length === 0) return null;
             const Meta = KIND_META[kind];
             return (
-              <div key={kind}>
-                <p className="mb-2 flex items-center gap-1.5 text-[10px] uppercase tracking-widest text-[var(--fg-faint)]">
-                  <Meta.icon size={11} /> {Meta.label}
+              <motion.div 
+                key={kind}
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.05 }}
+              >
+                <p className="mb-2.5 flex items-center gap-2 text-[10px] uppercase tracking-widest text-[var(--fg-faint)] font-medium">
+                  <Meta.icon size={12} className="text-[var(--accent)]/70" /> 
+                  <span>{Meta.label}</span>
+                  <span className="ml-auto text-[9px] bg-white/[0.06] px-1.5 py-0.5 rounded-full">{items.length}</span>
                 </p>
-                <div className="grid grid-cols-2 gap-1.5">
-                  {items.map((t) => (
-                    <div
+                <div className="grid grid-cols-2 gap-2">
+                  {items.map((t, idx) => (
+                    <motion.div
                       key={t.id}
-                      className="group flex items-center gap-2 rounded-lg bg-white/[0.06] px-2.5 py-2 transition-colors hover:bg-white/[0.06]"
+                      initial={{ opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ delay: idx * 0.03 }}
+                      whileHover={{ scale: 1.02, y: -1 }}
+                      className="group relative flex items-center gap-2.5 rounded-xl bg-white/[0.04] px-3 py-2.5 border border-transparent hover:border-[var(--line)] hover:bg-white/[0.06] transition-all duration-200 hover-lift"
                     >
                       {editingId === t.id ? (
                         <div className="flex flex-1 items-center gap-1">
@@ -299,28 +343,37 @@ export function LauncherPanelContent() {
                             </button>
                           )}
                           {!t.builtin && (
-                            <button
+                            <motion.button
+                              initial={{ opacity: 0, scale: 0.8 }}
+                              animate={{ opacity: 1, scale: 1 }}
+                              whileHover={{ scale: 1.1 }}
+                              whileTap={{ scale: 0.9 }}
                               onClick={() => removeTool(t.id)}
-                              className="text-[var(--fg-faint)] opacity-0 transition-opacity hover:text-red-400/80 group-hover:opacity-100"
-                              title="Remove"
+                              className="text-[var(--fg-faint)] opacity-0 transition-opacity hover:text-red-400/80 group-hover:opacity-100 p-1 hover:bg-red-500/10 rounded"
+                              title="Remove tool"
                             >
                               <Trash2 size={11} />
-                            </button>
+                            </motion.button>
                           )}
                         </>
                       )}
-                    </div>
+                    </motion.div>
                   ))}
                 </div>
-              </div>
+              </motion.div>
             );
           })
         )}
       </div>
 
-      {/* Add custom tool */}
+      {/* Add custom tool - Enhanced with motion */}
       {adding ? (
-        <div className="mt-2 space-y-1.5 rounded-lg bg-white/[0.06] p-2.5">
+        <motion.div 
+          initial={{ opacity: 0, y: 8, height: 0 }}
+          animate={{ opacity: 1, y: 0, height: "auto" }}
+          exit={{ opacity: 0, y: -8, height: 0 }}
+          className="mt-3 space-y-2 rounded-xl bg-white/[0.06] border border-[var(--line)] p-3"
+        >
           <div className="flex gap-1.5">
             <input
               autoFocus
@@ -346,29 +399,36 @@ export function LauncherPanelContent() {
             placeholder={draft.kind === "cli" ? "Command (e.g. opencode)" : "URL (e.g. chat.z.ai)"}
             className="w-full rounded-md bg-white/[0.06] px-2.5 py-1.5 text-[11px] text-[var(--fg)] placeholder:text-[var(--fg-faint)]/60 focus:outline-none"
           />
-          <div className="flex gap-1.5">
-            <button
+          <div className="flex gap-2 pt-1">
+            <motion.button
               onClick={addTool}
               disabled={!draft.name.trim() || (draft.kind !== "cli" && !draft.target.trim())}
-              className="rounded-md bg-brass-400/10 px-3 py-1.5 text-[11px] text-brass-200/90 transition-colors hover:bg-brass-400/20 disabled:opacity-30"
+              whileHover={{ scale: draft.name.trim() && (draft.kind === "cli" || draft.target.trim()) ? 1.02 : 1 }}
+              whileTap={{ scale: draft.name.trim() && (draft.kind === "cli" || draft.target.trim()) ? 0.98 : 1 }}
+              className="flex-1 rounded-lg bg-[var(--accent-dim)] px-3 py-2 text-[11px] font-medium text-[var(--accent-text)] border border-[var(--accent)]/20 transition-all hover:bg-[var(--accent)]/20 disabled:opacity-30 disabled:cursor-not-allowed"
             >
-              Add
-            </button>
-            <button
+              Add Tool
+            </motion.button>
+            <motion.button
               onClick={() => { setAdding(false); setDraft({ name: "", kind: "cli", target: "" }); }}
-              className="rounded-md px-2 py-1.5 text-[11px] text-[var(--fg-faint)] hover:text-[var(--fg-muted)]"
+              whileHover={{ scale: 1.02 }}
+              whileTap={{ scale: 0.98 }}
+              className="rounded-lg px-3 py-2 text-[11px] font-medium text-[var(--fg-faint)] hover:text-[var(--fg-muted)] hover:bg-white/[0.06] transition-colors"
             >
               Cancel
-            </button>
+            </motion.button>
           </div>
-        </div>
+        </motion.div>
       ) : (
-        <button
+        <motion.button
           onClick={() => setAdding(true)}
-          className="mt-2 flex items-center justify-center gap-1.5 rounded-lg py-2 text-[11px] text-[var(--fg-faint)] transition-colors hover:bg-white/[0.06] hover:text-[var(--fg-muted)]"
+          whileHover={{ scale: 1.01, y: -1 }}
+          whileTap={{ scale: 0.99 }}
+          className="mt-3 w-full flex items-center justify-center gap-2 rounded-xl border border-dashed border-[var(--line)] py-2.5 text-[11px] font-medium text-[var(--fg-faint)] transition-all hover:border-[var(--accent)]/30 hover:bg-[var(--accent-dim)]/20 hover:text-[var(--accent-text)]"
         >
-          <Plus size={11} /> Add tool
-        </button>
+          <Plus size={12} /> 
+          <span>Add custom tool</span>
+        </motion.button>
       )}
     </div>
   );
