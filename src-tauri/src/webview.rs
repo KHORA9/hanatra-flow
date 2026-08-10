@@ -285,6 +285,8 @@ mod tests {
 
     /// The probe only accepts bare command names — no path separators or
     /// shell metacharacters (injection guard on the async path).
+    /// Runs on every platform: the guard itself is platform-independent
+    /// (the `where.exe` spawn only happens for accepted tokens).
     #[tokio::test]
     async fn cmd_which_rejects_injection_and_empty() {
         let bad = [
@@ -303,8 +305,10 @@ mod tests {
         }
     }
 
-    /// Valid bare command names are probed (returns Some for a real binary,
-    /// None for a nonexistent one) without error.
+    /// Valid bare command names are probed against `where.exe`.
+    /// `where.exe` is Windows-only, so the resolve path is exercised only
+    /// there; the missing-binary case is a no-op on other platforms.
+    #[cfg(windows)]
     #[tokio::test]
     async fn cmd_which_resolves_bare_binaries() {
         let found = cmd_which("cmd.exe".to_string()).await;
