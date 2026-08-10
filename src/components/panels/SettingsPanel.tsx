@@ -55,6 +55,10 @@ import {
   WORKSPACE_ATMOSPHERE_KEY,
   ATMOSPHERE_OPACITY_MAX,
   ATMOSPHERE_OPACITY_MIN,
+  activePlaylistTracks,
+  addToAtmospherePlaylist,
+  namedPlaylistEntries,
+  selectAtmospherePlaylist,
   serializeAtmospherePrefs,
   type AtmospherePrefs,
 } from "@/lib/workspace-atmosphere";
@@ -449,15 +453,54 @@ export function SettingsPanelContent() {
   const pickAtmosphereFile = async () => {
     try {
       const selected = await open({
-        multiple: false,
+        multiple: true,
         filters: [{ name: "Video", extensions: ["mp4"] }],
       });
       if (selected == null) return;
-      const path = typeof selected === "string" ? selected : String(selected);
-      persistAtmosphere({ ...atmosphere, path, enabled: true });
+      const paths = Array.isArray(selected) ? selected : [selected];
+      const newPaths = paths.map((p) => (typeof p === "string" ? p : String(p)));
+      const tracks = activePlaylistTracks(atmosphere);
+      const added = newPaths.filter((p) => !tracks.includes(p));
+      if (added.length === 0) return;
+      // Append to the active playlist — named playlists also update the map.
+      if (atmosphere.playlistName) {
+        persistAtmosphere(addToAtmospherePlaylist(atmosphere, atmosphere.playlistName, added));
+      } else {
+        const playlist = [...tracks, ...added];
+        persistAtmosphere({
+          ...atmosphere,
+          playlist,
+          playlistIndex: tracks.length,
+          path: atmosphere.path ?? added[0],
+          enabled: true,
+        });
+      }
     } catch (err) {
       console.warn("[flow] atmosphere pick failed", err);
     }
+  };
+
+  /** Pick a folder and add every allowed video inside as a new named playlist. */
+  const pickAtmosphereFolder = async () => {
+    try {
+      const selected = await open({
+        directory: true,
+        multiple: false,
+      });
+      if (selected == null) return;
+      const dir = typeof selected === "string" ? selected : String(selected);
+      const paths = await invoke<string[]>("cmd_list_media_dir", { dir });
+      if (!paths || paths.length === 0) return;
+      const name = dir.split(/[\\/]/).filter(Boolean).pop() || "folder";
+      const next = addToAtmospherePlaylist(atmosphere, name, paths);
+      persistAtmosphere({ ...next, enabled: true });
+    } catch (err) {
+      console.warn("[flow] atmosphere folder pick failed", err);
+    }
+  };
+
+  const selectPlaylist = (name: string) => {
+    persistAtmosphere(selectAtmospherePlaylist(atmosphere, name));
   };
 
   const saveCurrentAsScene = async () => {
@@ -729,25 +772,57 @@ export function SettingsPanelContent() {
             onClick={() => void pickAtmosphereFile()}
             className="rounded-md bg-amber-500/10 px-2.5 py-1.5 text-[11px] text-amber-400/80 transition-colors hover:bg-amber-500/20"
           >
-            Pick MP4â€¦
+            Add videos…
+          </button>
+          <button
+            type="button"
+            onClick={() => void pickAtmosphereFolder()}
+            className="rounded-md bg-white/[0.06] px-2.5 py-1.5 text-[11px] text-[var(--fg-muted)] transition-colors hover:text-[var(--fg)]"
+          >
+            Add folder…
           </button>
           <button
             type="button"
             onClick={() =>
-              persistAtmosphere({ ...atmosphere, path: null, enabled: false })
+              persistAtmosphere({
+                ...atmosphere,
+                path: null,
+                playlist: [],
+                playlistIndex: 0,
+                playlistName: "",
+                playlists: {},
+                enabled: false,
+              })
             }
-            disabled={!atmosphere.path}
+            disabled={!atmosphere.path && atmosphere.playlist.length === 0}
             className="rounded-md bg-white/[0.06] px-2.5 py-1.5 text-[11px] text-[var(--fg-muted)] transition-colors hover:text-[var(--fg)] disabled:opacity-30"
           >
             Clear
           </button>
         </div>
-        {atmosphere.path && (
+        {namedPlaylistEntries(atmosphere).length > 0 && (
+          <select
+            value={atmosphere.playlistName || ""}
+            onChange={(e) => selectPlaylist(e.target.value)}
+            className="mb-2 w-full rounded-md bg-white/[0.06] px-2 py-1.5 text-[11px] text-[var(--fg-muted)] outline-none accent-amber-500"
+          >
+            <option value="">Legacy list</option>
+            {namedPlaylistEntries(atmosphere).map((entry) => (
+              <option key={entry.name} value={entry.name}>
+                {entry.name} ({entry.paths.length})
+              </option>
+            ))}
+          </select>
+        )}
+        {activePlaylistTracks(atmosphere).length > 0 && (
           <p
             className="mb-2 truncate font-mono text-[10px] text-[var(--fg-faint)]"
-            title={atmosphere.path}
+            title={activePlaylistTracks(atmosphere).join("\n")}
           >
-            {atmosphere.path}
+            {activePlaylistTracks(atmosphere).length} video
+            {activePlaylistTracks(atmosphere).length === 1 ? "" : "s"} — track{" "}
+            {Math.min(atmosphere.playlistIndex + 1, activePlaylistTracks(atmosphere).length)} of{" "}
+            {activePlaylistTracks(atmosphere).length}
           </p>
         )}
         <label className="mb-1 block text-[10px] text-[var(--fg-faint)]">
@@ -794,6 +869,28 @@ export function SettingsPanelContent() {
             className="accent-amber-500"
           />
           Mute
+        </label>
+        <label className="mt-2 flex items-center gap-1.5 text-[11px] text-[var(--fg-muted)]">
+          <input
+            type="checkbox"
+            checked={atmosphere.shuffle}
+            onChange={(e) =>
+              persistAtmosphere({ ...atmosphere, shuffle: e.target.checked })
+            }
+            className="accent-amber-500"
+          />
+          Shuffle playlist
+        </label>
+        <label className="mt-2 flex items-center gap-1.5 text-[11px] text-[var(--fg-muted)]">
+          <input
+            type="checkbox"
+            checked={atmosphere.loop}
+            onChange={(e) =>
+              persistAtmosphere({ ...atmosphere, loop: e.target.checked })
+            }
+            className="accent-amber-500"
+          />
+          Loop current video
         </label>
         <label className="mt-2 flex items-center gap-1.5 text-[11px] text-[var(--fg-muted)]">
           <input

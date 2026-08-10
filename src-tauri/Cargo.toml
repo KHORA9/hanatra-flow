@@ -1,6 +1,6 @@
 [package]
 name = "hanatra-flow"
-version = "0.1.0"
+version = "0.2.0"
 description = "HANATRA Flow - Unified AI Workflow Application"
 authors = ["HANATRA"]
 edition = "2021"
@@ -28,6 +28,7 @@ portable-pty = "0.8"
 tracing = "0.1"
 tracing-subscriber = "0.3"
 tauri-plugin-dialog = "2"
+tauri-plugin-updater = "2"
 
 [features]
 default = ["custom-protocol"]

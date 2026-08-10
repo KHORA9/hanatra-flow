@@ -5,11 +5,14 @@ import {
   ATMOSPHERE_OPACITY_MIN,
   ATMOSPHERE_PANEL_GLASS,
   ATMOSPHERE_VOLUME_DEFAULT,
+  addToAtmospherePlaylist,
   atmosphereVideoActive,
   cinemaVeilDucksEmbed,
+  currentAtmospherePath,
   defaultAtmospherePrefs,
   parseAlwaysOnTop,
   parseAtmospherePrefs,
+  selectAtmospherePlaylist,
   serializeAlwaysOnTop,
   serializeAtmospherePrefs,
   shouldPaintEmbedVeil,
@@ -51,12 +54,62 @@ describe("workspace-atmosphere", () => {
     const prefs = {
       enabled: true,
       path: "C:/a.mp4",
+      playlist: ["C:/a.mp4", "C:/b.mp4"],
+      playlistIndex: 1,
+      playlistName: "mixed",
+      playlists: { mixed: ["C:/a.mp4", "C:/b.mp4"] },
+      shuffle: true,
+      loop: false,
       opacity: ATMOSPHERE_OPACITY_DEFAULT,
       volume: ATMOSPHERE_VOLUME_DEFAULT,
       muted: false,
       veilEmbeds: true,
     };
     expect(parseAtmospherePrefs(serializeAtmospherePrefs(prefs))).toEqual(prefs);
+  });
+
+  it("named playlists: addToAtmospherePlaylist creates + selects + dedupes", () => {
+    const base = defaultAtmospherePrefs();
+    const added = addToAtmospherePlaylist(base, "docs", ["/v/a.mp4", "/v/b.mp4"]);
+    expect(added.playlists.docs).toEqual(["/v/a.mp4", "/v/b.mp4"]);
+    expect(added.playlistName).toBe("docs");
+    expect(added.playlist).toEqual(["/v/a.mp4", "/v/b.mp4"]);
+    expect(added.playlistIndex).toBe(0);
+
+    const added2 = addToAtmospherePlaylist(added, "docs", ["/v/a.mp4", "/v/c.mp4"]);
+    expect(added2.playlists.docs).toEqual(["/v/a.mp4", "/v/b.mp4", "/v/c.mp4"]);
+    expect(added2.playlistIndex).toBe(2); // points at first new file
+  });
+
+  it("named playlists: selectAtmospherePlaylist switches and preserves lists", () => {
+    const base = defaultAtmospherePrefs();
+    const withA = addToAtmospherePlaylist(base, "A", ["/a.mp4"]);
+    const withBoth = addToAtmospherePlaylist(withA, "B", ["/b1.mp4", "/b2.mp4"]);
+    const back = selectAtmospherePlaylist(withBoth, "A");
+    expect(back.playlistName).toBe("A");
+    expect(back.playlist).toEqual(["/a.mp4"]);
+    expect(back.playlistIndex).toBe(0);
+    // B still intact in the map
+    expect(back.playlists.B).toEqual(["/b1.mp4", "/b2.mp4"]);
+    expect(currentAtmospherePath(back)).toBe("/a.mp4");
+  });
+
+  it("named playlists: currentAtmospherePath uses the active named playlist", () => {
+    const base = defaultAtmospherePrefs();
+    const withA = addToAtmospherePlaylist(base, "A", ["/a1.mp4", "/a2.mp4"]);
+    const next = { ...withA, playlistIndex: 1 };
+    expect(currentAtmospherePath(next)).toBe("/a2.mp4");
+    // Switching away + back restores the active list
+    const withB = addToAtmospherePlaylist(withA, "B", ["/b.mp4"]);
+    expect(currentAtmospherePath(withB)).toBe("/b.mp4");
+    expect(currentAtmospherePath(selectAtmospherePlaylist(withB, "A"))).toBe("/a1.mp4");
+  });
+
+  it("loop defaults true (legacy looping behavior)", () => {
+    const prefs = parseAtmospherePrefs(
+      JSON.stringify({ enabled: true, path: "a.mp4", opacity: 0.5, volume: 0.3, muted: false })
+    );
+    expect(prefs.loop).toBe(true);
   });
 
   it("defaults veilEmbeds true and glass is 0.58", () => {
@@ -69,6 +122,46 @@ describe("workspace-atmosphere", () => {
       JSON.stringify({ enabled: true, path: "a.mp4", opacity: 0.5, volume: 0.3, muted: false })
     );
     expect(prefs.veilEmbeds).toBe(true);
+  });
+
+  it("parseAtmospherePrefs migrates legacy single path into playlist", () => {
+    const prefs = parseAtmospherePrefs(
+      JSON.stringify({ enabled: true, path: "a.mp4", opacity: 0.5, volume: 0.3, muted: false })
+    );
+    expect(prefs.playlist).toEqual(["a.mp4"]);
+    expect(prefs.playlistIndex).toBe(0);
+    expect(prefs.shuffle).toBe(false);
+    expect(currentAtmospherePath(prefs)).toBe("a.mp4");
+  });
+
+  it("parseAtmospherePrefs clamps playlistIndex into range", () => {
+    const prefs = parseAtmospherePrefs(
+      JSON.stringify({
+        enabled: true,
+        path: "a.mp4",
+        playlist: ["a.mp4", "b.mp4"],
+        playlistIndex: 99,
+        opacity: 0.5,
+        volume: 0.3,
+        muted: false,
+      })
+    );
+    expect(prefs.playlistIndex).toBe(1);
+  });
+
+  it("parseAtmospherePrefs filters invalid playlist entries", () => {
+    const prefs = parseAtmospherePrefs(
+      JSON.stringify({
+        enabled: true,
+        path: "a.mp4",
+        playlist: ["a.mp4", "", 42, "b.mp4"],
+        playlistIndex: 0,
+        opacity: 0.5,
+        volume: 0.3,
+        muted: false,
+      })
+    );
+    expect(prefs.playlist).toEqual(["a.mp4", "b.mp4"]);
   });
 
   it("parseAtmospherePrefs respects veilEmbeds false", () => {
@@ -112,6 +205,21 @@ describe("workspace-atmosphere", () => {
         path: "x.mp4",
       })
     ).toBe(true);
+  });
+
+  it("currentAtmospherePath prefers playlist over path and handles empty", () => {
+    expect(currentAtmospherePath(defaultAtmospherePrefs())).toBeNull();
+    expect(
+      currentAtmospherePath({ ...defaultAtmospherePrefs(), path: "a.mp4" })
+    ).toBe("a.mp4");
+    expect(
+      currentAtmospherePath({
+        ...defaultAtmospherePrefs(),
+        path: "a.mp4",
+        playlist: ["b.mp4", "c.mp4"],
+        playlistIndex: 1,
+      })
+    ).toBe("c.mp4");
   });
 
   it("parseAlwaysOnTop defaults off", () => {

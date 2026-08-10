@@ -9,13 +9,13 @@ import {
 import { useWorkspacePersistence } from "@/hooks/useWorkspacePersistence";
 import { OverlayControls } from "@/components/OverlayControls";
 import { AtmosphereLayer } from "@/components/AtmosphereLayer";
+import { VideoControls } from "@/components/VideoControls";
 import { LeftRail } from "@/components/LeftRail";
 import { RightRail } from "@/components/RightRail";
 import { WorkspaceCanvas } from "@/components/WorkspaceCanvas";
 import { CommandPalette } from "@/components/CommandPalette";
 import { GlanceMode } from "@/components/GlanceMode";
 import { HelpOverlay } from "@/components/HelpOverlay";
-import { GitPulse } from "@/components/GitPulse";
 import { AnimatePresence, motion } from "framer-motion";
 import { Terminal, MessageSquare, Globe, BookOpen, Settings, Rocket } from "lucide-react";
 import { getMotionPresets, prefersReducedMotion } from "@/lib/motion";
@@ -234,6 +234,7 @@ export default function App() {
       }`}
     >
       <AtmosphereLayer prefs={atmosphere} />
+      <VideoControls />
 
       {!videoOn && (
         <div
@@ -251,7 +252,6 @@ export default function App() {
         {!focusMode && <OverlayControls />}
       </AnimatePresence>
 
-      <GitPulse />
       <LeftRail />
       <RightRail />
       <WorkspaceCanvas />

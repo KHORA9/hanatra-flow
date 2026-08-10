@@ -98,7 +98,6 @@ interface WorkspaceState {
   restorePanel: (id: string) => void;
   focusPanel: (id: string) => void;
   movePanel: (id: string, x: number, y: number) => void;
-  resizePanel: (id: string, width: number, height: number) => void;
   /** Atomic geometry write so webview set_bounds sees one update. */
   setPanelGeometry: (
     id: string,
@@ -618,17 +617,6 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
         if (p.id !== id) return p;
         const clamped = clampPanelGeometry({ x, y, width: p.width, height: p.height }, vp);
         return { ...p, x: clamped.x, y: clamped.y };
-      }),
-    }));
-  },
-
-  resizePanel: (id, width, height) => {
-    const vp = liveViewport();
-    set((s) => ({
-      panels: s.panels.map((p) => {
-        if (p.id !== id) return p;
-        const clamped = clampPanelGeometry({ x: p.x, y: p.y, width, height }, vp);
-        return { ...p, width: clamped.width, height: clamped.height };
       }),
     }));
   },

@@ -12,7 +12,6 @@ All notable changes to HANATRA Flow are recorded here.
 - Local model provider (LM Studio / llama.cpp / Ollama, OpenAI-compatible)
 - Project switcher (registry + terminal-cwd inheritance)
 - Window geometry persistence
-- Git pulse statusline (branch + dirty count)
 - Durable clipboard history
 - Help overlay (Ctrl+/)
 - Session honesty (restored vs fresh boot indicator)

@@ -12,6 +12,9 @@ src-tauri/target/
 .env
 .env.local
 
+# Update signing keys — never commit the private key
+.secrets/
+
 # Editors
 .vscode/
 .idea/

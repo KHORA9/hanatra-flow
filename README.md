@@ -14,7 +14,6 @@ alt-tabbing.
 - **Workspace recipes** — save a layout + tool list, run as one
 - **Local models** — LM Studio / llama.cpp / Ollama via OpenAI-compatible base URL
 - **Modes** — Focus / Glance / Ambient Theater / Cinematic
-- **Git pulse** — branch + dirty count for the active project
 - **Self-hosted fonts, amber/brass identity, About panel**
 
 ## Stack

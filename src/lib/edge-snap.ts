@@ -27,9 +27,15 @@ export const SNAP_PAD_BOTTOM = 16;
 export type SnapZoneId =
   | "left-half"
   | "right-half"
+  | "top-half"
+  | "bottom-half"
   | "left-third"
   | "center-third"
-  | "right-third";
+  | "right-third"
+  | "top-left"
+  | "top-right"
+  | "bottom-left"
+  | "bottom-right";
 
 export interface SnapRect {
   x: number;
@@ -72,16 +78,26 @@ export function snapWorkArea(viewport: SnapViewport): SnapRect {
 /** Target geometry for a zone inside the work area. */
 export function snapZoneRect(id: SnapZoneId, work: SnapRect): SnapRect {
   const third = Math.floor(work.width / 3);
-  const half = Math.floor(work.width / 2);
+  const halfW = Math.floor(work.width / 2);
+  const halfH = Math.floor(work.height / 2);
   switch (id) {
     case "left-half":
-      return { x: work.x, y: work.y, width: half, height: work.height };
+      return { x: work.x, y: work.y, width: halfW, height: work.height };
     case "right-half":
       return {
-        x: work.x + half,
+        x: work.x + halfW,
         y: work.y,
-        width: work.width - half,
+        width: work.width - halfW,
         height: work.height,
+      };
+    case "top-half":
+      return { x: work.x, y: work.y, width: work.width, height: halfH };
+    case "bottom-half":
+      return {
+        x: work.x,
+        y: work.y + halfH,
+        width: work.width,
+        height: work.height - halfH,
       };
     case "left-third":
       return { x: work.x, y: work.y, width: third, height: work.height };
@@ -98,6 +114,29 @@ export function snapZoneRect(id: SnapZoneId, work: SnapRect): SnapRect {
         y: work.y,
         width: work.width - third * 2,
         height: work.height,
+      };
+    case "top-left":
+      return { x: work.x, y: work.y, width: halfW, height: halfH };
+    case "top-right":
+      return {
+        x: work.x + halfW,
+        y: work.y,
+        width: work.width - halfW,
+        height: halfH,
+      };
+    case "bottom-left":
+      return {
+        x: work.x,
+        y: work.y + halfH,
+        width: halfW,
+        height: work.height - halfH,
+      };
+    case "bottom-right":
+      return {
+        x: work.x + halfW,
+        y: work.y + halfH,
+        width: work.width - halfW,
+        height: work.height - halfH,
       };
   }
 }
@@ -120,10 +159,20 @@ function isThird(id: SnapZoneId): boolean {
   );
 }
 
+/** Pointer position → quadrant zone (used when near a corner). */
+function cornerFromXY(pointer: SnapPointer, work: SnapRect): SnapZoneId {
+  const leftHalf = pointer.x <= work.x + work.width / 2;
+  const topHalf = pointer.y <= work.y + work.height / 2;
+  if (leftHalf) return topHalf ? "top-left" : "bottom-left";
+  return topHalf ? "top-right" : "bottom-right";
+}
+
 /**
  * Pick a snap zone from pointer position in CSS viewport coords.
- * Top strip → thirds (X band); left/right edges → halves (when not top).
- * Pass `stickyZone` from the prior sample so the magnet holds until exitThreshold.
+ * Top strip → thirds (X band); bottom strip → bottom-half; left/right edges →
+ * halves (when not top); corners → quadrants. Highest-precedence wins (corners
+ * beat edge bands). Pass `stickyZone` from the prior sample so the magnet
+ * holds until exitThreshold.
  */
 export function pickSnapZone(
   pointer: SnapPointer,
@@ -141,6 +190,7 @@ export function pickSnapZone(
 
   const near = (t: number) => ({
     top: pointer.y <= work.y + t,
+    bottom: pointer.y >= work.y + work.height - t,
     left: pointer.x <= work.x + t,
     right: pointer.x >= work.x + work.width - t,
   });
@@ -150,17 +200,36 @@ export function pickSnapZone(
     const e = near(exitThreshold);
     if (isThird(stickyZone)) {
       if (e.top) return thirdFromX(pointer, work);
+    } else if (
+      stickyZone === "top-left" ||
+      stickyZone === "top-right" ||
+      stickyZone === "bottom-left" ||
+      stickyZone === "bottom-right"
+    ) {
+      // Corner sticky: re-pick the corner while still within the exit band.
+      if (e.top && (e.left || e.right)) return cornerFromXY(pointer, work);
+      if (e.bottom && (e.left || e.right)) return cornerFromXY(pointer, work);
     } else if (stickyZone === "left-half") {
       if (e.top) return thirdFromX(pointer, work);
       if (e.left) return "left-half";
     } else if (stickyZone === "right-half") {
       if (e.top) return thirdFromX(pointer, work);
       if (e.right) return "right-half";
+    } else if (stickyZone === "top-half") {
+      if (e.top) return thirdFromX(pointer, work);
+    } else if (stickyZone === "bottom-half") {
+      if (e.bottom) return "bottom-half";
     }
   }
 
   const n = near(threshold);
+  // Corners beat edge bands: only when both a horizontal and vertical edge
+  // are within the enter threshold do we snap to a quadrant.
+  const inCorner =
+    (n.top || n.bottom) && (n.left || n.right);
+  if (inCorner) return cornerFromXY(pointer, work);
   if (n.top) return thirdFromX(pointer, work);
+  if (n.bottom) return "bottom-half";
   if (n.left) return "left-half";
   if (n.right) return "right-half";
   return null;

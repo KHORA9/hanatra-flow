@@ -1,0 +1,84 @@
+name: Release
+
+# Builds a signed HANATRA Flow release and publishes it to GitHub Releases.
+# Tauri's bundler (with createUpdaterArtifacts) emits the .sig signatures and
+# the latest.json updater manifest, which are uploaded alongside the installers.
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Install frontend deps
+        run: npm ci
+
+      - name: Build Tauri app (release, signed updater artifacts)
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: npm run tauri -- build
+
+      - name: Build updater manifest (latest.json)
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME#v}"
+          cd src-tauri/target/release/bundle
+          # The NSIS installer is the primary Windows update target; its .sig
+          # was produced by the Tauri bundler (createUpdaterArtifacts).
+          SETUP=$(ls nsis/*-setup.exe)
+          SIG="${SETUP}.sig"
+          URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/$(basename "${SETUP}")"
+          SIGNATURE=$(cat "${SIG}")
+          PUB_DATE=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+          cat > latest.json <<EOF
+          {
+            "version": "${VERSION}",
+            "notes": "HANATRA Flow ${VERSION}",
+            "pub_date": "${PUB_DATE}",
+            "platforms": {
+              "windows-x86_64": {
+                "signature": "${SIGNATURE}",
+                "url": "${URL}"
+              }
+            }
+          }
+          EOF
+          ls -la latest.json
+
+      - name: Publish GitHub Release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME#v}"
+          cd src-tauri/target/release/bundle
+          # Attach installers + their .sig signatures + the updater manifest
+          FILES=()
+          for f in nsis/*-setup.exe msi/*.msi latest.json; do
+            [ -f "$f" ] && FILES+=("$f")
+            [ -f "$f.sig" ] && FILES+=("$f.sig")
+          done
+          gh release create "${GITHUB_REF_NAME}" \
+            "${FILES[@]}" \
+            --repo "${GITHUB_REPOSITORY}" \
+            --title "HANATRA Flow ${VERSION}" \
+            --generate-notes

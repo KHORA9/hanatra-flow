@@ -76,6 +76,8 @@ import {
 import {
   WORKSPACE_ALWAYS_ON_TOP_KEY,
   WORKSPACE_ATMOSPHERE_KEY,
+  activePlaylistTracks,
+  addToAtmospherePlaylist,
   serializeAlwaysOnTop,
   serializeAtmospherePrefs,
 } from "@/lib/workspace-atmosphere";
@@ -88,7 +90,8 @@ import { getMotionPresets, prefersReducedMotion } from "@/lib/motion";
 import { rankByScore, scoreCommand } from "@/lib/fuzzy-match";
 import { useWorkspaceStore } from "@/stores/workspace-store";
 import { open } from "@tauri-apps/plugin-dialog";
-import { Terminal, MessageSquare, Globe, BookOpen, Search, Zap, Eye, Settings, Rocket, LayoutGrid, Columns2, Maximize2, Minimize2, PanelTopClose, XCircle, Aperture, Clapperboard, Magnet, Pin, Film, VolumeX, Layers } from "lucide-react";
+import { invoke } from "@tauri-apps/api/core";
+import { Terminal, MessageSquare, Globe, BookOpen, Search, Zap, Eye, Settings, Rocket, LayoutGrid, Columns2, Maximize2, Minimize2, PanelTopClose, XCircle, Aperture, Clapperboard, Magnet, Pin, Film, VolumeX, Layers, Folder, RefreshCw } from "lucide-react";
 
 interface Command {
   id: string;
@@ -350,19 +353,47 @@ export function CommandPalette({ restored = false }: { restored?: boolean }) {
   const pickAtmosphereMp4 = useCallback(async () => {
     try {
       const selected = await open({
-        multiple: false,
+        multiple: true,
         filters: [{ name: "Video", extensions: ["mp4"] }],
       });
       if (selected == null) return;
-      const path = typeof selected === "string" ? selected : String(selected);
-      const next = {
-        ...useWorkspaceStore.getState().atmosphere,
-        path,
-        enabled: true,
-      };
-      persistAtmosphere(next);
+      const cur = useWorkspaceStore.getState().atmosphere;
+      const paths = Array.isArray(selected) ? selected : [selected];
+      const added = paths
+        .map((p) => (typeof p === "string" ? p : String(p)))
+        .filter((p) => !activePlaylistTracks(cur).includes(p));
+      if (added.length === 0) return;
+      if (cur.playlistName) {
+        persistAtmosphere(addToAtmospherePlaylist(cur, cur.playlistName, added));
+      } else {
+        const tracks = activePlaylistTracks(cur);
+        const playlist = [...tracks, ...added];
+        persistAtmosphere({
+          ...cur,
+          playlist,
+          playlistIndex: tracks.length,
+          path: cur.path ?? added[0],
+          enabled: true,
+        });
+      }
     } catch (err) {
       console.warn("[flow] atmosphere pick failed", err);
+    }
+  }, [persistAtmosphere]);
+
+  /** Pick a folder and add every allowed video inside as a new named playlist. */
+  const pickAtmosphereFolder = useCallback(async () => {
+    try {
+      const selected = await open({ directory: true, multiple: false });
+      if (selected == null) return;
+      const dir = typeof selected === "string" ? selected : String(selected);
+      const paths = await invoke<string[]>("cmd_list_media_dir", { dir });
+      if (!paths || paths.length === 0) return;
+      const cur = useWorkspaceStore.getState().atmosphere;
+      const name = dir.split(/[\\/]/).filter(Boolean).pop() || "folder";
+      persistAtmosphere({ ...addToAtmospherePlaylist(cur, name, paths), enabled: true });
+    } catch (err) {
+      console.warn("[flow] atmosphere folder pick failed", err);
     }
   }, [persistAtmosphere]);
 
@@ -586,6 +617,7 @@ export function CommandPalette({ restored = false }: { restored?: boolean }) {
     ...customLaunchCommands,
     { id: "research", label: "Open Research", hint: "Quick links", icon: <BookOpen size={14} />, action: () => openPanel("research"), keywords: "research bookmarks links articles" },
     { id: "settings", label: "Settings", hint: "API keys", icon: <Settings size={14} />, action: () => openPanel("settings"), keywords: "settings api keys config providers" },
+    { id: "check-updates", label: "Check for updates", hint: "About / updates", icon: <RefreshCw size={14} />, action: () => openPanel("settings"), keywords: "update updates check upgrade version about" },
     { id: "cascade", label: "Tile 2Ã—2", hint: "Quadrant layout", icon: <LayoutGrid size={14} />, action: () => cascadePanels(), keywords: "tile 2x2 cascade layout arrange stack quadrants four grid" },
     {
       id: "siphon-quartet",
@@ -669,22 +701,38 @@ export function CommandPalette({ restored = false }: { restored?: boolean }) {
     },
     {
       id: "atmosphere-pick",
-      label: "Pick atmosphere MP4â€¦",
-      hint: "Local file",
+      label: "Add atmosphere videos…",
+      hint: "Local files",
       icon: <Film size={14} />,
       action: () => { void pickAtmosphereMp4(); },
-      keywords: "atmosphere pick choose video mp4 file dialog",
+      keywords: "atmosphere pick choose add video mp4 file dialog playlist",
+    },
+    {
+      id: "atmosphere-pick-folder",
+      label: "Add folder as playlist…",
+      hint: "Named playlist from folder",
+      icon: <Folder size={14} />,
+      action: () => { void pickAtmosphereFolder(); },
+      keywords: "atmosphere folder directory playlist add videos scan",
     },
     {
       id: "atmosphere-clear",
       label: "Clear atmosphere video",
-      hint: "Remove path",
+      hint: "Remove playlist",
       icon: <VolumeX size={14} />,
       action: () => {
         const cur = useWorkspaceStore.getState().atmosphere;
-        persistAtmosphere({ ...cur, path: null, enabled: false });
+        persistAtmosphere({
+          ...cur,
+          path: null,
+          playlist: [],
+          playlistIndex: 0,
+          playlistName: "",
+          playlists: {},
+          enabled: false,
+        });
       },
-      keywords: "atmosphere clear remove video path",
+      keywords: "atmosphere clear remove video path playlist",
     },
     {
       id: "atmosphere-veil",

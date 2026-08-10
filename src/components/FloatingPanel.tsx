@@ -41,13 +41,17 @@ import { createSettleController } from "@/lib/snap-settle";
 
 type LiveGeo = { x: number; y: number; width: number; height: number };
 
+type ResizeDir = "n" | "e" | "s" | "w" | "ne" | "nw" | "se" | "sw";
+
+const MIN_PANEL_W = 320;
+const MIN_PANEL_H = 200;
+
 function FloatingPanelImpl({ panel }: { panel: PanelState }) {
   // Actions are stable zustand refs — never subscribe to the whole store.
   const focusPanel = useWorkspaceStore((s) => s.focusPanel);
   const closePanel = useWorkspaceStore((s) => s.closePanel);
   const minimizePanel = useWorkspaceStore((s) => s.minimizePanel);
   const movePanel = useWorkspaceStore((s) => s.movePanel);
-  const resizePanel = useWorkspaceStore((s) => s.resizePanel);
   const setPanelGeometry = useWorkspaceStore((s) => s.setPanelGeometry);
   const setSnapPreview = useWorkspaceStore((s) => s.setSnapPreview);
   const setSettlingPanelId = useWorkspaceStore((s) => s.setSettlingPanelId);
@@ -82,7 +86,12 @@ function FloatingPanelImpl({ panel }: { panel: PanelState }) {
   const atmoVideoOn = useWorkspaceStore((s) => atmosphereVideoActive(s.atmosphere));
 
   const dragRef = useRef<{ startX: number; startY: number; panelX: number; panelY: number } | null>(null);
-  const resizeRef = useRef<{ startX: number; startY: number; w: number; h: number } | null>(null);
+  const resizeRef = useRef<{
+    dir: ResizeDir;
+    startX: number;
+    startY: number;
+    rect: LiveGeo;
+  } | null>(null);
   const stickyZoneRef = useRef<SnapZoneId | null>(null);
   const [dragging, setDragging] = useState(false);
   /** Local geometry while dragging/resizing — avoids N store writes per mousemove. */
@@ -268,41 +277,56 @@ function FloatingPanelImpl({ panel }: { panel: PanelState }) {
     ]
   );
 
+  /**
+   * Direction-aware resize: `dir` picks which edges follow the pointer.
+   * East/south grow; west/north move the opposite edge while shrinking,
+   * anchoring the far edge. Commits atomically via setPanelGeometry.
+   */
   const onResizeStart = useCallback(
-    (e: React.MouseEvent) => {
+    (e: React.MouseEvent, dir: ResizeDir) => {
       e.preventDefault();
       e.stopPropagation();
       focusPanel(panel.id);
       clearSettle();
       setSettlingPanelId(panel.id);
       setDragging(true);
-      setLiveGeo({ x: panel.x, y: panel.y, width: panel.width, height: panel.height });
-      resizeRef.current = { startX: e.clientX, startY: e.clientY, w: panel.width, h: panel.height };
+      const rect = { x: panel.x, y: panel.y, width: panel.width, height: panel.height };
+      setLiveGeo(rect);
+      resizeRef.current = { dir, startX: e.clientX, startY: e.clientY, rect };
+
+      const computeRect = (ev: MouseEvent): LiveGeo => {
+        const ref = resizeRef.current;
+        if (!ref) return rect;
+        const dx = ev.clientX - ref.startX;
+        const dy = ev.clientY - ref.startY;
+        let { x, y, width, height } = ref.rect;
+        if (ref.dir.includes("e")) width = Math.max(MIN_PANEL_W, ref.rect.width + dx);
+        if (ref.dir.includes("s")) height = Math.max(MIN_PANEL_H, ref.rect.height + dy);
+        if (ref.dir.includes("w")) {
+          const w = Math.max(MIN_PANEL_W, ref.rect.width - dx);
+          x = ref.rect.x + (ref.rect.width - w);
+          width = w;
+        }
+        if (ref.dir.includes("n")) {
+          const h = Math.max(MIN_PANEL_H, ref.rect.height - dy);
+          y = ref.rect.y + (ref.rect.height - h);
+          height = h;
+        }
+        return { x, y, width, height };
+      };
 
       const onMove = (ev: MouseEvent) => {
-        if (!resizeRef.current) return;
-        const dx = ev.clientX - resizeRef.current.startX;
-        const dy = ev.clientY - resizeRef.current.startY;
-        const width = Math.max(320, resizeRef.current.w + dx);
-        const height = Math.max(200, resizeRef.current.h + dy);
-        setLiveGeo((g) =>
-          g
-            ? { ...g, width, height }
-            : { x: panel.x, y: panel.y, width, height }
-        );
+        setLiveGeo(computeRect(ev));
       };
       const onUp = (ev: MouseEvent) => {
         setDragging(false);
         if (resizeRef.current) {
-          const dx = ev.clientX - resizeRef.current.startX;
-          const dy = ev.clientY - resizeRef.current.startY;
           // Clear settle BEFORE the geometry commit so persistence saves it.
           setSettlingPanelId(null);
-          resizePanel(
-            panel.id,
-            Math.max(320, resizeRef.current.w + dx),
-            Math.max(200, resizeRef.current.h + dy)
-          );
+          setPanelGeometry(panel.id, computeRect(ev), {
+            vw: window.innerWidth,
+            vh: window.innerHeight,
+          });
         }
         setSettlingPanelId(null);
         setLiveGeo(null);
@@ -320,7 +344,7 @@ function FloatingPanelImpl({ panel }: { panel: PanelState }) {
       panel.width,
       panel.height,
       focusPanel,
-      resizePanel,
+      setPanelGeometry,
       setSettlingPanelId,
       clearSettle,
     ]
@@ -456,11 +480,39 @@ function FloatingPanelImpl({ panel }: { panel: PanelState }) {
         </ErrorBoundary>
       </div>
 
-      {/* Resize handle — invisible padded target (>=20px hit area) so the tiny
-          visual chevron doesn't gate the gesture (W2 audit). */}
+      {/* Resize handles — invisible padded targets (>=20px hit area). Eight
+          edges/corners so panels scale freely on all sides (W2 audit). */}
       <div
-        onMouseDown={onResizeStart}
-        className="absolute bottom-0 right-0 -m-1 h-6 w-6 cursor-se-resize touch-none"
+        onMouseDown={(e) => onResizeStart(e, "n")}
+        className="absolute -top-1 left-2 right-2 h-2 cursor-n-resize touch-none"
+      />
+      <div
+        onMouseDown={(e) => onResizeStart(e, "s")}
+        className="absolute -bottom-1 left-2 right-2 h-2 cursor-s-resize touch-none"
+      />
+      <div
+        onMouseDown={(e) => onResizeStart(e, "w")}
+        className="absolute -left-1 top-2 bottom-2 w-2 cursor-w-resize touch-none"
+      />
+      <div
+        onMouseDown={(e) => onResizeStart(e, "e")}
+        className="absolute -right-1 top-2 bottom-2 w-2 cursor-e-resize touch-none"
+      />
+      <div
+        onMouseDown={(e) => onResizeStart(e, "nw")}
+        className="absolute -left-1 -top-1 h-4 w-4 cursor-nw-resize touch-none"
+      />
+      <div
+        onMouseDown={(e) => onResizeStart(e, "ne")}
+        className="absolute -right-1 -top-1 h-4 w-4 cursor-ne-resize touch-none"
+      />
+      <div
+        onMouseDown={(e) => onResizeStart(e, "sw")}
+        className="absolute -bottom-1 -left-1 h-4 w-4 cursor-sw-resize touch-none"
+      />
+      <div
+        onMouseDown={(e) => onResizeStart(e, "se")}
+        className="absolute -bottom-1 -right-1 h-4 w-4 cursor-se-resize touch-none"
       >
         <svg className="absolute bottom-1 right-1 text-[var(--fg-faint)]" width="8" height="8" viewBox="0 0 8 8">
           <path d="M7 1L1 7M7 4L4 7" stroke="currentColor" strokeWidth="1" fill="none" />

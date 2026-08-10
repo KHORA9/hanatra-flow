@@ -2,6 +2,7 @@ import { motion } from "framer-motion";
 import { Pin, Minus, X } from "lucide-react";
 import { useWorkspaceStore } from "@/stores/workspace-store";
 import { getMotionPresets, prefersReducedMotion } from "@/lib/motion";
+import { Clock } from "@/components/Clock";
 import { api } from "@/lib/api";
 import {
   WORKSPACE_ALWAYS_ON_TOP_KEY,
@@ -33,13 +34,19 @@ export function OverlayControls() {
       animate={chrome.animate}
       exit={chrome.exit}
       transition={chrome.transition}
-      className="absolute inset-x-0 top-0 z-[60] flex h-8 items-center justify-end gap-0.5 px-2"
+      className="absolute inset-x-0 top-0 z-[60] flex h-8 items-center justify-between px-2"
     >
       <div
         data-tauri-drag-region
         className="absolute inset-0"
         style={{ WebkitAppRegion: "drag" } as React.CSSProperties}
       />
+      <div
+        className="relative z-[1] flex items-center"
+        style={{ WebkitAppRegion: "no-drag" } as React.CSSProperties}
+      >
+        <Clock />
+      </div>
       <div
         className="relative z-[1] flex items-center gap-0.5"
         style={{ WebkitAppRegion: "no-drag" } as React.CSSProperties}

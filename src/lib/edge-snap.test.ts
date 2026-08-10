@@ -53,13 +53,15 @@ describe("edge-snap", () => {
   it("pickSnapZone: top strip → thirds by X band", () => {
     const y = SNAP_PAD_TOP + 4;
     const work = snapWorkArea(UW);
-    expect(pickSnapZone({ x: work.x + 10, y }, UW)).toBe("left-third");
+    // Just inside the top strip but clear of the corner thresholds.
+    const notCornerX = SNAP_THRESHOLD_PX + 10;
+    expect(pickSnapZone({ x: work.x + notCornerX, y }, UW)).toBe("left-third");
     expect(pickSnapZone({ x: work.x + work.width / 2, y }, UW)).toBe(
       "center-third"
     );
-    expect(pickSnapZone({ x: work.x + work.width - 10, y }, UW)).toBe(
-      "right-third"
-    );
+    expect(
+      pickSnapZone({ x: work.x + work.width - notCornerX, y }, UW)
+    ).toBe("right-third");
   });
 
   it("pickSnapZone: left/right edges → halves when not top", () => {
@@ -70,10 +72,47 @@ describe("edge-snap", () => {
     );
   });
 
-  it("pickSnapZone: top corner prefers third over half", () => {
+  it("pickSnapZone: corner beats edge bands (quadrant wins)", () => {
     expect(
       pickSnapZone({ x: SNAP_PAD_X + 2, y: SNAP_PAD_TOP + 2 }, UW)
-    ).toBe("left-third");
+    ).toBe("top-left");
+    expect(
+      pickSnapZone({ x: UW.vw - SNAP_PAD_X - 2, y: SNAP_PAD_TOP + 2 }, UW)
+    ).toBe("top-right");
+    expect(
+      pickSnapZone({ x: SNAP_PAD_X + 2, y: UW.vh - SNAP_PAD_BOTTOM - 2 }, UW)
+    ).toBe("bottom-left");
+    expect(
+      pickSnapZone({ x: UW.vw - SNAP_PAD_X - 2, y: UW.vh - SNAP_PAD_BOTTOM - 2 }, UW)
+    ).toBe("bottom-right");
+  });
+
+  it("pickSnapZone: bottom strip → bottom-half", () => {
+    const y = UW.vh - SNAP_PAD_BOTTOM - 4;
+    expect(pickSnapZone({ x: UW.vw / 2, y }, UW)).toBe("bottom-half");
+  });
+
+  it("snapZoneRect: top/bottom halves and quadrants tile the work area", () => {
+    const work = snapWorkArea(UW);
+    const th = snapZoneRect("top-half", work);
+    const bh = snapZoneRect("bottom-half", work);
+    expect(th.x).toBe(work.x);
+    expect(th.y).toBe(work.y);
+    expect(th.width).toBe(work.width);
+    expect(th.height + bh.height).toBe(work.height);
+
+    const tl = snapZoneRect("top-left", work);
+    const tr = snapZoneRect("top-right", work);
+    const bl = snapZoneRect("bottom-left", work);
+    const br = snapZoneRect("bottom-right", work);
+    expect(tl.width + tr.width).toBe(work.width);
+    expect(bl.width + br.width).toBe(work.width);
+    expect(tl.height + bl.height).toBe(work.height);
+    expect(tr.height + br.height).toBe(work.height);
+    expect(tl.x).toBe(work.x);
+    expect(tl.y).toBe(work.y);
+    expect(br.x + br.width).toBe(work.x + work.width);
+    expect(br.y + br.height).toBe(work.y + work.height);
   });
 
   it("pickSnapZone: interior → null", () => {

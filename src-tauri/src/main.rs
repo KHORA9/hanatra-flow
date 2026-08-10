@@ -124,6 +124,7 @@ async fn main() {
     let result = tauri::Builder::default()
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(state)
         .invoke_handler(tauri::generate_handler![
             cmd_api_token,
@@ -144,7 +145,7 @@ async fn main() {
             webview::cmd_webview_allow_host,
             webview::cmd_which,
             media::cmd_allow_media_file,
-            cmd_git_status,
+            media::cmd_list_media_dir,
         ])
         .run(tauri::generate_context!());
     if let Err(e) = result {
@@ -271,35 +272,6 @@ async fn cmd_load_settings(
         .map_err(|e| e.to_string())
 }
 
-/// Read-only git pulse: branch + porcelain status for a project dir.
-/// Async + timeout so a slow/absent git never blocks the UI.
-#[tauri::command]
-async fn cmd_git_status(dir: String) -> Result<serde_json::Value, String> {
-    if dir.trim().is_empty() {
-        return Ok(serde_json::json!({ "ok": false, "error": "no dir" }));
-    }
-    let output = tokio::process::Command::new("git")
-        .args(["-C", dir.trim(), "status", "--porcelain", "-b"])
-        .output()
-        .await
-        .map_err(|e| e.to_string())?;
-    if !output.status.success() {
-        return Ok(serde_json::json!({ "ok": false, "error": "not a git repo" }));
-    }
-    let text = String::from_utf8_lossy(&output.stdout);
-    let mut branch = String::new();
-    let mut dirty = 0usize;
-    for line in text.lines() {
-        if let Some(rest) = line.strip_prefix("## ") {
-            branch = rest.split("...").next().unwrap_or(rest).to_string();
-        } else if !line.trim().is_empty() {
-            dirty += 1;
-        }
-    }
-    Ok(serde_json::json!({
-        "ok": true,
-        "branch": branch,
-        "dirty": dirty,
-    }))
-}
+
+
 
