@@ -23,12 +23,17 @@ export default defineConfig({
     },
   },
   build: {
+    target: "esnext",
     rollupOptions: {
       output: {
         manualChunks: {
+          vendor: ["react", "react-dom"],
+          zustand: ["zustand"],
+          "framer-motion": ["framer-motion"],
           "syntax-highlighter": ["react-syntax-highlighter"],
           markdown: ["react-markdown"],
           xterm: ["@xterm/xterm", "@xterm/addon-fit"],
+          "lucide-icons": ["lucide-react"],
         },
       },
     },
