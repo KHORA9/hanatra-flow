@@ -244,7 +244,7 @@ export function LauncherPanelContent() {
         </div>
         <input
           value={query}
-          onChange={(e) => { setQuery(e.target.value); setSelected(0); }}
+          onChange={(e) => setQuery(e.target.value)}
           placeholder="Filter tools by name or URL..."
           className="w-full pl-10 pr-4 py-2.5 rounded-lg bg-white/[0.06] border border-[var(--line)] text-[12px] text-[var(--fg)] placeholder:text-[var(--fg-faint)]/60 focus:outline-none focus:ring-2 focus:ring-[var(--accent-glow)] focus:border-transparent transition-all duration-200 group-hover:border-[var(--line-strong)]"
         />

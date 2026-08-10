@@ -1,45 +1,36 @@
-```
 # Dependencies
 node_modules/
 
 # Build outputs
 dist/
 build/
-*.js.map
-*.ts.map
+
+# Rust
+src-tauri/target/
 
 # Environment
 .env
 .env.local
-*.env.*
 
 # Editors
 .vscode/
 .idea/
 *.swp
 *.swo
-*.tmp
 
 # Logs
 *.log
 
-# Python (if present)
-__pycache__/
-*.pyc
-*.pyo
-*.pyd
+# Tauri generated ACL schemas
+src-tauri/gen/schemas/
 
-# Coverage
-coverage/
-htmlcov/
-.coverage
-
-# Distribution / packaging
-*.tar.gz
-*.whl
-*.egg-info/
+# Local agent / smoke artefacts (machine-specific paths, screenshots)
+evidence/
+graphify-out/
+.superpowers/
+test-results/
+playwright-report/
 
 # OS generated files
 .DS_Store
 Thumbs.db
-```

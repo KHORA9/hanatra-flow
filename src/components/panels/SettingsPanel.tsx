@@ -1,8 +1,7 @@
 ﻿import { useState, useEffect, useCallback } from "react";
-import { motion } from "framer-motion";
 import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
-import { Key, Check, Loader2, Folder, Terminal, Clapperboard, Trash2, Pencil, Film, Layers, Rocket, Sparkles } from "lucide-react";
+import { Key, Check, Loader2, Folder, Terminal, Clapperboard, Trash2, Pencil, Film, Layers, Rocket } from "lucide-react";
 import { api, invalidateCachedSetting } from "@/lib/api";
 import {
   TOOL_OVERRIDES_KEY,
