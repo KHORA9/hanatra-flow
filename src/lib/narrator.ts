@@ -47,3 +47,9 @@ export async function getNarratorScoreboard(): Promise<NarratorScoreboard> {
 export async function getNarratorNow(): Promise<string> {
   return narratorFetch("/now");
 }
+
+/** Deliver an operator note into Amina's memory lane via the narrator. */
+export async function postOperatorNote(text: string): Promise<void> {
+  if (!IS_TAURI) throw new Error("narrator requires the Tauri runtime");
+  await invoke<string>("cmd_narrator_post_note", { text });
+}

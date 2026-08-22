@@ -5,10 +5,12 @@ import {
   ChevronDown,
   ChevronRight,
   Unplug,
+  Send,
 } from "lucide-react";
 import {
   getNarratorFeed,
   getNarratorScoreboard,
+  postOperatorNote,
   type NarratorFeedLine,
   type NarratorScoreboard,
 } from "@/lib/narrator";
@@ -80,6 +82,10 @@ export function MissionControlPanelContent() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [sending, setSending] = useState(false);
+  const [sentTick, setSentTick] = useState(0);
+  const [sendError, setSendError] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     setRefreshing(true);
@@ -107,6 +113,23 @@ export function MissionControlPanelContent() {
 
   const live = score?.backend_up === true;
   const down = score?.backend_up === false;
+
+  const sendNote = useCallback(async () => {
+    const text = draft.trim();
+    if (!text || sending) return;
+    setSending(true);
+    setSendError(null);
+    try {
+      await postOperatorNote(text);
+      setDraft("");
+      setSentTick((t) => t + 1);
+      setTimeout(refresh, 400);
+    } catch (e) {
+      setSendError(String(e));
+    } finally {
+      setSending(false);
+    }
+  }, [draft, sending, refresh]);
 
   return (
     <div className="flex h-full flex-col p-3">
@@ -169,6 +192,46 @@ export function MissionControlPanelContent() {
         {typeof score?.queued_backlog === "number" && (
           <ScoreRow label="Queued" value={String(score.queued_backlog)} />
         )}
+      </div>
+
+      {/* Thought-box */}
+      <div className="mb-3 rounded-lg bg-white/[0.04] p-2">
+        <p className="mb-1 px-1 text-[10px] uppercase tracking-widest text-[var(--fg-faint)]">
+          Tell Amina
+        </p>
+        <textarea
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) sendNote();
+          }}
+          placeholder="A thought, a steer, a decision — delivered to her memory lane..."
+          rows={2}
+          maxLength={2000}
+          className="w-full resize-none rounded-md bg-white/[0.06] px-2.5 py-1.5 text-[11px] text-[var(--fg)] placeholder:text-[var(--fg-faint)]/60 focus:outline-none"
+        />
+        <div className="mt-1 flex items-center gap-2 px-1">
+          {sendError ? (
+            <span className="truncate text-[10px] text-red-400/90">
+              failed: {sendError}
+            </span>
+          ) : sentTick > 0 ? (
+            <span key={sentTick} className="text-[10px] text-emerald-400/80">
+              delivered to her memory lane
+            </span>
+          ) : (
+            <span className="text-[10px] text-[var(--fg-faint)]">
+              Ctrl+Enter to send
+            </span>
+          )}
+          <button
+            onClick={sendNote}
+            disabled={!draft.trim() || sending}
+            className="ml-auto flex items-center gap-1 rounded-md bg-indigo-500/10 px-3 py-1 text-[11px] text-indigo-400/80 transition-colors hover:bg-indigo-500/20 disabled:opacity-30"
+          >
+            <Send size={10} /> {sending ? "sending..." : "Send"}
+          </button>
+        </div>
       </div>
 
       {/* Feed */}

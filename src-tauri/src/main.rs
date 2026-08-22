@@ -130,6 +130,7 @@ async fn main() {
             cmd_api_token,
             cmd_api_port,
             cmd_narrator_fetch,
+            cmd_narrator_post_note,
             cmd_get_conversations,
             cmd_create_conversation,
             cmd_delete_conversation,
@@ -193,6 +194,34 @@ async fn cmd_narrator_fetch(
     let body = resp.text().await.map_err(|e| e.to_string())?;
     if !status.is_success() {
         return Err(format!("narrator {path} -> {status}"));
+    }
+    Ok(body)
+}
+
+/// Deliver an operator note through the narrator's single write endpoint
+/// (POST /note). The ONLY write path into the AI-OS from this app: the
+/// narrator sanitizes, caps, and appends to the operator memory lane.
+#[tauri::command]
+async fn cmd_narrator_post_note(
+    state: tauri::State<'_, Arc<AppState>>,
+    text: String,
+) -> Result<String, String> {
+    if text.len() > 4096 {
+        return Err("note too long".into());
+    }
+    let payload = serde_json::json!({ "text": text });
+    let resp = state
+        .http
+        .post("http://127.0.0.1:8721/note")
+        .timeout(std::time::Duration::from_secs(5))
+        .json(&payload)
+        .send()
+        .await
+        .map_err(|e| format!("narrator unreachable: {e}"))?;
+    let status = resp.status();
+    let body = resp.text().await.map_err(|e| e.to_string())?;
+    if !status.is_success() {
+        return Err(format!("narrator /note -> {status}: {body}"));
     }
     Ok(body)
 }

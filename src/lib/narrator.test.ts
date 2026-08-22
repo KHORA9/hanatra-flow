@@ -10,6 +10,7 @@ import {
   narratorFetch,
   getNarratorFeed,
   getNarratorScoreboard,
+  postOperatorNote,
 } from "./narrator";
 
 describe("narrator lib", () => {
@@ -60,5 +61,18 @@ describe("narrator lib", () => {
   it("surfaces narrator errors (unreachable) as rejections", async () => {
     invokeMock.mockRejectedValue("narrator unreachable: timeout");
     await expect(getNarratorFeed()).rejects.toContain("unreachable");
+  });
+
+  it("postOperatorNote routes through cmd_narrator_post_note", async () => {
+    invokeMock.mockResolvedValue('{"ok":true}');
+    await postOperatorNote("steer left");
+    expect(invokeMock).toHaveBeenCalledWith("cmd_narrator_post_note", {
+      text: "steer left",
+    });
+  });
+
+  it("postOperatorNote propagates failures", async () => {
+    invokeMock.mockRejectedValue("narrator /note -> 503");
+    await expect(postOperatorNote("x")).rejects.toContain("503");
   });
 });
