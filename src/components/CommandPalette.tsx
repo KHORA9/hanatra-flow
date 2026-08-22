@@ -616,7 +616,7 @@ export function CommandPalette({ restored = false }: { restored?: boolean }) {
     ...webLaunchCommands,
     ...customLaunchCommands,
     { id: "research", label: "Open Research", hint: "Quick links", icon: <BookOpen size={14} />, action: () => openPanel("research"), keywords: "research bookmarks links articles" },
-    { id: "mission", label: "Mission Control", hint: "Amina live feed", icon: <Radar size={14} />, action: () => openPanel("mission"), keywords: "mission control amina ai os narrator live feed activity health monitor" },
+    { id: "mission", label: "Mission Control", hint: "Amina live feed + project portfolio", icon: <Radar size={14} />, action: () => openPanel("mission"), keywords: "mission control amina ai os narrator live feed activity health monitor portfolio projects vram" },
     { id: "settings", label: "Settings", hint: "API keys", icon: <Settings size={14} />, action: () => openPanel("settings"), keywords: "settings api keys config providers" },
     { id: "check-updates", label: "Check for updates", hint: "About / updates", icon: <RefreshCw size={14} />, action: () => openPanel("settings"), keywords: "update updates check upgrade version about" },
     { id: "cascade", label: "Tile 2Ã—2", hint: "Quadrant layout", icon: <LayoutGrid size={14} />, action: () => cascadePanels(), keywords: "tile 2x2 cascade layout arrange stack quadrants four grid" },

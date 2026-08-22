@@ -21,6 +21,20 @@ export interface NarratorScoreboard {
   blocked?: number | null;
   queued_backlog?: number;
   down_reason?: string;
+  vram_used_gb?: number;
+  vram_total_gb?: number;
+  vram_pct?: number;
+  vram_state?: "ok" | "tight" | "full";
+  engines_on_card?: number;
+  brain_signal_stale?: boolean;
+}
+
+export interface NarratorProject {
+  project: string;
+  status: "Active" | "Inactive" | "Archived";
+  open_tasks: number;
+  blockers: number;
+  last_updated: string;
 }
 
 /**
@@ -46,6 +60,13 @@ export async function getNarratorScoreboard(): Promise<NarratorScoreboard> {
 
 export async function getNarratorNow(): Promise<string> {
   return narratorFetch("/now");
+}
+
+export async function getPortfolio(): Promise<NarratorProject[]> {
+  const raw = await narratorFetch("/portfolio");
+  const parsed = JSON.parse(raw) as { projects?: unknown };
+  if (!Array.isArray(parsed.projects)) return [];
+  return parsed.projects as NarratorProject[];
 }
 
 /** Deliver an operator note into Amina's memory lane via the narrator. */

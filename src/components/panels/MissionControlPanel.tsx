@@ -6,13 +6,17 @@ import {
   ChevronRight,
   Unplug,
   Send,
+  Radar,
+  LayoutGrid,
 } from "lucide-react";
 import {
   getNarratorFeed,
   getNarratorScoreboard,
+  getPortfolio,
   postOperatorNote,
   type NarratorFeedLine,
   type NarratorScoreboard,
+  type NarratorProject,
 } from "@/lib/narrator";
 
 const POLL_MS = 15_000;
@@ -77,6 +81,51 @@ function FeedItem({ line }: { line: NarratorFeedLine }) {
 }
 
 export function MissionControlPanelContent() {
+  const [tab, setTab] = useState<"amina" | "portfolio">("amina");
+  return (
+    <div className="flex h-full flex-col">
+      <div className="flex shrink-0 items-center gap-1 border-b border-white/[0.06] px-3 py-1.5">
+        <TabButton active={tab === "amina"} onClick={() => setTab("amina")} icon={<Radar size={11} />}>
+          Amina
+        </TabButton>
+        <TabButton active={tab === "portfolio"} onClick={() => setTab("portfolio")} icon={<LayoutGrid size={11} />}>
+          Portfolio
+        </TabButton>
+      </div>
+      <div className="min-h-0 flex-1">
+        {tab === "amina" ? <AminaTab /> : <PortfolioTab />}
+      </div>
+    </div>
+  );
+}
+
+function TabButton({
+  active,
+  onClick,
+  icon,
+  children,
+}: {
+  active: boolean;
+  onClick: () => void;
+  icon: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[11px] transition-colors ${
+        active
+          ? "bg-white/[0.08] text-[var(--fg)]"
+          : "text-[var(--fg-faint)] hover:bg-white/[0.04] hover:text-[var(--fg-muted)]"
+      }`}
+    >
+      {icon}
+      {children}
+    </button>
+  );
+}
+
+function AminaTab() {
   const [score, setScore] = useState<NarratorScoreboard | null>(null);
   const [feed, setFeed] = useState<NarratorFeedLine[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -192,6 +241,48 @@ export function MissionControlPanelContent() {
         {typeof score?.queued_backlog === "number" && (
           <ScoreRow label="Queued" value={String(score.queued_backlog)} />
         )}
+        {typeof score?.vram_used_gb === "number" && (
+          <div className="mt-1 border-t border-white/[0.06] px-1 pt-1.5">
+            <div className="flex items-baseline justify-between gap-3">
+              <span className="text-[10px] uppercase tracking-widest text-[var(--fg-faint)]">
+                Card memory
+              </span>
+              <span
+                className={`text-[12px] ${
+                  score?.vram_state === "full"
+                    ? "text-red-400/90"
+                    : score?.vram_state === "tight"
+                      ? "text-amber-400/90"
+                      : "text-[var(--fg)]"
+                }`}
+              >
+                {score.vram_used_gb} / {score?.vram_total_gb ?? 16} GB ({score?.vram_pct ?? "?"}%)
+              </span>
+            </div>
+            <div className="mt-1 h-1 overflow-hidden rounded-full bg-white/[0.08]">
+              <div
+                className={`h-full rounded-full transition-all ${
+                  score?.vram_state === "full"
+                    ? "bg-red-400/80"
+                    : score?.vram_state === "tight"
+                      ? "bg-amber-400/80"
+                      : "bg-emerald-400/70"
+                }`}
+                style={{ width: `${Math.min(100, score?.vram_pct ?? 0)}%` }}
+              />
+            </div>
+            <p className="mt-1 text-[10px] text-[var(--fg-faint)]">
+              {(score?.engines_on_card ?? 0) > 0
+                ? `${score?.engines_on_card} model engine(s) on the card — it's shared right now`
+                : "no model engines — the card is yours alone"}
+            </p>
+            {score?.brain_signal_stale && (
+              <p className="mt-0.5 text-[10px] text-amber-400/80">
+                Brain line above is stale — nothing is actually loaded on the card.
+              </p>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Thought-box */}
@@ -248,6 +339,115 @@ export function MissionControlPanelContent() {
             <FeedItem key={`${line.ts}-${i}`} line={line} />
           ))
         )}
+      </div>
+    </div>
+  );
+}
+
+const STATUS_DOT: Record<string, string> = {
+  Active: "bg-emerald-400",
+  Inactive: "bg-amber-400",
+  Archived: "bg-zinc-500",
+};
+
+function daysSince(dateStr: string): number | null {
+  const then = new Date(dateStr + "T00:00:00");
+  if (Number.isNaN(then.getTime())) return null;
+  return Math.floor((Date.now() - then.getTime()) / 86_400_000);
+}
+
+function PortfolioTab() {
+  const [projects, setProjects] = useState<NarratorProject[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const refresh = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      setProjects(await getPortfolio());
+      setError(null);
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    refresh();
+    const t = setInterval(refresh, POLL_MS * 4);
+    return () => clearInterval(t);
+  }, [refresh]);
+
+  const active = projects.filter((p) => p.status === "Active");
+  const totalOpen = active.reduce((n, p) => n + p.open_tasks, 0);
+  const totalBlockers = projects.reduce((n, p) => n + p.blockers, 0);
+
+  return (
+    <div className="flex h-full flex-col p-3">
+      <div className="mb-2 flex items-center gap-2 px-1">
+        <span className="text-[11px] text-[var(--fg-muted)]">
+          {loading
+            ? "loading portfolio..."
+            : `${projects.length} projects · ${active.length} active · ${totalOpen} open tasks` +
+              (totalBlockers > 0 ? ` · ${totalBlockers} blockers` : "")}
+        </span>
+        <button
+          onClick={refresh}
+          className="ml-auto text-[var(--fg-faint)] transition-colors hover:text-[var(--fg-muted)]"
+          title="Refresh now"
+        >
+          <RefreshCw size={11} className={refreshing ? "animate-spin" : ""} />
+        </button>
+      </div>
+
+      {error && (
+        <div className="mb-2 flex items-center gap-2 rounded-lg bg-red-500/10 px-3 py-2 text-[11px] text-red-300/90">
+          <Unplug size={11} />
+          <span className="truncate">Portfolio feed unavailable — is the narrator running?</span>
+        </div>
+      )}
+
+      <div className="grid flex-1 grid-cols-2 content-start gap-1.5 overflow-y-auto scrollbar-ghost">
+        {projects.map((p) => {
+          const age = daysSince(p.last_updated);
+          const stale = p.status === "Active" && age !== null && age > 7;
+          return (
+            <div
+              key={p.project}
+              className="rounded-lg bg-white/[0.04] px-2.5 py-2 transition-colors hover:bg-white/[0.06]"
+            >
+              <div className="flex items-center gap-1.5">
+                <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${STATUS_DOT[p.status] ?? "bg-zinc-500"}`} />
+                <span className="truncate text-[12px] font-medium text-[var(--fg)]" title={p.project}>
+                  {p.project}
+                </span>
+                {p.blockers > 0 && (
+                  <span className="ml-auto shrink-0 rounded-full bg-red-500/15 px-1.5 py-0.5 text-[9px] font-medium text-red-400/90">
+                    {p.blockers} blocked
+                  </span>
+                )}
+              </div>
+              <div className="mt-1 flex items-center gap-2 text-[10px] text-[var(--fg-faint)]">
+                <span>{p.status}</span>
+                <span>·</span>
+                <span>
+                  {p.open_tasks} open
+                </span>
+                {age !== null && (
+                  <>
+                    <span>·</span>
+                    <span className={stale ? "text-amber-400/80" : ""}>
+                      {age === 0 ? "today" : age === 1 ? "yesterday" : `${age}d ago`}
+                    </span>
+                  </>
+                )}
+              </div>
+            </div>
+          );
+        })}
       </div>
     </div>
   );

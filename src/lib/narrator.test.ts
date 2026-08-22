@@ -10,6 +10,7 @@ import {
   narratorFetch,
   getNarratorFeed,
   getNarratorScoreboard,
+  getPortfolio,
   postOperatorNote,
 } from "./narrator";
 
@@ -56,6 +57,31 @@ describe("narrator lib", () => {
     const sb = await getNarratorScoreboard();
     expect(sb.backend_up).toBe(true);
     expect(sb.brain).toContain("iq2_m");
+  });
+
+  it("getPortfolio returns the projects array", async () => {
+    invokeMock.mockResolvedValue(
+      JSON.stringify({
+        projects: [
+          {
+            project: "Human-Layer",
+            status: "Active",
+            open_tasks: 1,
+            blockers: 0,
+            last_updated: "2026-08-21",
+          },
+        ],
+      })
+    );
+    const projects = await getPortfolio();
+    expect(projects).toHaveLength(1);
+    expect(projects[0].project).toBe("Human-Layer");
+    expect(projects[0].status).toBe("Active");
+  });
+
+  it("getPortfolio tolerates a malformed payload", async () => {
+    invokeMock.mockResolvedValue(JSON.stringify({ nope: true }));
+    expect(await getPortfolio()).toEqual([]);
   });
 
   it("surfaces narrator errors (unreachable) as rejections", async () => {

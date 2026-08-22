@@ -178,7 +178,7 @@ async fn cmd_narrator_fetch(
     state: tauri::State<'_, Arc<AppState>>,
     path: String,
 ) -> Result<String, String> {
-    const ALLOWED: [&str; 4] = ["/feed", "/scoreboard", "/now", "/health"];
+    const ALLOWED: [&str; 5] = ["/feed", "/scoreboard", "/now", "/health", "/portfolio"];
     if !ALLOWED.contains(&path.as_str()) {
         return Err(format!("narrator path not allowed: {path}"));
     }
