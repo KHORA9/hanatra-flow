@@ -129,6 +129,7 @@ async fn main() {
         .invoke_handler(tauri::generate_handler![
             cmd_api_token,
             cmd_api_port,
+            cmd_narrator_fetch,
             cmd_get_conversations,
             cmd_create_conversation,
             cmd_delete_conversation,
@@ -166,6 +167,34 @@ async fn cmd_api_token(state: tauri::State<'_, Arc<AppState>>) -> Result<String,
 #[tauri::command]
 async fn cmd_api_port(state: tauri::State<'_, Arc<AppState>>) -> Result<u16, String> {
     Ok(state.api_port)
+}
+
+/// Proxy a read-only GET to the Human-Layer narrator feed (127.0.0.1:8721).
+/// Path-whitelisted: the narrator is loopback-only and serves no secrets, but
+/// the webview must not be able to arbitrary-fetch through this command.
+#[tauri::command]
+async fn cmd_narrator_fetch(
+    state: tauri::State<'_, Arc<AppState>>,
+    path: String,
+) -> Result<String, String> {
+    const ALLOWED: [&str; 4] = ["/feed", "/scoreboard", "/now", "/health"];
+    if !ALLOWED.contains(&path.as_str()) {
+        return Err(format!("narrator path not allowed: {path}"));
+    }
+    let url = format!("http://127.0.0.1:8721{path}");
+    let resp = state
+        .http
+        .get(&url)
+        .timeout(std::time::Duration::from_secs(5))
+        .send()
+        .await
+        .map_err(|e| format!("narrator unreachable: {e}"))?;
+    let status = resp.status();
+    let body = resp.text().await.map_err(|e| e.to_string())?;
+    if !status.is_success() {
+        return Err(format!("narrator {path} -> {status}"));
+    }
+    Ok(body)
 }
 
 #[tauri::command]

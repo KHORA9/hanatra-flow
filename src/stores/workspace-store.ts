@@ -5,7 +5,7 @@ import {
   atmosphereVideoActive,
 } from "@/lib/workspace-atmosphere";
 
-export type PanelType = "terminal" | "chat" | "webview" | "research" | "settings" | "launcher";
+export type PanelType = "terminal" | "chat" | "webview" | "research" | "settings" | "launcher" | "mission";
 
 export interface PanelState {
   id: string;
@@ -165,6 +165,7 @@ const FALLBACK_SIZE: Record<PanelType, { w: number; h: number }> = {
   research: { w: 420, h: 500 },
   settings: { w: 520, h: 480 },
   launcher: { w: 560, h: 560 },
+  mission: { w: 460, h: 620 },
 };
 
 function liveViewport(override?: ViewportSize): ViewportSize {
@@ -195,6 +196,7 @@ function defaultSizeFor(type: PanelType): { w: number; h: number } {
     research: { w: Math.min(420, maxW), h: Math.min(Math.max(Math.round(vh * 0.65), 500), maxH) },
     settings: { w: Math.min(520, maxW), h: Math.min(Math.max(Math.round(vh * 0.6), 480), maxH) },
     launcher: { w: Math.min(560, maxW), h: Math.min(560, maxH) },
+    mission: { w: Math.min(460, maxW), h: Math.min(Math.max(Math.round(vh * 0.7), 560), maxH) },
   };
   return target[type];
 }
@@ -204,9 +206,10 @@ const defaultTitle: Record<PanelType, string> = {
   chat: "Chat",
   webview: "Browser",
   research: "Research",
-  settings: "Settings",
-  launcher: "Command Deck",
-};
+    settings: "Settings",
+    launcher: "Command Deck",
+    mission: "Mission Control",
+  };
 
 const MIN_W = 280;
 const MIN_H = 180;
@@ -501,7 +504,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
     const { panels, nextZ } = get();
     // Singleton: Command Deck + Settings + Research — reopen focuses/restores instead of stacking.
     // Chat stays multi-open (cold-start / parallel threads may want more than one).
-    if (type === "launcher" || type === "settings" || type === "research") {
+    if (type === "launcher" || type === "settings" || type === "research" || type === "mission") {
       const existing = panels.find((p) => p.type === type);
       if (existing) {
         get().focusPanel(existing.id);

@@ -32,6 +32,7 @@ import { SettingsPanelContent } from "@/components/panels/SettingsPanel";
 import { LauncherPanelContent } from "@/components/panels/LauncherPanel";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { SiphonTabStrip } from "@/components/SiphonTabStrip";
+import { MissionControlPanelContent } from "@/components/panels/MissionControlPanel";
 import {
   getMotionPresets,
   prefersReducedMotion,
@@ -477,6 +478,7 @@ function FloatingPanelImpl({ panel }: { panel: PanelState }) {
         {panel.type === "research" && <ResearchPanelContent />}
         {panel.type === "settings" && <SettingsPanelContent />}
         {panel.type === "launcher" && <LauncherPanelContent />}
+        {panel.type === "mission" && <MissionControlPanelContent />}
         </ErrorBoundary>
       </div>
 

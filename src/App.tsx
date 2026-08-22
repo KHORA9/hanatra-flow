@@ -17,7 +17,7 @@ import { CommandPalette } from "@/components/CommandPalette";
 import { GlanceMode } from "@/components/GlanceMode";
 import { HelpOverlay } from "@/components/HelpOverlay";
 import { AnimatePresence, motion } from "framer-motion";
-import { Terminal, MessageSquare, Globe, BookOpen, Settings, Rocket } from "lucide-react";
+import { Terminal, MessageSquare, Globe, BookOpen, Settings, Rocket, Radar } from "lucide-react";
 import { getMotionPresets, prefersReducedMotion } from "@/lib/motion";
 import { api, cachedGetSetting } from "@/lib/api";
 import {
@@ -42,6 +42,7 @@ const PANEL_TYPE_ICON: Record<PanelType, typeof Terminal> = {
   research: BookOpen,
   settings: Settings,
   launcher: Rocket,
+  mission: Radar,
 };
 
 const MAX_VISIBLE_PILLS = 6;

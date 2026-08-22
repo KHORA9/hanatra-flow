@@ -1,7 +1,7 @@
 import { motion } from "framer-motion";
 import { useEffect, useState } from "react";
 import { useWorkspaceStore } from "@/stores/workspace-store";
-import { Terminal, MessageSquare, Globe, BookOpen, Settings, LayoutGrid, Rocket } from "lucide-react";
+import { Terminal, MessageSquare, Globe, BookOpen, Settings, LayoutGrid, Rocket, Radar } from "lucide-react";
 import type { PanelType } from "@/stores/workspace-store";
 import { getMotionPresets, prefersReducedMotion } from "@/lib/motion";
 import { atmosphereVideoActive } from "@/lib/workspace-atmosphere";
@@ -13,6 +13,7 @@ const typeIcon: Record<PanelType, React.ReactNode> = {
   research: <BookOpen size={16} strokeWidth={1.5} />,
   settings: <Settings size={16} strokeWidth={1.5} />,
   launcher: <Rocket size={16} strokeWidth={1.5} />,
+  mission: <Radar size={16} strokeWidth={1.5} />,
 };
 
 export function GlanceMode() {

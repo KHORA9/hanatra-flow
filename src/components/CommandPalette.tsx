@@ -91,7 +91,7 @@ import { rankByScore, scoreCommand } from "@/lib/fuzzy-match";
 import { useWorkspaceStore } from "@/stores/workspace-store";
 import { open } from "@tauri-apps/plugin-dialog";
 import { invoke } from "@tauri-apps/api/core";
-import { Terminal, MessageSquare, Globe, BookOpen, Search, Zap, Eye, Settings, Rocket, LayoutGrid, Columns2, Maximize2, Minimize2, PanelTopClose, XCircle, Aperture, Clapperboard, Magnet, Pin, Film, VolumeX, Layers, Folder, RefreshCw } from "lucide-react";
+import { Terminal, MessageSquare, Globe, BookOpen, Search, Zap, Eye, Settings, Rocket, LayoutGrid, Columns2, Maximize2, Minimize2, PanelTopClose, XCircle, Aperture, Clapperboard, Magnet, Pin, Film, VolumeX, Layers, Folder, RefreshCw, Radar } from "lucide-react";
 
 interface Command {
   id: string;
@@ -616,6 +616,7 @@ export function CommandPalette({ restored = false }: { restored?: boolean }) {
     ...webLaunchCommands,
     ...customLaunchCommands,
     { id: "research", label: "Open Research", hint: "Quick links", icon: <BookOpen size={14} />, action: () => openPanel("research"), keywords: "research bookmarks links articles" },
+    { id: "mission", label: "Mission Control", hint: "Amina live feed", icon: <Radar size={14} />, action: () => openPanel("mission"), keywords: "mission control amina ai os narrator live feed activity health monitor" },
     { id: "settings", label: "Settings", hint: "API keys", icon: <Settings size={14} />, action: () => openPanel("settings"), keywords: "settings api keys config providers" },
     { id: "check-updates", label: "Check for updates", hint: "About / updates", icon: <RefreshCw size={14} />, action: () => openPanel("settings"), keywords: "update updates check upgrade version about" },
     { id: "cascade", label: "Tile 2Ã—2", hint: "Quadrant layout", icon: <LayoutGrid size={14} />, action: () => cascadePanels(), keywords: "tile 2x2 cascade layout arrange stack quadrants four grid" },

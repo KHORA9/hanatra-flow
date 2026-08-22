@@ -1,0 +1,49 @@
+import { invoke } from "@tauri-apps/api/core";
+
+const IS_TAURI =
+  typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+
+export interface NarratorFeedLine {
+  ts: string;
+  kind: string;
+  type: string;
+  text: string;
+}
+
+export interface NarratorScoreboard {
+  backend_up?: boolean;
+  checked_at?: string;
+  brain?: string;
+  auto_tick?: boolean | null;
+  executing?: number | null;
+  executing_now?: number;
+  awaiting_your_approval?: number | null;
+  blocked?: number | null;
+  queued_backlog?: number;
+  down_reason?: string;
+}
+
+/**
+ * Read-only proxy into the Human-Layer narrator (loopback :8721) via the
+ * Rust-side path-whitelisted command — the webview CSP stays tight.
+ */
+export async function narratorFetch(path: string): Promise<string> {
+  if (!IS_TAURI) throw new Error("narrator requires the Tauri runtime");
+  return invoke<string>("cmd_narrator_fetch", { path });
+}
+
+export async function getNarratorFeed(): Promise<NarratorFeedLine[]> {
+  const raw = await narratorFetch("/feed");
+  const parsed = JSON.parse(raw) as { lines?: unknown };
+  if (!Array.isArray(parsed.lines)) return [];
+  return parsed.lines as NarratorFeedLine[];
+}
+
+export async function getNarratorScoreboard(): Promise<NarratorScoreboard> {
+  const raw = await narratorFetch("/scoreboard");
+  return JSON.parse(raw) as NarratorScoreboard;
+}
+
+export async function getNarratorNow(): Promise<string> {
+  return narratorFetch("/now");
+}
