@@ -199,7 +199,7 @@ export function LauncherPanelContent() {
       {/* Brand header with enhanced visual hierarchy */}
       <div className="mb-5 flex items-center gap-3 animate-slide-up">
         <div className="relative">
-          <Aperture size={24} className="brand-mark text-brass-200 animate-glow-pulse" />
+          <Aperture size={24} className="brand-mark text-peach-200 animate-glow-pulse" />
           <div className="absolute inset-0 animate-pulse-ring rounded-full" />
         </div>
         <div>
@@ -336,7 +336,7 @@ export function LauncherPanelContent() {
                           {t.kind === "cli" && (
                             <button
                               onClick={() => startEdit(t)}
-                              className="text-[var(--fg-faint)] opacity-0 transition-opacity hover:text-brass-200/90 group-hover:opacity-100"
+                              className="text-[var(--fg-faint)] opacity-0 transition-opacity hover:text-peach-200/90 group-hover:opacity-100"
                               title="Edit launch command"
                             >
                               <Pencil size={11} />

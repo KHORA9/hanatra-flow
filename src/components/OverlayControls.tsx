@@ -2,7 +2,6 @@ import { motion } from "framer-motion";
 import { Pin, Minus, X } from "lucide-react";
 import { useWorkspaceStore } from "@/stores/workspace-store";
 import { getMotionPresets, prefersReducedMotion } from "@/lib/motion";
-import { Clock } from "@/components/Clock";
 import { api } from "@/lib/api";
 import {
   WORKSPACE_ALWAYS_ON_TOP_KEY,
@@ -43,10 +42,11 @@ export function OverlayControls() {
       />
       <div
         className="relative z-[1] flex items-center"
-        style={{ WebkitAppRegion: "no-drag" } as React.CSSProperties}
-      >
-        <Clock />
-      </div>
+        style={{
+          WebkitAppRegion: "no-drag",
+          paddingLeft: "var(--spine-w, 86px)",
+        } as React.CSSProperties}
+      />
       <div
         className="relative z-[1] flex items-center gap-0.5"
         style={{ WebkitAppRegion: "no-drag" } as React.CSSProperties}

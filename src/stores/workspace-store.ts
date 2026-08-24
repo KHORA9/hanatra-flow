@@ -4,6 +4,10 @@ import {
   defaultAtmospherePrefs,
   atmosphereVideoActive,
 } from "@/lib/workspace-atmosphere";
+import {
+  MAX_VISIBLE_PANELS,
+  smartArrangeRects,
+} from "@/lib/panel-arrange";
 
 export type PanelType = "terminal" | "chat" | "webview" | "research" | "settings" | "launcher" | "mission";
 
@@ -71,6 +75,11 @@ interface WorkspaceState {
   stageMode: boolean;
   /** Theater value captured at Stage enter; null when Stage off. */
   stageTheaterPrior: boolean | null;
+  /**
+   * SOVEREIGN director (session-only, v5 anchor): "idle" = cinema-when-idle
+   * (thread pulse, kisses, rings breathe); "working" = calm (effects pause/dim).
+   */
+  presenceState: "idle" | "working";
   /** Edge snap magnets while dragging (persisted via settings kv). */
   edgeSnapEnabled: boolean;
   /** Ephemeral snap preview rect (CSS px); null when not dragging a magnet. */
@@ -91,6 +100,7 @@ interface WorkspaceState {
   toggleRightRail: () => void;
   setLeftRail: (open: boolean) => void;
   setRightRail: (open: boolean) => void;
+  setPresenceState: (state: "idle" | "working") => void;
 
   openPanel: (type: PanelType, meta?: Record<string, string>) => void;
   closePanel: (id: string) => void;
@@ -118,6 +128,11 @@ interface WorkspaceState {
 
   hydrateLayout: (snapshot: LayoutSnapshot | null, viewport?: ViewportSize) => void;
   cascadePanels: (viewport?: ViewportSize) => void;
+  /**
+   * SOVEREIGN smart auto-arranger: every visible panel gets a count-appropriate
+   * slot (max 6 — operator law). Pure geometry: z-order untouched.
+   */
+  arrangePanelsSmart: (viewport?: ViewportSize) => void;
   /** Ensure 4 bonded terminals, cascade group only, siphon to live. */
   ensureSiphonQuartet: (viewport?: ViewportSize) => void;
   siphonTo: (id: string) => void;
@@ -467,6 +482,7 @@ export function __resetWorkspaceStoreForTests(): void {
     theaterMode: false,
     stageMode: false,
     stageTheaterPrior: null,
+    presenceState: "idle",
     edgeSnapEnabled: true,
     snapPreview: null,
     atmosphere: defaultAtmospherePrefs(),
@@ -475,6 +491,9 @@ export function __resetWorkspaceStoreForTests(): void {
     settlingPanelId: null,
   });
 }
+
+/** Batch layout commands (Siphon Quartet) suspend the auto-sorter mid-flight. */
+let autoArrangeSuspended = false;
 
 export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
   leftRailOpen: false,
@@ -488,6 +507,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
   theaterMode: false,
   stageMode: false,
   stageTheaterPrior: null,
+  presenceState: "idle",
   edgeSnapEnabled: true,
   snapPreview: null,
   atmosphere: defaultAtmospherePrefs(),
@@ -552,9 +572,21 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
     };
 
     set({ panels: [...panels, panel], activePanelId: id, nextZ: nextZ + 1 });
+
+    // SOVEREIGN auto-sort: ceiling of 6 visible (oldest drops to the dock),
+    // then every visible panel re-slots for the new count. Suspended while a
+    // batch layout command (Siphon Quartet staircase) owns geometry.
+    if (autoArrangeSuspended) return;
+    const visible = get().panels.filter((p) => !p.minimized);
+    if (visible.length > MAX_VISIBLE_PANELS) {
+      const oldest = visible.find((p) => p.id !== id);
+      if (oldest) get().minimizePanel(oldest.id);
+    } else {
+      get().arrangePanelsSmart();
+    }
   },
 
-  closePanel: (id) =>
+  closePanel: (id) => {
     set((s) => {
       const panels = pruneMinimizedChromeWhenEmpty(s.panels.filter((p) => p.id !== id));
       const closed = s.panels.find((p) => p.id === id);
@@ -570,9 +602,12 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
         if (live) active = live;
       }
       return { panels, activePanelId: active };
-    }),
+    });
+    // Auto-sort keeps the remaining visible panels slotted for their new count.
+    if (get().panels.some((p) => !p.minimized)) get().arrangePanelsSmart();
+  },
 
-  minimizePanel: (id) =>
+  minimizePanel: (id) => {
     set((s) => {
       const panels = pruneMinimizedChromeWhenEmpty(
         s.panels.map((p) => (p.id === id ? { ...p, minimized: true } : p))
@@ -586,7 +621,10 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
         if (live) active = live;
       }
       return { panels, activePanelId: active };
-    }),
+    });
+    // Auto-sort the survivors into their new count's slots.
+    if (get().panels.some((p) => !p.minimized)) get().arrangePanelsSmart();
+  },
 
   restorePanel: (id) => {
     const { nextZ } = get();
@@ -597,6 +635,14 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
       activePanelId: id,
       nextZ: nextZ + 1,
     }));
+    // Ceiling holds on restore too: oldest visible drops to the dock, re-slot.
+    const visible = get().panels.filter((p) => !p.minimized);
+    if (visible.length > MAX_VISIBLE_PANELS) {
+      const oldest = visible.find((p) => p.id !== id);
+      if (oldest) get().minimizePanel(oldest.id);
+    } else {
+      get().arrangePanelsSmart();
+    }
   },
 
   focusPanel: (id) => {
@@ -728,10 +774,35 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
     });
   },
 
+  arrangePanelsSmart: (viewport) => {
+    const vp = liveViewport(viewport);
+    set((s) => {
+      const visible = s.panels
+        .filter((p) => !p.minimized)
+        .slice(0, MAX_VISIBLE_PANELS);
+      const rects = smartArrangeRects(visible.length, vp.vw, vp.vh);
+      const rectById = new Map(
+        visible.map((p, i) => [p.id, rects[i]] as const)
+      );
+      const panels = s.panels.map((p) => {
+        const rect = rectById.get(p.id);
+        if (!rect) return p;
+        // Pure geometry — z-order and Siphon live-fallback semantics stay
+        // exactly as the operator left them.
+        return { ...p, ...clampPanelGeometry(rect, vp) };
+      });
+      return { panels, layoutEpoch: s.layoutEpoch + 1 };
+    });
+  },
+
   ensureSiphonQuartet: (viewport) => {
     const vp = liveViewport(viewport);
     const prevActive = get().activePanelId;
 
+    // Batch layout command: the staircase owns geometry for its duration —
+    // auto-arrange (and its 6-ceiling) stays hands-off until it completes.
+    autoArrangeSuspended = true;
+    try {
     // Prefer restoring minimized Quartet members before minting new PTYs.
     const restoreMinimizedSiphon = () => {
       for (const p of get().panels) {
@@ -820,6 +891,9 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
         ? prevActive
         : members[0]?.id;
     if (preferred) get().siphonTo(preferred);
+    } finally {
+      autoArrangeSuspended = false;
+    }
   },
 
   siphonTo: (id) => {
@@ -994,6 +1068,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
   setSnapPreview: (rect) => set({ snapPreview: rect }),
   setEdgeSnapEnabled: (on) => set({ edgeSnapEnabled: on }),
   toggleEdgeSnap: () => set((s) => ({ edgeSnapEnabled: !s.edgeSnapEnabled })),
+  setPresenceState: (state) => set({ presenceState: state }),
   setAtmosphere: (prefs) => set({ atmosphere: prefs }),
   patchAtmosphere: (partial) =>
     set((s) => ({ atmosphere: { ...s.atmosphere, ...partial } })),

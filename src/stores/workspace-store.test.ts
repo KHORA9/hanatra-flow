@@ -614,37 +614,36 @@ describe("Siphon Quartet + Cascade edge / robustness", () => {
 
   it("cascadePanels skips minimized when picking first 4", () => {
     const s = useWorkspaceStore.getState();
-    for (let i = 0; i < 7; i++) s.openPanel("terminal", { title: `T${i}` });
+    // 6 = the auto-arrange ceiling — nothing drops to the dock on open.
+    for (let i = 0; i < 6; i++) s.openPanel("terminal", { title: `T${i}` });
     const ids = useWorkspaceStore.getState().panels.map((p) => p.id);
     s.minimizePanel(ids[1]);
-    s.minimizePanel(ids[3]);
-    // Visible order: 0,2,4,5,6 — first 4 cascade into LT/LB/RT/RB; ids[6] unchanged
-    const spareBefore = { ...useWorkspaceStore.getState().panels.find((p) => p.id === ids[6])! };
+    // Visible order: 0,2,3,4,5 — first 4 cascade into LT/LB/RT/RB; ids[5] unchanged
+    const spareBefore = { ...useWorkspaceStore.getState().panels.find((p) => p.id === ids[5])! };
     const minBefore = {
       [ids[1]]: { ...useWorkspaceStore.getState().panels.find((p) => p.id === ids[1])! },
-      [ids[3]]: { ...useWorkspaceStore.getState().panels.find((p) => p.id === ids[3])! },
     };
     s.cascadePanels({ vw: 1400, vh: 900 });
     const panels = useWorkspaceStore.getState().panels;
     const slot0 = panels.find((p) => p.id === ids[0])!;
     const slot1 = panels.find((p) => p.id === ids[2])!;
-    const slot2 = panels.find((p) => p.id === ids[4])!;
-    const slot3 = panels.find((p) => p.id === ids[5])!;
+    const slot2 = panels.find((p) => p.id === ids[3])!;
+    const slot3 = panels.find((p) => p.id === ids[4])!;
     expect(slot0.x).toBe(slot1.x);
     expect(slot2.x).toBe(slot3.x);
     expect(slot0.y).toBe(slot2.y);
     expect(slot1.y).toBe(slot3.y);
     expect(new Set([slot0, slot1, slot2, slot3].map((p) => `${p.x},${p.y}`)).size).toBe(4);
 
-    for (const mid of [ids[1], ids[3]]) {
-      const m = panels.find((p) => p.id === mid)!;
-      expect(m.minimized).toBe(true);
-      expect(m.x).toBe(minBefore[mid].x);
-      expect(m.y).toBe(minBefore[mid].y);
-      expect(m.width).toBe(minBefore[mid].width);
-      expect(m.height).toBe(minBefore[mid].height);
-    }
-    const spare = panels.find((p) => p.id === ids[6])!;
+    const mid = ids[1];
+    const m = panels.find((p) => p.id === mid)!;
+    expect(m.minimized).toBe(true);
+    expect(m.x).toBe(minBefore[mid].x);
+    expect(m.y).toBe(minBefore[mid].y);
+    expect(m.width).toBe(minBefore[mid].width);
+    expect(m.height).toBe(minBefore[mid].height);
+
+    const spare = panels.find((p) => p.id === ids[5])!;
     expect(spare.x).toBe(spareBefore.x);
     expect(spare.y).toBe(spareBefore.y);
     expect(spare.width).toBe(spareBefore.width);

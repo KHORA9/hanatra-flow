@@ -36,7 +36,7 @@ export const scaleIn = {
 // ============================================================================
 
 interface ButtonProps extends HTMLMotionProps<"button"> {
-  variant?: "primary" | "secondary" | "ghost" | "brass" | "danger";
+  variant?: "primary" | "secondary" | "ghost" | "peach" | "danger";
   size?: "sm" | "md" | "lg";
   isLoading?: boolean;
   leftIcon?: ReactNode;
@@ -69,8 +69,8 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
         "bg-white/[0.08] text-[var(--fg)] hover:bg-white/[0.12] border border-[var(--line)]",
       ghost:
         "text-[var(--fg-muted)] hover:text-[var(--fg)] hover:bg-white/[0.06]",
-      brass:
-        "btn-brass glow-soft hover:glow-brass border-glow-hover",
+      peach:
+        "btn-peach glow-soft hover:glow-warm border-glow-hover",
       danger:
         "bg-red-500/10 text-red-400 hover:bg-red-500/20 border border-red-500/20",
     };
@@ -226,7 +226,7 @@ Input.displayName = "Input";
 // ============================================================================
 
 interface BadgeProps extends HTMLMotionProps<"span"> {
-  variant?: "default" | "success" | "warning" | "danger" | "brass";
+  variant?: "default" | "success" | "warning" | "danger" | "peach";
   size?: "sm" | "md";
   children: ReactNode;
 }
@@ -238,7 +238,7 @@ export const Badge = forwardRef<HTMLSpanElement, BadgeProps>(
       success: "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20",
       warning: "bg-amber-500/10 text-amber-400 border border-amber-500/20",
       danger: "bg-red-500/10 text-red-400 border border-red-500/20",
-      brass: "bg-[var(--accent-dim)] text-[var(--accent-text)] border border-[var(--accent)]/20",
+      peach: "bg-[var(--accent-dim)] text-[var(--accent-text)] border border-[var(--accent)]/20",
     };
 
     const sizes = {

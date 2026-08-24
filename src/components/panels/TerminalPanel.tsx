@@ -1,12 +1,29 @@
 import { useEffect, useRef } from "react";
 import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
-import { WebglAddon } from "@xterm/addon-webgl";
 import "@xterm/xterm/css/xterm.css";
 import { api, sessionTokenQuery, wsBase } from "@/lib/api";
 import { perfCount } from "@/lib/perf-probe";
 
 const CWD_SETTING = "terminal-cwd";
+
+/** Bleed law: the room shows through the terminal. Aggressive translucency —
+ *  the shell slab, kiss lighting and atmosphere video read THROUGH the CLI. */
+const TERMINAL_THEME = {
+  background: "rgba(11, 3, 14, 0.12)",
+  foreground: "#F7F0EA",
+  cursor: "#53E0EA",
+  cursorAccent: "#0B030E",
+  selectionBackground: "rgba(255, 196, 155, 0.25)",
+  black: "#2a0d1f",
+  red: "#f38ba8",
+  green: "#a6e3a1",
+  yellow: "#ffc49b",
+  blue: "#c7b8e8",
+  magenta: "#cba6f7",
+  cyan: "#53E0EA",
+  white: "#F7F0EA",
+} as const;
 
 export function TerminalPanelContent({
   cmd,
@@ -50,36 +67,18 @@ export function TerminalPanelContent({
       cursorBlink: true,
       fontSize: 13,
       fontFamily: '"JetBrains Mono", "Fira Code", monospace',
-      theme: {
-        background: "#0d0d12",
-        foreground: "#e8e6e3",
-        cursor: "#6366f1",
-        selectionBackground: "rgba(99, 102, 241, 0.25)",
-        black: "#1e1e2e",
-        red: "#f38ba8",
-        green: "#a6e3a1",
-        yellow: "#f9e2af",
-        blue: "#89b4fa",
-        magenta: "#cba6f7",
-        cyan: "#94e2d5",
-        white: "#e8e6e3",
-      },
+      allowTransparency: true,
+      theme: { ...TERMINAL_THEME },
     });
 
     const fitAddon = new FitAddon();
     term.loadAddon(fitAddon);
     term.open(termRef.current);
     fitAddon.fit();
-    // WebGL renderer for the Siphon Quartet (4 live PTYs) — the DOM renderer's
-    // per-cell span churn at 4x was the hidden cost. Fall back to DOM if the
-    // GPU context is unavailable (remote/headless).
-    try {
-      const webgl = new WebglAddon();
-      webgl.onContextLoss(() => webgl.dispose());
-      term.loadAddon(webgl);
-    } catch {
-      /* DOM renderer fallback */
-    }
+    // NOTE: no WebGL addon — it paints its canvas bitmap opaque, which kills
+    // the SOVEREIGN bleed (room showing through the CLI). The DOM renderer
+    // honors allowTransparency. If Quartet perf ever demands WebGL back, it
+    // must first ship a transparency fix upstream.
     termInstanceRef.current = term;
     fitAddonRef.current = fitAddon;
     // Apply current mute state immediately (mount may be mid-siphon).
@@ -239,6 +238,12 @@ export function TerminalPanelContent({
       term.dispose();
     };
   }, [cmd]);
+
+  // Live theme — existing terminals re-skin in place (no recreation needed).
+  useEffect(() => {
+    const term = termInstanceRef.current;
+    if (term) term.options.theme = { ...TERMINAL_THEME };
+  }, [TERMINAL_THEME]);
 
   // Siphon: blur + disable stdin when ghosted or focus is elsewhere;
   // only autofocus when this panel is the interactive live slot.

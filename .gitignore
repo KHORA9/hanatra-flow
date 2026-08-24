@@ -37,3 +37,6 @@ playwright-report/
 # OS generated files
 .DS_Store
 Thumbs.db
+
+# Agent tooling state (j-space ledger)
+.jspace/

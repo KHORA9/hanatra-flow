@@ -3,8 +3,6 @@ import {
   useWorkspaceStore,
   type PanelType,
   isSiphonMember,
-  shouldShowStageLetterbox,
-  STAGE_LETTERBOX_FRACTION,
 } from "@/stores/workspace-store";
 import { useWorkspacePersistence } from "@/hooks/useWorkspacePersistence";
 import { OverlayControls } from "@/components/OverlayControls";
@@ -12,6 +10,9 @@ import { AtmosphereLayer } from "@/components/AtmosphereLayer";
 import { VideoControls } from "@/components/VideoControls";
 import { LeftRail } from "@/components/LeftRail";
 import { RightRail } from "@/components/RightRail";
+import { SpineShell } from "@/components/SpineShell";
+import { PresenceCapsule } from "@/components/PresenceCapsule";
+import { DeepField } from "@/components/DeepField";
 import { WorkspaceCanvas } from "@/components/WorkspaceCanvas";
 import { CommandPalette } from "@/components/CommandPalette";
 import { GlanceMode } from "@/components/GlanceMode";
@@ -19,6 +20,7 @@ import { HelpOverlay } from "@/components/HelpOverlay";
 import { AnimatePresence, motion } from "framer-motion";
 import { Terminal, MessageSquare, Globe, BookOpen, Settings, Rocket, Radar } from "lucide-react";
 import { getMotionPresets, prefersReducedMotion } from "@/lib/motion";
+import { spineWidthFor } from "@/lib/panel-arrange";
 import { api, cachedGetSetting } from "@/lib/api";
 import {
   WORKSPACE_ALWAYS_ON_TOP_KEY,
@@ -69,8 +71,9 @@ export default function App() {
   const focusMode = useWorkspaceStore((s) => s.focusMode);
   const commandPaletteOpen = useWorkspaceStore((s) => s.commandPaletteOpen);
   const glanceMode = useWorkspaceStore((s) => s.glanceMode);
-  const stageMode = useWorkspaceStore((s) => s.stageMode);
+  const theaterMode = useWorkspaceStore((s) => s.theaterMode);
   const atmosphere = useWorkspaceStore((s) => s.atmosphere);
+  const presenceState = useWorkspaceStore((s) => s.presenceState);
   const openPanel = useWorkspaceStore((s) => s.openPanel);
   // Dock only cares about minimized id/type/title + visible count â€” not x/y spam.
   const dockSig = useWorkspaceStore((s) => {
@@ -83,9 +86,7 @@ export default function App() {
   const presets = getMotionPresets(prefersReducedMotion());
   const [dockExpanded, setDockExpanded] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
-  const [letterboxPx, setLetterboxPx] = useState(0);
   const videoOn = atmosphereVideoActive(atmosphere);
-  const letterbox = shouldShowStageLetterbox(stageMode, atmosphere);
 
   const dockNl = dockSig.indexOf("\n");
   const visibleCount = Number(dockSig.slice(0, dockNl === -1 ? dockSig.length : dockNl));
@@ -96,17 +97,27 @@ export default function App() {
       return { id, type: type as PanelType, title: titleParts.join("\t") };
     });
 
-  useEffect(() => {
-    const syncLetterbox = () => {
-      setLetterboxPx(Math.round(window.innerHeight * STAGE_LETTERBOX_FRACTION));
-    };
-    syncLetterbox();
-    window.addEventListener("resize", syncLetterbox);
-    return () => window.removeEventListener("resize", syncLetterbox);
-  }, []);
-
   // Phase 4: persist + restore window geometry (size/position).
   useEffect(() => persistWindowGeometry(), []);
+
+  // SOVEREIGN director — body[data-state] drives every calm/breathe rule.
+  useEffect(() => {
+    document.body.dataset.state = presenceState;
+  }, [presenceState]);
+
+  // Spine scales with the field (ultrawide law): one JS-owned clamp feeds the
+  // CSS var so chrome, overlay padding and the arranger all agree.
+  useEffect(() => {
+    const sync = () => {
+      document.documentElement.style.setProperty(
+        "--spine-w",
+        `${spineWidthFor(window.innerWidth)}px`
+      );
+    };
+    sync();
+    window.addEventListener("resize", sync);
+    return () => window.removeEventListener("resize", sync);
+  }, []);
 
   // Transparent shell when atmosphere video paints; subtle tint fallback otherwise.
   useEffect(() => {
@@ -231,46 +242,32 @@ export default function App() {
   return (
     <div
       className={`relative h-screen w-screen overflow-hidden ${
-        videoOn ? "bg-transparent" : "bg-[#0b0b10]"
+        videoOn ? "bg-transparent" : "bg-[#0b030e]"
       }`}
     >
       <AtmosphereLayer prefs={atmosphere} />
       <VideoControls />
 
-      {!videoOn && (
-        <div
-          className="pointer-events-none absolute inset-0 opacity-[0.015]"
-          style={{
-            zIndex: 0,
-            backgroundImage:
-              "radial-gradient(circle at 1px 1px, #e8e6e3 1px, transparent 0)",
-            backgroundSize: "40px 40px",
-          }}
-        />
-      )}
+      {!videoOn && <DeepField />}
+      <div className="grain" aria-hidden />
 
       <AnimatePresence>
         {!focusMode && <OverlayControls />}
       </AnimatePresence>
 
+      {!focusMode && <SpineShell />}
+      {!focusMode && <PresenceCapsule />}
       <LeftRail />
       <RightRail />
       <WorkspaceCanvas />
 
-      {letterbox && (
-        <>
-          <div
-            aria-hidden
-            className="pointer-events-none fixed inset-x-0 top-0 z-[70]"
-            style={{ height: letterboxPx, background: "rgba(0,0,0,0.72)" }}
-          />
-          <div
-            aria-hidden
-            className="pointer-events-none fixed inset-x-0 bottom-0 z-[70]"
-            style={{ height: letterboxPx, background: "rgba(0,0,0,0.72)" }}
-          />
-        </>
-      )}
+      {/* Cinematic cut — letterbox with peach hairlines, vignette, stamp */}
+      <div className={`lbx t ${theaterMode ? "on" : ""}`} aria-hidden />
+      <div className={`lbx b ${theaterMode ? "on" : ""}`} aria-hidden />
+      <div className={`cine-vig ${theaterMode ? "on" : ""}`} aria-hidden />
+      <div className={`cine-stamp ${theaterMode ? "on" : ""}`} aria-hidden>
+        SCENE — CINEMATIC
+      </div>
 
       <AnimatePresence>
         {commandPaletteOpen && <CommandPalette restored={restored} />}
@@ -291,7 +288,7 @@ export default function App() {
             animate={{ opacity: 1 }}
             exit={presets.dismiss.exit}
             transition={presets.dismiss.transition}
-            className="absolute bottom-6 right-6 h-2 w-2 rounded-full bg-brass-200/80 animate-breathe"
+            className="absolute bottom-6 right-6 h-2 w-2 rounded-full bg-peach-200/80 animate-breathe"
           />
         )}
       </AnimatePresence>

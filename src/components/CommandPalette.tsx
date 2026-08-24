@@ -123,7 +123,7 @@ const PaletteRow = memo(function PaletteRow({
       onClick={onPick}
       onMouseEnter={onHover}
       className={`flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors ${
-        selected ? "bg-brass-400/10 glow-soft" : ""
+        selected ? "bg-peach-400/10 glow-soft" : ""
       }`}
     >
       <span className={selected ? "text-amber-400/80" : "text-[var(--fg-faint)]"}>
@@ -148,6 +148,7 @@ export function CommandPalette({ restored = false }: { restored?: boolean }) {
   const toggleEdgeSnap = useWorkspaceStore((s) => s.toggleEdgeSnap);
   const edgeSnapEnabled = useWorkspaceStore((s) => s.edgeSnapEnabled);
   const cascadePanels = useWorkspaceStore((s) => s.cascadePanels);
+  const arrangePanelsSmart = useWorkspaceStore((s) => s.arrangePanelsSmart);
   const ensureSiphonQuartet = useWorkspaceStore((s) => s.ensureSiphonQuartet);
   const tilePanels2 = useWorkspaceStore((s) => s.tilePanels2);
   const restoreAllPanels = useWorkspaceStore((s) => s.restoreAllPanels);
@@ -620,6 +621,7 @@ export function CommandPalette({ restored = false }: { restored?: boolean }) {
     { id: "settings", label: "Settings", hint: "API keys", icon: <Settings size={14} />, action: () => openPanel("settings"), keywords: "settings api keys config providers" },
     { id: "check-updates", label: "Check for updates", hint: "About / updates", icon: <RefreshCw size={14} />, action: () => openPanel("settings"), keywords: "update updates check upgrade version about" },
     { id: "cascade", label: "Tile 2Ã—2", hint: "Quadrant layout", icon: <LayoutGrid size={14} />, action: () => cascadePanels(), keywords: "tile 2x2 cascade layout arrange stack quadrants four grid" },
+    { id: "arrange", label: "Auto-arrange panels", hint: "Smart sort for the current count", icon: <LayoutGrid size={14} />, action: () => arrangePanelsSmart(), keywords: "auto arrange sort smart layout tidy organize grid" },
     {
       id: "siphon-quartet",
       label: "Siphon Quartet",

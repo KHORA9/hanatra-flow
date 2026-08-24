@@ -111,7 +111,16 @@ function FloatingPanelImpl({ panel }: { panel: PanelState }) {
       ? 1
       : panelStageOpacity(stageMode, theaterMode, isActive, panel.minimized);
   const shellSeeThrough = siphonGhost || webviewSeeThrough;
-  const glassAlpha = atmoVideoOn ? ATMOSPHERE_PANEL_GLASS : 0.88;
+  // Bleed law: terminals run translucent so the room (slab, kisses, deep
+  // field, atmosphere video) reads through the CLI itself.
+  const glassAlpha =
+    panel.type === "terminal"
+      ? atmoVideoOn
+        ? 0.22
+        : 0.38
+      : atmoVideoOn
+        ? ATMOSPHERE_PANEL_GLASS
+        : 0.88;
   const geoTransition =
     dragging || !settleSnap ? { duration: 0 } : snapSettleTransition(reduced);
 
@@ -387,7 +396,7 @@ function FloatingPanelImpl({ panel }: { panel: PanelState }) {
         }
         settleRef.current.onAnimationComplete();
       }}
-      className={`absolute flex flex-col overflow-hidden rounded-xl panel-shadow ${isActive ? "glow-brass" : ""}`}
+      className={`absolute flex flex-col overflow-hidden rounded-xl panel-shadow ${isActive ? "glow-warm" : ""}`}
       style={{
         zIndex: panel.zIndex,
         transformOrigin: "center center",
@@ -401,32 +410,51 @@ function FloatingPanelImpl({ panel }: { panel: PanelState }) {
         // AtmosphereLayer shows through (title bar keeps its own scrim).
         background: shellSeeThrough
           ? "transparent"
-          : `rgba(17, 17, 24, ${glassAlpha})`,
+          : `rgba(26, 9, 24, ${glassAlpha})`,
         // Skip blur while HD atmosphere is under panels — continuous blur of
         // full-bleed video on ultrawide @ DPR=2 is the main GPU cliff.
         backdropFilter:
           atmoVideoOn || shellSeeThrough ? "none" : "blur(20px)",
         boxShadow: isActive
-          ? "0 8px 40px rgba(0,0,0,0.5), 0 0 0 1px rgba(99,102,241,0.12) inset"
+          ? "0 8px 40px rgba(0,0,0,0.5), 0 0 0 1px rgba(255,196,155,0.16) inset"
           : shellSeeThrough
-            ? "0 0 0 1px rgba(255,255,255,0.06) inset"
-            : "0 4px 24px rgba(0,0,0,0.4), 0 0 0 1px rgba(255,255,255,0.03) inset",
+            ? "0 0 0 1px rgba(255,240,228,0.06) inset"
+            : "0 4px 24px rgba(0,0,0,0.4), 0 0 0 1px rgba(255,240,228,0.03) inset",
       }}
       onMouseDown={() => focusPanel(panel.id)}
       data-panel-id={panel.id}
       data-panel-type={panel.type}
     >
-      {/* Title bar (drag handle) */}
+      {/* Kiss lighting — edge glow only, never over content (readability sacred) */}
+      {!shellSeeThrough && (
+        <>
+          <span className="kiss" aria-hidden />
+          <span className="rimkiss" aria-hidden />
+        </>
+      )}
+      {isActive && <span className="panel-hot-hairline" aria-hidden />}
+
+      {/* Title bar (drag handle) — SOVEREIGN phead language */}
       <div
         data-drag-handle=""
         onMouseDown={onDragStart}
-        className="flex h-8 shrink-0 cursor-grab items-center justify-between gap-2 px-3 active:cursor-grabbing"
+        className="relative z-[1] flex h-8 shrink-0 cursor-grab items-center justify-between gap-2 px-3 active:cursor-grabbing"
         style={{
-          background: shellSeeThrough ? "rgba(255,255,255,0.04)" : "rgba(255,255,255,0.02)",
+          background: shellSeeThrough ? "rgba(255,240,228,0.04)" : "rgba(255,240,228,0.02)",
         }}
       >
-        <span className="min-w-0 truncate text-[11px] font-medium text-[var(--fg-muted)] select-none">
-          {panel.title}
+        <span className="flex min-w-0 items-center gap-2.5">
+          <span
+            aria-hidden
+            className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+              isActive && (panel.type === "terminal" || panel.type === "chat")
+                ? "bg-alive shadow-[0_0_10px_#53e0ea]"
+                : "bg-[var(--lav-faint)]"
+            }`}
+          />
+          <span className="min-w-0 truncate font-display text-[10px] font-bold uppercase tracking-[0.26em] text-[var(--lav-mut)] select-none">
+            {panel.title}
+          </span>
         </span>
         <div
           className="flex shrink-0 items-center gap-1"
@@ -450,7 +478,7 @@ function FloatingPanelImpl({ panel }: { panel: PanelState }) {
 
       {/* Panel content */}
       <div
-        className="flex-1 overflow-hidden"
+        className="relative z-[1] flex-1 overflow-hidden"
         style={
           siphonGhost
             ? { background: "transparent", pointerEvents: "none" }
