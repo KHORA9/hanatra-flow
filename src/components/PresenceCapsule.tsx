@@ -46,7 +46,8 @@ async function roomLine(): Promise<string | null> {
  * Her presence — the ONE place her voice lives (v5 anchor).
  * Voice source: Human-Layer narrator (:8721) when reachable — her sequenced
  * work + the room's counts — quiet local fallbacks otherwise. Crossfades on a
- * slow 12s cadence. Parallax ≤6px.
+ * slow 12s cadence. Parallax ≤6px. Placed by the bottom dock in App, so it
+ * never covers a panel's title-bar buttons.
  */
 export function PresenceCapsule() {
   const [line, setLine] = useState(FALLBACK_LINES[0]);

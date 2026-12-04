@@ -30,7 +30,7 @@ function basename(p: string): string {
 
 /**
  * Auto-hide floating transport for the atmosphere playlist. Rendered only when
- * a video is active; fades in when the pointer nears the bottom edge and out
+ * a video is active (positioned by the bottom dock in App); fades in when the pointer nears the bottom edge and out
  * after HIDE_DELAY_MS of idle. Play/pause + prev/next + shuffle, no settings menu.
  */
 export function VideoControls() {
@@ -98,7 +98,7 @@ export function VideoControls() {
       animate={{ ...chrome.animate, opacity: visible ? 1 : 0 }}
       exit={chrome.exit}
       transition={chrome.transition}
-      className="pointer-events-none absolute bottom-4 left-1/2 z-[25] flex -translate-x-1/2 items-center gap-1 rounded-full bg-black/50 px-2 py-1 font-mono text-[10px] text-[var(--fg-muted)] backdrop-blur-sm"
+      className="pointer-events-none z-[25] flex min-w-0 items-center gap-1 rounded-full bg-black/50 px-2 py-1 font-mono text-[10px] text-[var(--fg-muted)] backdrop-blur-sm"
       onMouseEnter={() => {
         hoveredRef.current = true;
         setVisible(true);

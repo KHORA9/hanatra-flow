@@ -6,7 +6,7 @@
  * @see docs/superpowers/specs/2026-07-22-hanatra-flow-edge-snap-design.md
  */
 
-import { spineWidthFor } from "@/lib/panel-arrange";
+import { DOCK_STRIP_H, spineWidthFor } from "@/lib/panel-arrange";
 
 export const WORKSPACE_EDGE_SNAP_KEY = "workspace-edge-snap";
 
@@ -23,10 +23,15 @@ export const SNAP_THRESHOLD_PX = 48;
  */
 export const SNAP_EXIT_THRESHOLD_PX = 72;
 
-/** Match `clampPanelGeometry` pads in workspace-store. */
+/** Left/right/top match `clampPanelGeometry`; bottom keeps the dock strip free. */
 export const SNAP_PAD_X = 16;
 export const SNAP_PAD_TOP = 48;
-export const SNAP_PAD_BOTTOM = 16;
+export const SNAP_PAD_BOTTOM = DOCK_STRIP_H;
+/**
+ * The bottom magnet stays at the window edge, not at the dock strip: a band
+ * that starts 120px up would catch ordinary drags on short viewports.
+ */
+export const SNAP_TRIGGER_BOTTOM = 16;
 
 export type SnapZoneId =
   | "left-half"
@@ -67,7 +72,7 @@ export interface PickSnapOpts {
   stickyZone?: SnapZoneId | null;
 }
 
-/** Canvas work area inside chrome pads (same as clamp usable region). */
+/** Canvas work area inside chrome pads, above the dock strip. */
 export function snapWorkArea(viewport: SnapViewport): SnapRect {
   const x = SNAP_PAD_X + spineWidthFor(viewport.vw);
   const width = Math.max(0, viewport.vw - x - SNAP_PAD_X);
@@ -195,7 +200,7 @@ export function pickSnapZone(
 
   const near = (t: number) => ({
     top: pointer.y <= work.y + t,
-    bottom: pointer.y >= work.y + work.height - t,
+    bottom: pointer.y >= viewport.vh - SNAP_TRIGGER_BOTTOM - t,
     left: pointer.x <= work.x + t,
     right: pointer.x >= work.x + work.width - t,
   });

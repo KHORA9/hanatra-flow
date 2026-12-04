@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   SNAP_EXIT_THRESHOLD_PX,
   SNAP_PAD_BOTTOM,
+  SNAP_TRIGGER_BOTTOM,
   SNAP_PAD_TOP,
   SNAP_PAD_X,
   SNAP_THRESHOLD_PX,
@@ -12,7 +13,7 @@ import {
   snapWorkArea,
   snapZoneRect,
 } from "./edge-snap";
-import { spineWidthFor } from "./panel-arrange";
+import { DOCK_STRIP_H, spineWidthFor } from "./panel-arrange";
 
 const UW = { vw: 3440, vh: 1440 };
 /** Left boundary of the work area: pad + spine rail (snapped panels never slide under the spine). */
@@ -83,16 +84,29 @@ describe("edge-snap", () => {
       pickSnapZone({ x: UW.vw - SNAP_PAD_X - 2, y: SNAP_PAD_TOP + 2 }, UW)
     ).toBe("top-right");
     expect(
-      pickSnapZone({ x: LEFT + 2, y: UW.vh - SNAP_PAD_BOTTOM - 2 }, UW)
+      pickSnapZone({ x: LEFT + 2, y: UW.vh - SNAP_TRIGGER_BOTTOM - 2 }, UW)
     ).toBe("bottom-left");
     expect(
-      pickSnapZone({ x: UW.vw - SNAP_PAD_X - 2, y: UW.vh - SNAP_PAD_BOTTOM - 2 }, UW)
+      pickSnapZone({ x: UW.vw - SNAP_PAD_X - 2, y: UW.vh - SNAP_TRIGGER_BOTTOM - 2 }, UW)
     ).toBe("bottom-right");
   });
 
   it("pickSnapZone: bottom strip → bottom-half", () => {
-    const y = UW.vh - SNAP_PAD_BOTTOM - 4;
+    const y = UW.vh - SNAP_TRIGGER_BOTTOM - 4;
     expect(pickSnapZone({ x: UW.vw / 2, y }, UW)).toBe("bottom-half");
+  });
+
+  it("bottom magnet stays at the window edge, above it snaps nothing", () => {
+    const y = UW.vh - SNAP_PAD_BOTTOM - SNAP_THRESHOLD_PX + 4;
+    expect(pickSnapZone({ x: UW.vw / 2, y }, UW)).toBeNull();
+  });
+
+  it("snapped panels leave the dock strip free", () => {
+    const work = snapWorkArea(UW);
+    for (const id of ["left-half", "bottom-half", "center-third", "bottom-right"] as const) {
+      const r = snapZoneRect(id, work);
+      expect(r.y + r.height).toBeLessThanOrEqual(UW.vh - DOCK_STRIP_H);
+    }
   });
 
   it("snapZoneRect: top/bottom halves and quadrants tile the work area", () => {

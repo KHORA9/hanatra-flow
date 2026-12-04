@@ -23,7 +23,7 @@ import { watchRadarAttention } from "@/lib/radar-attention";
 import { AnimatePresence, motion } from "framer-motion";
 import { Terminal, MessageSquare, Globe, BookOpen, Settings, Rocket, Radar } from "lucide-react";
 import { getMotionPresets, prefersReducedMotion } from "@/lib/motion";
-import { spineWidthFor } from "@/lib/panel-arrange";
+import { DOCK_STRIP_H, spineWidthFor } from "@/lib/panel-arrange";
 import { api, cachedGetSetting } from "@/lib/api";
 import {
   WORKSPACE_ALWAYS_ON_TOP_KEY,
@@ -50,7 +50,8 @@ const PANEL_TYPE_ICON: Record<PanelType, typeof Terminal> = {
   mission: Radar,
 };
 
-const MAX_VISIBLE_PILLS = 6;
+// Pills share the half-width right of the capsule; past 4 the titles are unreadable.
+const MAX_VISIBLE_PILLS = 4;
 
 export default function App() {
   const { hydrated, restored } = useWorkspacePersistence();
@@ -271,7 +272,6 @@ export default function App() {
       }`}
     >
       <AtmosphereLayer prefs={atmosphere} />
-      <VideoControls />
 
       {!videoOn && <DeepField />}
       <div className="grain" aria-hidden />
@@ -281,7 +281,6 @@ export default function App() {
       </AnimatePresence>
 
       {!focusMode && <SpineShell />}
-      {!focusMode && <PresenceCapsule />}
       <LeftRail />
       <RightRail />
       <WorkspaceCanvas />
@@ -318,32 +317,50 @@ export default function App() {
         )}
       </AnimatePresence>
 
-      {!focusMode && minimized.length > 0 && (
-        <div className="absolute bottom-4 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2">
-          {brandEmptyDock && !showExpandedPills ? (
-            <CollapsedDock count={minimized.length} onExpand={() => setDockExpanded(true)} />
-          ) : (
-            <>
-              {visiblePills.map((p) => (
-                <MinimizedPill key={p.id} id={p.id} title={p.title} type={p.type} />
-              ))}
-              {overflowPills.length > 0 && (
-                <OverflowPill panels={overflowPills} />
-              )}
-              {brandEmptyDock && (
-                <button
-                  type="button"
-                  onClick={() => setDockExpanded(false)}
-                  className="rounded-full px-2 py-1.5 text-[10px] text-[var(--fg-faint)] transition-colors hover:text-[var(--fg-muted)]"
-                  title="Collapse dock"
-                >
-                  Less
-                </button>
-              )}
-            </>
-          )}
+      {/* Bottom dock, inside the strip panels keep free (DOCK_STRIP_H). The
+          equal side columns hold the capsule at dead centre whatever is beside
+          it. No z-index here: each child layers against the app on its own. */}
+      <div
+        className="pointer-events-none absolute inset-x-0 bottom-0 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-x-3 px-4"
+        style={{ height: DOCK_STRIP_H }}
+        data-bottom-dock
+      >
+        <div className={`flex min-w-0 ${focusMode ? "col-span-3 justify-center" : "justify-end"}`}>
+          <VideoControls />
         </div>
-      )}
+        {!focusMode && (
+          // Cinematic letterbox is z-70: her voice stays lit on top of it.
+          <div style={{ zIndex: theaterMode ? 72 : 30 }}>
+            <PresenceCapsule />
+          </div>
+        )}
+        {!focusMode && minimized.length > 0 && (
+          <div className="z-20 flex min-w-0 items-center gap-2 [&>*]:pointer-events-auto">
+            {brandEmptyDock && !showExpandedPills ? (
+              <CollapsedDock count={minimized.length} onExpand={() => setDockExpanded(true)} />
+            ) : (
+              <>
+                {visiblePills.map((p) => (
+                  <MinimizedPill key={p.id} id={p.id} title={p.title} type={p.type} />
+                ))}
+                {overflowPills.length > 0 && (
+                  <OverflowPill panels={overflowPills} />
+                )}
+                {brandEmptyDock && (
+                  <button
+                    type="button"
+                    onClick={() => setDockExpanded(false)}
+                    className="rounded-full px-2 py-1.5 text-[10px] text-[var(--fg-faint)] transition-colors hover:text-[var(--fg-muted)]"
+                    title="Collapse dock"
+                  >
+                    Less
+                  </button>
+                )}
+              </>
+            )}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
@@ -385,7 +402,7 @@ function MinimizedPill({
       transition={pill.transition}
       onClick={() => restorePanel(id)}
       title={title}
-      className="glass-light flex max-w-[calc(18ch+28px)] items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] text-[var(--fg-muted)] transition-colors hover:text-[var(--fg)] panel-shadow"
+      className="glass-light flex min-w-0 max-w-[calc(18ch+28px)] items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] text-[var(--fg-muted)] transition-colors hover:text-[var(--fg)] panel-shadow"
     >
       <Icon size={11} strokeWidth={1.5} className="shrink-0" />
       <span className="truncate" style={{ maxWidth: "18ch" }}>{title}</span>
@@ -416,7 +433,7 @@ function OverflowPill({
   }, [open]);
 
   return (
-    <div ref={rootRef} className="relative">
+    <div ref={rootRef} className="relative shrink-0">
       <motion.button
         initial={pill.initial}
         animate={pill.animate}

@@ -392,16 +392,15 @@ html { scroll-behavior: smooth; }
   animation: heartbeat 6s ease-in-out infinite;
 }
 
-/* Her capsule — the ONE place her voice lives */
+/* Her capsule — the ONE place her voice lives. The dock around it ignores the
+   pointer; only an alert is clickable. */
+.capsule-alert { pointer-events: auto; }
 .capsule {
-  position: absolute;
-  top: 52px;
-  right: 24px;
-  z-index: 30;
+  position: relative;
   display: flex;
   align-items: center;
   gap: 13px;
-  padding: 12px 17px 12px 13px;
+  padding: 7px 17px 7px 11px;
   border-radius: 999px;
   border: 1px solid var(--edge);
   background: rgba(26, 9, 24, 0.72);
@@ -458,7 +457,7 @@ html { scroll-behavior: smooth; }
   font-size: 12px;
   font-weight: 300;
   color: var(--lav);
-  width: clamp(120px, calc(100vw - 190px), 280px);
+  width: clamp(120px, 24vw, 280px);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

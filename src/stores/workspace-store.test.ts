@@ -328,6 +328,18 @@ describe("workspace store layout actions", () => {
     expect(visible[2].y).toBeGreaterThan(visible[0].y);
   });
 
+  it("tile and cascade leave the bottom dock strip free", () => {
+    const store = useWorkspaceStore.getState();
+    for (const t of ["terminal", "chat", "research", "settings"] as const) store.openPanel(t);
+    const vp = { vw: 1529, vh: 640 };
+    for (const arrange of [store.tilePanels2, store.cascadePanels]) {
+      arrange(vp);
+      for (const p of useWorkspaceStore.getState().panels) {
+        expect(p.y + p.height).toBeLessThanOrEqual(vp.vh - 72);
+      }
+    }
+  });
+
   it("restoreAllPanels un-minimizes every panel", () => {
     const store = useWorkspaceStore.getState();
     store.openPanel("terminal");

@@ -5,6 +5,7 @@ import {
   atmosphereVideoActive,
 } from "@/lib/workspace-atmosphere";
 import {
+  DOCK_STRIP_H,
   MAX_VISIBLE_PANELS,
   smartArrangeRects,
   smartArrangeRectsWithDeck,
@@ -758,7 +759,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
     const gap = 12;
     const left = PAD_X + spineWidthFor(vp.vw);
     const usableW = vp.vw - left - PAD_X;
-    const usableH = vp.vh - PAD_TOP - PAD_BOTTOM;
+    const usableH = vp.vh - PAD_TOP - DOCK_STRIP_H;
     const colW = Math.max(MIN_W, Math.floor((usableW - gap) / 2));
     const rowH = Math.max(MIN_H, Math.floor((usableH - gap) / 2));
     const slots = [
@@ -986,7 +987,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
     const gap = 12;
     const left = PAD_X + spineWidthFor(vp.vw);
     const usableW = vp.vw - left - PAD_X;
-    const usableH = vp.vh - PAD_TOP - PAD_BOTTOM;
+    const usableH = vp.vh - PAD_TOP - DOCK_STRIP_H;
     const colW = Math.max(MIN_W, Math.floor((usableW - gap) / 2));
 
     set((s) => {

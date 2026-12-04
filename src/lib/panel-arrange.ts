@@ -32,7 +32,12 @@ const GAP = 14;
 const PAD_LEFT = 20;
 const PAD_RIGHT = 20;
 const PAD_TOP = 48;
-const PAD_BOTTOM = 72;
+/**
+ * Free strip under arranged, snapped and tiled panels. The bottom dock lives
+ * here (video controls, presence capsule, minimised pills).
+ */
+export const DOCK_STRIP_H = 72;
+const PAD_BOTTOM = DOCK_STRIP_H;
 
 function cols(
   x0: number,
