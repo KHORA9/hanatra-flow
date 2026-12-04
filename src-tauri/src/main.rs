@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod foreground;
 mod db;
 mod media;
 mod models;
@@ -126,6 +127,10 @@ async fn main() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(state)
+        .setup(|app| {
+            foreground::watch(app.handle());
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             cmd_api_token,
             cmd_api_port,

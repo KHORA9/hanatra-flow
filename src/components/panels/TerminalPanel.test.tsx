@@ -29,6 +29,7 @@ vi.mock("@/lib/api", () => ({
 
 import { TerminalPanelContent } from "./TerminalPanel";
 import { useRadarStore } from "@/stores/radar-store";
+import { setWindowInFront } from "@/lib/window-focus";
 
 class FakeSocket {
   static OPEN = 1;
@@ -47,12 +48,7 @@ class FakeSocket {
   }
 }
 
-let focused = true;
-const setFocus = (on: boolean) =>
-  act(() => {
-    focused = on;
-    window.dispatchEvent(new Event(on ? "focus" : "blur"));
-  });
+const setFocus = (on: boolean) => act(() => setWindowInFront(on));
 const tick = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
 const attention = () => useRadarStore.getState().entries.p1?.attention;
 
@@ -66,9 +62,8 @@ beforeEach(() => {
   vi.useFakeTimers();
   h.writes.length = 0;
   h.sockets.length = 0;
-  focused = true;
+  setWindowInFront(true);
   useRadarStore.setState({ entries: {} });
-  vi.spyOn(document, "hasFocus").mockImplementation(() => focused);
   vi.stubGlobal("WebSocket", FakeSocket);
   vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
 });

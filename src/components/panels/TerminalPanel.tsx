@@ -6,6 +6,7 @@ import { api, sessionTokenQuery, wsBase } from "@/lib/api";
 import { perfCount } from "@/lib/perf-probe";
 import { RadarTracker, stripAnsi } from "@/lib/agent-radar";
 import { useRadarStore } from "@/stores/radar-store";
+import { useWindowInFront } from "@/lib/window-focus";
 
 const CWD_SETTING = "terminal-cwd";
 /** A single flush this large means output is flooding, not interactive. */
@@ -90,17 +91,8 @@ export function TerminalPanelContent({
     }
   };
   // Alt-tabbed away = not looking, even if this is the active panel.
-  const [windowFocused, setWindowFocused] = useState(() => document.hasFocus());
-  useEffect(() => {
-    const sync = () => setWindowFocused(document.hasFocus());
-    window.addEventListener("focus", sync);
-    window.addEventListener("blur", sync);
-    return () => {
-      window.removeEventListener("focus", sync);
-      window.removeEventListener("blur", sync);
-    };
-  }, []);
-  const looking = seen && windowFocused;
+  const windowInFront = useWindowInFront();
+  const looking = seen && windowInFront;
   seenRef.current = looking;
   const inputBlocked = () => ghostedRef.current || stdinMutedRef.current;
   /** Streaming UTF-8 decoder — handles multibyte chars split across WS frames. */

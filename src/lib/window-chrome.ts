@@ -1,4 +1,4 @@
-﻿import { getCurrentWindow, PhysicalSize, PhysicalPosition } from "@tauri-apps/api/window";
+﻿import { availableMonitors, getCurrentWindow, PhysicalSize, PhysicalPosition } from "@tauri-apps/api/window";
 import { api } from "@/lib/api";
 
 export const WINDOW_GEOMETRY_KEY = "window-geometry";
@@ -34,13 +34,38 @@ export function serializeWindowGeometry(g: WindowGeometry): string {
   return JSON.stringify(g);
 }
 
-/** Apply a saved geometry at boot (size + position), clamped to the work area. */
+/** A saved position must leave at least this much of the window on a monitor. */
+const MIN_VISIBLE_PX = 200;
+
+/**
+ * Apply a saved geometry at boot. A size that fills a monitor is restored as
+ * maximized; a position that is no longer on any monitor is dropped (the window
+ * then stays where the OS put it) so the app can never open out of reach.
+ *
+ * Needs core:window allow-set-size / allow-set-position / allow-maximize in
+ * src-tauri/capabilities/default.json — without them every call rejects.
+ */
 export async function applyWindowGeometry(g: WindowGeometry): Promise<void> {
   const w = getCurrentWindow();
-  await w.setSize(new PhysicalSize(Math.max(900, Math.round(g.width)), Math.max(600, Math.round(g.height))));
-  if (g.x != null && g.y != null) {
-    try { await w.setPosition(new PhysicalPosition(Math.round(g.x), Math.round(g.y))); } catch { /* off-screen — ignore */ }
+  const x = g.x;
+  const y = g.y;
+  const monitor =
+    x == null || y == null
+      ? undefined
+      : (await availableMonitors()).find(({ position: p, size: s }) => {
+          const overlapX = Math.min(x + g.width, p.x + s.width) - Math.max(x, p.x);
+          const overlapY = Math.min(y + g.height, p.y + s.height) - Math.max(y, p.y);
+          return overlapX >= MIN_VISIBLE_PX && overlapY >= MIN_VISIBLE_PX;
+        });
+  if (monitor && x != null && y != null) {
+    const area = monitor.workArea.size;
+    if (g.width >= area.width && g.height >= area.height) {
+      await w.maximize();
+      return;
+    }
+    await w.setPosition(new PhysicalPosition(Math.round(x), Math.round(y)));
   }
+  await w.setSize(new PhysicalSize(Math.max(900, Math.round(g.width)), Math.max(600, Math.round(g.height))));
 }
 const IS_TAURI =
   typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
@@ -90,7 +115,9 @@ export function persistWindowGeometry(): () => void {
       const { value } = await api.getSetting(WINDOW_GEOMETRY_KEY);
       const g = parseWindowGeometry(value);
       if (g) await applyWindowGeometry(g);
-    } catch { /* first run — keep default */ }
+    } catch (err) {
+      console.warn("[flow] window geometry restore failed", err);
+    }
 
     // Self-heal: a degenerate window (16×16 restored from an old save or a
     // CDP launch artifact) makes the whole app unusable — force a sane size.
@@ -100,14 +127,18 @@ export function persistWindowGeometry(): () => void {
       if (size.width < MIN_PERSIST_WIDTH || size.height < MIN_PERSIST_HEIGHT) {
         await w.setSize(new PhysicalSize(1400, 900));
       }
-    } catch { /* ignore */ }
+    } catch (err) {
+      console.warn("[flow] window self-heal failed", err);
+    }
 
     const save = async () => {
       if (disposed) return;
       if (Date.now() - bootedAt < BOOT_GRACE_MS) return;
       try {
         const w = getCurrentWindow();
-        const size = await w.outerSize();
+        // Inner size: that is what setSize() takes. Saving the outer size would
+        // grow the window by its invisible border on every launch.
+        const size = await w.innerSize();
         const pos = await w.outerPosition();
         if (size.width < MIN_PERSIST_WIDTH || size.height < MIN_PERSIST_HEIGHT) return;
         await api.saveSetting(WINDOW_GEOMETRY_KEY, serializeWindowGeometry({
