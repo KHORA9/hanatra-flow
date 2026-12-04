@@ -3,7 +3,7 @@
 .boardroom { position: fixed; inset: 0; width: 100vw; height: 100vh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; overflow: hidden; background: rgba(11, 3, 14, 0.72); color: var(--ink); outline: none; }
 .boardroom::backdrop { background: transparent; backdrop-filter: blur(14px) saturate(0.8); }
 /* Blurring a playing video costs a full-screen pass per frame: dim it more instead. */
-.boardroom.over-video { background: rgba(11, 3, 14, 0.88); }
+.boardroom.over-video { background: rgba(11, 3, 14, 0.975); }
 .boardroom.over-video::backdrop { backdrop-filter: none; }
 .boardroom button { cursor: pointer; }
 .boardroom button:disabled { cursor: default; }
@@ -66,6 +66,10 @@
 .br-opt .n { font-family: var(--font-display); font-weight: 700; font-size: clamp(19px, 1.55vw, 32px); }
 .br-opt .d { font-size: clamp(14px, 1vw, 21px); font-weight: 300; line-height: 1.4; color: #e4d9ea; }
 .br-opt .tag { position: absolute; top: 14px; left: 14px; z-index: 2; background: var(--peach); color: #16040e; font-weight: 600; font-size: 13px; padding: 5px 13px; border-radius: 99px; }
+/* No pictures: the words fill the card. */
+.br-opt.plain .cap { inset: 0; padding: 20px 2.4vw; align-content: center; gap: 1.4vh; background: none; }
+.br-opt.plain .n { font-size: clamp(26px, 2.5vw, 54px); line-height: 1.14; }
+.br-opt.plain .d { font-size: clamp(16px, 1.25vw, 26px); }
 .br-opts.done .br-opt { opacity: 0.25; }
 .br-opts.done .br-opt.picked { opacity: 1; border-color: var(--peach); }
 

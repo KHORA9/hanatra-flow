@@ -156,7 +156,7 @@ function DecisionBody({ slide, busy, act }: { slide: Slide; busy: boolean; act: 
           <button
             key={o.name}
             type="button"
-            className={`br-opt${o.recommended ? " rec" : ""}${picked === o.name ? " picked" : ""}`}
+            className={`br-opt${o.picture ? "" : " plain"}${o.recommended ? " rec" : ""}${picked === o.name ? " picked" : ""}`}
             disabled={busy || !!slide.answer}
             onClick={() => act("choose", o.name)}
           >
