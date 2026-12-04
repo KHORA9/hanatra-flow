@@ -66,6 +66,16 @@ describe("classifyTail", () => {
     expect(classifyTail(raw, 2000).state).toBe("needs-you");
   });
 
+  it("spots a start-up menu without numbers (Claude Code trust screen)", () => {
+    const raw = "\x1b[3G\u276f\x1b[5GNo, exit\r\n    Yes, I trust this folder\r\n\r\n  Enter\x1b[9Gto\x1b[12Gconfirm \u00b7 Esc to cancel";
+    expect(classifyTail(raw, 2000).state).toBe("needs-you");
+  });
+
+  it("keeps words apart when the tool moves by column", () => {
+    const v = classifyTail("Do you want to create\x1b[24Ghello.txt?\r\n \u276f 1. Yes", 2000);
+    expect(v.detail).toBe("Do you want to create hello.txt?");
+  });
+
   it("spots errors", () => {
     expect(classifyTail("compiling\nerror[E0308]: mismatched types\n", 4000).state).toBe("error");
     expect(classifyTail("Traceback (most recent call last):\n  File x", 100).state).toBe("error");
@@ -111,6 +121,46 @@ describe("RadarTracker", () => {
     t.feed("Proceed with the migration? (y/n) ");
     clock.advance(QUIET_MS + 5);
     expect(events[events.length - 1]?.[0]).toBe("needs-you");
+  });
+
+  // Byte shapes recorded from Claude Code 2.1.336 on 2026-12-04.
+  const title = (t: string) => `\x1b]0;${t}\x1b\\`;
+
+  it("reports an agent CLI finished when its title stops spinning", () => {
+    const { clock, events, t } = setup();
+    for (let i = 0; i < 5; i++) {
+      t.feed(title(`${i % 2 ? "\u25d1" : "\u25d0"} Fix the build`));
+      clock.advance(800);
+    }
+    t.feed("\u25cf All fixed.\r\n\u276f\u00a0\r\n? for shortcuts" + title("\u2733 Fix the build"));
+    clock.advance(QUIET_MS + 1);
+    expect(events[events.length - 1]).toEqual(["done", "Fix the build"]);
+    // Typing at the idle input box is not another finished run.
+    t.feed("h");
+    clock.advance(QUIET_MS + 1);
+    expect(events[events.length - 1]?.[0]).toBe("quiet");
+  });
+
+  it("an agent question is needs-you, then finished once it is answered", () => {
+    const { clock, events, t } = setup();
+    t.feed(title("\u25d0 Task"));
+    clock.advance(800);
+    t.feed(title("\u2733 Task") + "Do you want to proceed?\r\n \u276f 1. Yes\r\n   2. No");
+    clock.advance(QUIET_MS + 1);
+    expect(events[events.length - 1]?.[0]).toBe("needs-you");
+    t.feed("\x1b[2J" + "\r\n".repeat(3) + Array.from({ length: 8 }, (_, i) => `result ${i}`).join("\r\n"));
+    clock.advance(QUIET_MS + 1);
+    expect(events[events.length - 1]).toEqual(["done", "Task"]);
+  });
+
+  it("does not call an agent finished while its title still spins, or before it ran", () => {
+    const { clock, events, t } = setup();
+    t.feed(title("\u2733 Claude Code") + "welcome");
+    clock.advance(QUIET_MS + 1);
+    expect(events[events.length - 1]?.[0]).toBe("quiet");
+    t.feed(title("\u25d0 Task") + "thinking");
+    clock.advance(QUIET_MS * 3);
+    expect(events.map((e) => e[0])).not.toContain("done");
   });
 
   it("does not judge while output keeps streaming", () => {

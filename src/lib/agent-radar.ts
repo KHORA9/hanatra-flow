@@ -46,6 +46,8 @@ export function stripAnsi(raw: string): string {
       .replace(/\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g, "")
       // Cursor forward → spaces
       .replace(/\x1b\[(\d*)C/g, (_m, n: string) => " ".repeat(Math.min(Number(n || 1), 40)))
+      // Absolute column move → one space (Claude Code places words this way)
+      .replace(/\x1b\[\d*G/g, " ")
       // Cursor positioning / erase → line break (TUI redraws start new rows)
       .replace(/\x1b\[\d*(?:;\d*)?[HfJK]/g, "\n")
       // Every other CSI
@@ -66,6 +68,7 @@ const NEEDS_YOU: RegExp[] = [
   /\b(?:do you want|would you like|shall i|should i)\b[^\n]*\?/i,
   /\b(?:allow|approve|proceed|continue|confirm|overwrite|trust)\b[^\n]*\?\s*$/im,
   /\bpress (?:enter|return|any key)\b/i,
+  /\benter to (?:confirm|select|continue|submit)\b/i,
   /\bpassword[^\n]*:\s*$/im,
   // Numbered choice menu with a selection cursor (Claude Code, Codex, inquirer)
   /^\s*[❯›>▸]\s*\d+[.)]\s+\S/m,
@@ -82,6 +85,12 @@ const ERRORS: RegExp[] = [
   /^\s*FAILED\b/m,
   /\bUnhandled(?:PromiseRejection| exception)\b/,
 ];
+
+/** Terminal title set by the tool: `ESC ] 0|2 ; title BEL|ST`. */
+const TITLE = /\x1b\][02];([^\x07\x1b]*)(?:\x07|\x1b\\)/g;
+/** Agent CLIs spin a glyph at the start of the title while working
+ *  (Claude Code ◐◑, others braille) and drop it when they stop. */
+const BUSY_TITLE = /^\s*[\u25d0-\u25d3\u2800-\u28ff]/;
 
 /** `D:\HANATRA>` — the Flow shell prompt (`prompt $P$G`). */
 const SHELL_PROMPT = /^[A-Za-z]:\\[^>\n]*>\s*$/;
@@ -167,6 +176,9 @@ export class RadarTracker {
   private burstStart = 0;
   private timer: unknown = null;
   private closed = false;
+  /** Latest title, and whether it has shown the busy glyph since the last verdict. */
+  private title = "";
+  private agentRan = false;
 
   constructor(
     private readonly emit: RadarEmit,
@@ -215,14 +227,33 @@ export class RadarTracker {
   private onTimer(): void {
     this.timer = null;
     if (this.closed) return;
+    this.readTitles();
     const silentFor = this.clock.now() - this.lastOutput;
     if (silentFor < QUIET_MS) {
       // Output kept flowing — re-check when the quiet window could end.
       this.arm(QUIET_MS - silentFor);
       return;
     }
-    const verdict = classifyTail(this.tail.slice(-TAIL_BYTES), this.lastOutput - this.burstStart);
+    let verdict = classifyTail(this.tail.slice(-TAIL_BYTES), this.lastOutput - this.burstStart);
+    if (this.agentRan && !BUSY_TITLE.test(this.title)) {
+      // The agent stopped and is back at its own input box (no shell prompt).
+      if (verdict.state === "quiet") {
+        verdict = { state: "done", detail: clip(this.title.replace(/^[^\p{L}\p{N}]+/u, "")) };
+      }
+      // A question mid-run is not the end of the run.
+      if (verdict.state !== "needs-you") this.agentRan = false;
+    }
     this.set(verdict.state, verdict.detail);
+  }
+
+  /** Runs about once per QUIET_MS, never per chunk. */
+  private readTitles(): void {
+    for (const m of this.tail.matchAll(TITLE)) {
+      this.title = m[1];
+      if (BUSY_TITLE.test(this.title)) this.agentRan = true;
+    }
+    // Consume them so an old busy title cannot count towards the next run.
+    this.tail = this.tail.replace(TITLE, "");
   }
 
   private set(state: RadarState, detail: string): void {

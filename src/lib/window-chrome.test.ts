@@ -4,6 +4,7 @@ const mocks = vi.hoisted(() => ({
   setSize: vi.fn(),
   setPosition: vi.fn(),
   maximize: vi.fn(),
+  handlers: {} as Record<"resized" | "moved", () => void>,
   monitors: vi.fn(),
   innerSize: vi.fn(),
   outerSize: vi.fn(),
@@ -17,6 +18,8 @@ vi.mock("@tauri-apps/api/window", () => ({
     setSize: mocks.setSize,
     setPosition: mocks.setPosition,
     maximize: mocks.maximize,
+    onResized: async (fn: () => void) => ((mocks.handlers.resized = fn), () => {}),
+    onMoved: async (fn: () => void) => ((mocks.handlers.moved = fn), () => {}),
     innerSize: mocks.innerSize,
     outerSize: mocks.outerSize,
     outerPosition: mocks.outerPosition,
@@ -93,6 +96,24 @@ describe("applyWindowGeometry", () => {
     expect(mocks.setPosition).toHaveBeenCalledWith(expect.objectContaining({ x: -8, y: 40 }));
     expect(mocks.setSize).toHaveBeenCalledWith(expect.objectContaining({ width: 1600, height: 1000 }));
   });
+  it("maximizes on the monitor it was saved on", async () => {
+    const mon = (x: number, width: number, height: number) => ({
+      position: { x, y: 0 },
+      size: { width, height },
+      workArea: { position: { x, y: 0 }, size: { width, height } },
+    });
+    mocks.monitors.mockResolvedValue([mon(0, 3440, 1440), mon(3440, 1920, 1080)]);
+    const order: string[] = [];
+    mocks.setPosition.mockImplementationOnce(async (p: { x: number }) => void order.push(`move ${p.x}`));
+    mocks.maximize.mockImplementationOnce(async () => void order.push("maximize"));
+    await applyWindowGeometry({ width: 1936, height: 1096, x: 3432, y: -8 });
+    expect(order).toEqual(["move 3432", "maximize"]);
+  });
+  it("drops a position that would hide the top bar", async () => {
+    await applyWindowGeometry({ width: 1600, height: 1000, x: 100, y: -700 });
+    expect(mocks.setPosition).not.toHaveBeenCalled();
+    expect(mocks.setSize).toHaveBeenCalled();
+  });
   it("drops a position on a monitor that is gone", async () => {
     await applyWindowGeometry({ width: 1600, height: 1000, x: 5000, y: 40 });
     expect(mocks.setPosition).not.toHaveBeenCalled();
@@ -128,7 +149,7 @@ describe("persistWindowGeometry", () => {
   it("skips saves during the boot grace window", async () => {
     const unsub = persistWindowGeometry();
     await vi.advanceTimersByTimeAsync(0);
-    window.dispatchEvent(new Event("resize"));
+    mocks.handlers.resized();
     await vi.advanceTimersByTimeAsync(3000);
     expect(mocks.saveSetting).not.toHaveBeenCalled();
     unsub();
@@ -139,9 +160,19 @@ describe("persistWindowGeometry", () => {
     await vi.advanceTimersByTimeAsync(0);
     await vi.advanceTimersByTimeAsync(2000);
     mocks.innerSize.mockResolvedValue({ width: 72, height: 16 });
-    window.dispatchEvent(new Event("resize"));
+    mocks.handlers.resized();
     await vi.advanceTimersByTimeAsync(1000);
     expect(mocks.saveSetting).not.toHaveBeenCalled();
+    unsub();
+  });
+
+  it("persists the position when the window is only moved", async () => {
+    const unsub = persistWindowGeometry();
+    await vi.advanceTimersByTimeAsync(2000);
+    mocks.outerPosition.mockResolvedValue({ x: 321, y: 45 });
+    mocks.handlers.moved();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(mocks.saveSetting).toHaveBeenCalledWith("window-geometry", expect.stringContaining('"x":321,"y":45'));
     unsub();
   });
 
@@ -149,7 +180,7 @@ describe("persistWindowGeometry", () => {
     const unsub = persistWindowGeometry();
     await vi.advanceTimersByTimeAsync(0);
     await vi.advanceTimersByTimeAsync(2000);
-    window.dispatchEvent(new Event("resize"));
+    mocks.handlers.resized();
     await vi.advanceTimersByTimeAsync(1000);
     expect(mocks.saveSetting).toHaveBeenCalledWith("window-geometry", expect.stringContaining('"width":1400'));
     unsub();

@@ -34,8 +34,11 @@ export function serializeWindowGeometry(g: WindowGeometry): string {
   return JSON.stringify(g);
 }
 
-/** A saved position must leave at least this much of the window on a monitor. */
+/** This much of the top bar must be on a monitor — it is the only drag handle. */
 const MIN_VISIBLE_PX = 200;
+const TOP_BAR_PX = 40;
+/** Invisible resize border: a window snapped to an edge sits slightly outside it. */
+const BORDER_PX = 16;
 
 /**
  * Apply a saved geometry at boot. A size that fills a monitor is restored as
@@ -52,18 +55,23 @@ export async function applyWindowGeometry(g: WindowGeometry): Promise<void> {
   const monitor =
     x == null || y == null
       ? undefined
-      : (await availableMonitors()).find(({ position: p, size: s }) => {
-          const overlapX = Math.min(x + g.width, p.x + s.width) - Math.max(x, p.x);
-          const overlapY = Math.min(y + g.height, p.y + s.height) - Math.max(y, p.y);
-          return overlapX >= MIN_VISIBLE_PX && overlapY >= MIN_VISIBLE_PX;
-        });
+      : (await availableMonitors())
+          .map((m) => {
+            const { position: p, size: s } = m;
+            const reachable = y >= p.y - BORDER_PX && y <= p.y + s.height - TOP_BAR_PX;
+            const overlap = Math.min(x + g.width, p.x + s.width) - Math.max(x, p.x);
+            return { m, overlap: reachable ? overlap : 0 };
+          })
+          .filter((c) => c.overlap >= MIN_VISIBLE_PX)
+          .sort((a, b) => b.overlap - a.overlap)[0]?.m;
   if (monitor && x != null && y != null) {
+    // Position first: maximize() fills whichever monitor the window is on.
+    await w.setPosition(new PhysicalPosition(Math.round(x), Math.round(y)));
     const area = monitor.workArea.size;
     if (g.width >= area.width && g.height >= area.height) {
       await w.maximize();
       return;
     }
-    await w.setPosition(new PhysicalPosition(Math.round(x), Math.round(y)));
   }
   await w.setSize(new PhysicalSize(Math.max(900, Math.round(g.width)), Math.max(600, Math.round(g.height))));
 }
@@ -106,8 +114,7 @@ export function persistWindowGeometry(): () => void {
   if (!IS_TAURI) return () => {};
   let timer: ReturnType<typeof setTimeout> | null = null;
   let disposed = false;
-  let onResize: (() => void) | null = null;
-  let onMove: (() => void) | null = null;
+  const unlisten: (() => void)[] = [];
   const bootedAt = Date.now();
 
   void (async () => {
@@ -153,16 +160,19 @@ export function persistWindowGeometry(): () => void {
       if (timer) clearTimeout(timer);
       timer = setTimeout(() => { void save(); }, 600);
     };
-    onResize = schedule;
-    onMove = schedule;
-    window.addEventListener("resize", onResize);
-    window.addEventListener("move", onMove);
+    // Native events: the DOM has no "move" event, so moves were never saved.
+    try {
+      const w = getCurrentWindow();
+      unlisten.push(await w.onResized(schedule), await w.onMoved(schedule));
+      if (disposed) unlisten.forEach((fn) => fn());
+    } catch (err) {
+      console.warn("[flow] window geometry will not be saved", err);
+    }
   })();
 
   return () => {
     disposed = true;
     if (timer) clearTimeout(timer);
-    if (onResize) window.removeEventListener("resize", onResize);
-    if (onMove) window.removeEventListener("move", onMove);
+    unlisten.forEach((fn) => fn());
   };
 }
