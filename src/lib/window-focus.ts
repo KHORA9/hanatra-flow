@@ -21,6 +21,8 @@ if (typeof window !== "undefined" && "__TAURI_INTERNALS__" in window) {
   );
 }
 
+export const isWindowInFront = (): boolean => inFront;
+
 const subscribe = (fn: () => void) => {
   listeners.add(fn);
   return () => {

@@ -19,6 +19,7 @@ import { GlanceMode } from "@/components/GlanceMode";
 import { HelpOverlay } from "@/components/HelpOverlay";
 import { RadarDot } from "@/components/RadarDot";
 import { jumpToNextAlert } from "@/stores/radar-store";
+import { watchRadarAttention } from "@/lib/radar-attention";
 import { AnimatePresence, motion } from "framer-motion";
 import { Terminal, MessageSquare, Globe, BookOpen, Settings, Rocket, Radar } from "lucide-react";
 import { getMotionPresets, prefersReducedMotion } from "@/lib/motion";
@@ -105,6 +106,7 @@ export default function App() {
 
   // Phase 4: persist + restore window geometry (size/position).
   useEffect(() => persistWindowGeometry(), []);
+  useEffect(() => watchRadarAttention(), []);
 
   // SOVEREIGN director — body[data-state] drives every calm/breathe rule.
   useEffect(() => {

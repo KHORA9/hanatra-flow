@@ -46,6 +46,8 @@ export function stripAnsi(raw: string): string {
       .replace(/\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g, "")
       // Cursor forward → spaces
       .replace(/\x1b\[(\d*)C/g, (_m, n: string) => " ".repeat(Math.min(Number(n || 1), 40)))
+      // Back to column 1 → a redrawn line
+      .replace(/\x1b\[1?G/g, "\n")
       // Absolute column move → one space (Claude Code places words this way)
       .replace(/\x1b\[\d*G/g, " ")
       // Cursor positioning / erase → line break (TUI redraws start new rows)
@@ -194,7 +196,11 @@ export class RadarTracker {
     }
     this.lastOutput = now;
     this.tail += text;
-    if (this.tail.length > TAIL_BYTES * 2) this.tail = this.tail.slice(-TAIL_BYTES);
+    if (this.tail.length > TAIL_BYTES * 2) {
+      // The final title may sit in the part about to be dropped.
+      this.readTitles();
+      this.tail = this.tail.slice(-TAIL_BYTES);
+    }
     if (this.timer == null) this.arm(QUIET_MS);
   }
 
@@ -246,7 +252,7 @@ export class RadarTracker {
     this.set(verdict.state, verdict.detail);
   }
 
-  /** Runs about once per QUIET_MS, never per chunk. */
+  /** Runs about once per QUIET_MS or per 8 KB of output, never per chunk. */
   private readTitles(): void {
     for (const m of this.tail.matchAll(TITLE)) {
       this.title = m[1];

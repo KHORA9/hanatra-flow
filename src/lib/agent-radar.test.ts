@@ -153,6 +153,20 @@ describe("RadarTracker", () => {
     expect(events[events.length - 1]).toEqual(["done", "Task"]);
   });
 
+  it("still notices the finish when a big redraw follows the last title", () => {
+    const { clock, events, t } = setup();
+    t.feed(title("◐ Task"));
+    clock.advance(800);
+    t.feed(title("✳ Task"));
+    for (let i = 0; i < 30; i++) t.feed("x".repeat(1000) + "\r\n");
+    clock.advance(QUIET_MS * 2);
+    expect(events[events.length - 1]).toEqual(["done", "Task"]);
+  });
+
+  it("sees the shell prompt after a redraw from column 1", () => {
+    expect(classifyTail("progress 100%\x1b[1GD:\\HANATRA>", 8000).state).toBe("done");
+  });
+
   it("does not call an agent finished while its title still spins, or before it ran", () => {
     const { clock, events, t } = setup();
     t.feed(title("\u2733 Claude Code") + "welcome");

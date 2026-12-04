@@ -114,6 +114,11 @@ describe("applyWindowGeometry", () => {
     expect(mocks.setPosition).not.toHaveBeenCalled();
     expect(mocks.setSize).toHaveBeenCalled();
   });
+  it("shrinks a size saved on a bigger monitor that is gone", async () => {
+    await applyWindowGeometry({ width: 5120, height: 2160, x: 6000, y: 0 });
+    expect(mocks.setPosition).not.toHaveBeenCalled();
+    expect(mocks.setSize).toHaveBeenCalledWith(expect.objectContaining({ width: 3440, height: 1392 }));
+  });
   it("drops a position on a monitor that is gone", async () => {
     await applyWindowGeometry({ width: 1600, height: 1000, x: 5000, y: 40 });
     expect(mocks.setPosition).not.toHaveBeenCalled();

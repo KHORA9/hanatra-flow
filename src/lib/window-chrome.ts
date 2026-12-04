@@ -1,4 +1,4 @@
-﻿import { availableMonitors, getCurrentWindow, PhysicalSize, PhysicalPosition } from "@tauri-apps/api/window";
+﻿import { availableMonitors, getCurrentWindow, PhysicalSize, PhysicalPosition, UserAttentionType } from "@tauri-apps/api/window";
 import { api } from "@/lib/api";
 
 export const WINDOW_GEOMETRY_KEY = "window-geometry";
@@ -52,10 +52,11 @@ export async function applyWindowGeometry(g: WindowGeometry): Promise<void> {
   const w = getCurrentWindow();
   const x = g.x;
   const y = g.y;
+  const monitors = await availableMonitors();
   const monitor =
     x == null || y == null
       ? undefined
-      : (await availableMonitors())
+      : monitors
           .map((m) => {
             const { position: p, size: s } = m;
             const reachable = y >= p.y - BORDER_PX && y <= p.y + s.height - TOP_BAR_PX;
@@ -73,7 +74,11 @@ export async function applyWindowGeometry(g: WindowGeometry): Promise<void> {
       return;
     }
   }
-  await w.setSize(new PhysicalSize(Math.max(900, Math.round(g.width)), Math.max(600, Math.round(g.height))));
+  // Never wider or taller than the screen: the saved monitor may be gone.
+  const area = (monitor ?? monitors[0])?.workArea.size;
+  const width = Math.min(g.width, area?.width ?? g.width);
+  const height = Math.min(g.height, area?.height ?? g.height);
+  await w.setSize(new PhysicalSize(Math.max(900, Math.round(width)), Math.max(600, Math.round(height))));
 }
 const IS_TAURI =
   typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
@@ -84,6 +89,17 @@ export async function applyAlwaysOnTop(on: boolean): Promise<void> {
     await getCurrentWindow().setAlwaysOnTop(on);
   } catch (err) {
     console.warn("[flow] setAlwaysOnTop failed", err);
+  }
+}
+
+/** Flash the taskbar icon until Flow is in front again, or stop flashing.
+ *  Critical, because Informational gives up after four flashes. */
+export async function flashTaskbar(on: boolean): Promise<void> {
+  if (!IS_TAURI) return;
+  try {
+    await getCurrentWindow().requestUserAttention(on ? UserAttentionType.Critical : null);
+  } catch (err) {
+    console.warn("[flow] taskbar flash failed", err);
   }
 }
 
