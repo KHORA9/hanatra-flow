@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, expect, it } from "vitest";
-import { claim, handIn, problems, tell, UNDO_MS } from "./present.mjs";
+import { activeProjects, claim, handIn, problems, setProjects, tell, UNDO_MS } from "./present.mjs";
 
 let dir = "";
 beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), "present-")); });
@@ -18,6 +18,15 @@ it("refuses slides the director could not judge", () => {
   expect(problems({ ...done, points: [Array(70).fill("a").join(" ")] }).join()).toMatch(/limit/);
   const options = [{ name: "A", detail: "x" }, { name: "B", detail: "y" }];
   expect(problems({ project: "T", kind: "decision", title: "Which?", options }).join()).toMatch(/recommended/);
+});
+
+it("lets only the director's current projects present, three at most", () => {
+  setProjects(["ZERO MERIDIAN", "TENANT", "HANATRA FLOW"], dir);
+  handIn(done, dir);
+  handIn({ ...done, project: "Zero-Meridian" }, dir);
+  expect(() => handIn({ ...done, project: "HELLBORN" }, dir)).toThrow(/current projects/);
+  expect(() => setProjects(["A", "B", "C", "D"], dir)).toThrow(/At most 3/);
+  expect(activeProjects(dir)).toEqual(["ZERO MERIDIAN", "TENANT", "HANATRA FLOW"]);
 });
 
 it("gives an answer once, and only after the undo time", () => {

@@ -7,7 +7,8 @@
  *   node present.mjs wait <id>               wait for (or collect) the answer to a slide
  *   node present.mjs answers <project>       collect kept answers of a project
  *   node present.mjs withdraw <id>           take back a slide nobody needs to judge any more
- *   node present.mjs help                    the slide format
+ *   node present.mjs projects [A B C]        show, or on the director's word set, who may present
+ *   node present.mjs help                    when to present, and the slide format
  *
  * Run the waiting forms in the background: the process ends when the answer
  * arrives, which is what wakes the agent up.
@@ -32,7 +33,16 @@ const POLL_MS = 1000;
 const MAX_PICTURE_BYTES = 15 * 1024 * 1024;
 const ID = /^[a-z0-9-]{1,80}$/;
 
-const HELP = `A slide is a JSON file. Plain English, at most ${MAX_WORDS} words in all, no code, no file paths.
+/** The director's rule (2026-12-04): never more than three projects at a time. */
+export const MAX_PROJECTS = 3;
+
+const HELP = `When: you finished something the director should judge, or need a decision only they can make.
+Run it in the background. When it ends, its output is their answer: act on it.
+An accept covers the work shown, not publishing, pushing, spending or deleting.
+When you pick up a project, run "present.mjs answers <project>" for answers kept meanwhile.
+Only the director's current projects may present (at most ${MAX_PROJECTS}): see "present.mjs projects".
+
+A slide is a JSON file. Plain English, at most ${MAX_WORDS} words in all, no code, no file paths.
 
 Finished work:
 { "project": "TENANT", "kind": "done",
@@ -57,6 +67,28 @@ export function boardroomDir() {
   if (process.env.FLOW_BOARDROOM_DIR) return process.env.FLOW_BOARDROOM_DIR;
   const base = process.env.LOCALAPPDATA || path.join(os.homedir(), ".local", "share");
   return path.join(base, "hanatra-flow", "boardroom");
+}
+
+/** "ZERO-MERIDIAN" and "Zero Meridian" are the same project. boardroom.rs does the same. */
+export const projectKey = (name) => String(name).toLowerCase().replace(/[^a-z0-9]/g, "");
+
+/** Names of the projects that may present, or null when no list was set. */
+export function activeProjects(dir = boardroomDir()) {
+  const file = path.join(dir, "projects.json");
+  if (!fs.existsSync(file)) return null;
+  const list = JSON.parse(fs.readFileSync(file, "utf8"));
+  if (!Array.isArray(list)) throw new Error("projects.json is not a list");
+  return list.slice(0, MAX_PROJECTS);
+}
+
+export function setProjects(names, dir = boardroomDir()) {
+  const keys = new Set(names.map(projectKey));
+  if (names.length > MAX_PROJECTS) throw new Error(`At most ${MAX_PROJECTS} projects. Ask the director which one makes room.`);
+  if (keys.size !== names.length || keys.has("")) throw new Error("Project names must be real and different.");
+  fs.mkdirSync(dir, { recursive: true });
+  const tmp = path.join(dir, "projects.tmp");
+  fs.writeFileSync(tmp, JSON.stringify(names));
+  fs.renameSync(tmp, path.join(dir, "projects.json"));
 }
 
 const isText = (v) => typeof v === "string" && v.trim().length > 0;
@@ -124,6 +156,10 @@ export function problems(s) {
 export function handIn(s, dir = boardroomDir()) {
   const bad = problems(s);
   if (bad.length) throw new Error("Slide not accepted:\n- " + bad.join("\n- "));
+  const active = activeProjects(dir);
+  if (active && !active.some((p) => projectKey(p) === projectKey(s.project))) {
+    throw new Error(`${s.project} is not one of the director's current projects (${active.join(", ")}). Report in the chat instead.`);
+  }
   const slug = s.project.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 30) || "project";
   const id = `${Date.now()}-${slug}-${Math.random().toString(36).slice(2, 6)}`;
   fs.mkdirSync(dir, { recursive: true });
@@ -257,10 +293,14 @@ async function wait(id, dir) {
   }
 }
 
-async function main([first, second]) {
+async function main([first, second, ...rest]) {
   const dir = boardroomDir();
   if (!first || first === "help" || first === "--help") return console.log(HELP);
   if (first === "wait") return wait(second, dir);
+  if (first === "projects") {
+    if (second) setProjects([second, ...rest], dir);
+    return console.log(activeProjects(dir)?.join(", ") ?? "No list set: every project may present.");
+  }
   if (first === "withdraw") {
     const f = folder(second, dir);
     if (fs.existsSync(path.join(f, "answer.json"))) throw new Error("The director has just answered this slide. Use wait.");
@@ -268,7 +308,7 @@ async function main([first, second]) {
     return console.log("Withdrawn.");
   }
   if (first === "answers") {
-    const want = (second ?? "").trim().toLowerCase();
+    const want = projectKey(second ?? "");
     let n = 0;
     let soon = 0;
     for (const id of fs.existsSync(dir) ? fs.readdirSync(dir).sort() : []) {
@@ -277,7 +317,7 @@ async function main([first, second]) {
       const alive = fs.statSync(path.join(dir, id, "alive"), { throwIfNoEntry: false });
       if (alive && Date.now() - alive.mtimeMs < 5000) continue;
       const s = JSON.parse(fs.readFileSync(path.join(dir, id, "slide.json"), "utf8"));
-      if (s.project.toLowerCase() !== want) continue;
+      if (projectKey(s.project) !== want) continue;
       const a = claim(id, dir);
       if (a && ++n) console.log(tell(id, a, dir));
       if (!a) soon++;

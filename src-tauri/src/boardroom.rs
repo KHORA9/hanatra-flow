@@ -15,6 +15,8 @@ const LISTENING_WITHIN: Duration = Duration::from_secs(4);
 /// Delivered slides stay available for looking back, then go.
 const KEEP_DELIVERED: Duration = Duration::from_secs(30 * 24 * 3600);
 const MAX_HISTORY: usize = 30;
+/// The director's rule: never more than three projects on stage.
+const MAX_PROJECTS: usize = 3;
 const MAX_ANSWER_CHARS: usize = 400;
 const MAX_PICTURE_BYTES: u64 = 15 * 1024 * 1024;
 
@@ -57,7 +59,19 @@ fn age(path: &Path) -> Option<Duration> {
     SystemTime::now().duration_since(fs::metadata(path).ok()?.modified().ok()?).ok()
 }
 
+/// "ZERO-MERIDIAN" and "Zero Meridian" are the same project. present.mjs does the same.
+fn project_key(name: &str) -> String {
+    name.chars().filter(char::is_ascii_alphanumeric).map(|c| c.to_ascii_lowercase()).collect()
+}
+
+/// Projects that may present; None when no list was set.
+fn active_projects(root: &Path) -> Option<Vec<String>> {
+    let list = read_json(&root.join("projects.json"))?;
+    Some(list.as_array()?.iter().take(MAX_PROJECTS).filter_map(|p| p.as_str().map(project_key)).collect())
+}
+
 fn list(root: &Path) -> Vec<Value> {
+    let active = active_projects(root);
     let mut ids: Vec<String> = fs::read_dir(root)
         .map(|d| d.flatten().filter_map(|e| e.file_name().into_string().ok()).filter(|n| valid_id(n)).collect())
         .unwrap_or_default();
@@ -81,6 +95,11 @@ fn list(root: &Path) -> Vec<Value> {
         }
         let Some(slide) = read_json(&dir.join("slide.json")) else { continue };
         let answer = read_json(&if received { received_path } else { dir.join("answer.json") });
+        // A project that left the list waits unseen; its earlier answers stay readable.
+        let on_stage = active.as_ref().map_or(true, |a| a.contains(&project_key(slide["project"].as_str().unwrap_or(""))));
+        if answer.is_none() && !on_stage {
+            continue;
+        }
         out.push(json!({
             "id": id,
             "slide": slide,
@@ -211,6 +230,19 @@ mod tests {
         assert!(answer(&root, id, Verdict::Choose, "Not on the slide").is_err());
         assert!(answer(&root, id, Verdict::Rework, "  ").is_err());
         answer(&root, id, Verdict::Choose, "Black Wells").unwrap();
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn only_current_projects_are_on_stage() {
+        let (root, id) = room("done");
+        fs::write(root.join("projects.json"), r#"["ZERO MERIDIAN","HANATRA FLOW"]"#).unwrap();
+        assert!(list(&root).is_empty());
+        fs::write(root.join("projects.json"), r#"["ZERO MERIDIAN","HANATRA FLOW","Tenant","X"]"#).unwrap();
+        assert_eq!(list(&root).len(), 1);
+        answer(&root, id, Verdict::Accept, "").unwrap();
+        fs::write(root.join("projects.json"), "[]").unwrap();
+        assert_eq!(list(&root).len(), 1);
         fs::remove_dir_all(root).unwrap();
     }
 
