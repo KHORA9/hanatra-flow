@@ -21,11 +21,11 @@ it("refuses slides the director could not judge", () => {
 });
 
 it("lets only the director's current projects present, three at most", () => {
-  setProjects(["ZERO MERIDIAN", "TENANT", "HANATRA FLOW"], dir);
+  setProjects(["ZERO MERIDIAN", "TENANT", "HANATRA FLOW"].map((n) => `${n}=${dir}`), dir);
   handIn(done, dir);
   handIn({ ...done, project: "Zero-Meridian" }, dir);
   expect(() => handIn({ ...done, project: "HELLBORN" }, dir)).toThrow(/current projects/);
-  expect(() => setProjects(["A", "B", "C", "D"], dir)).toThrow(/At most 3/);
+  expect(() => setProjects(["A", "B", "C", "D"].map((n) => `${n}=${dir}`), dir)).toThrow(/At most 3/);
   expect(activeProjects(dir)).toEqual(["ZERO MERIDIAN", "TENANT", "HANATRA FLOW"]);
 });
 

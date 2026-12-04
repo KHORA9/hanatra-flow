@@ -2,6 +2,7 @@
 
 mod boardroom;
 mod foreground;
+mod gate;
 mod db;
 mod media;
 mod models;
@@ -129,6 +130,7 @@ async fn main() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(state)
         .setup(|app| {
+            gate::install();
             foreground::watch(app.handle());
             Ok(())
         })

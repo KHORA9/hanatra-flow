@@ -116,6 +116,7 @@ async fn handle_terminal_socket(
     };
     if let Some(id) = &panel {
         cmd.env("FLOW_PANEL", id);
+        crate::gate::guard(&mut cmd);
     }
 
     let child = match pair.slave.spawn_command(cmd) {
@@ -254,4 +255,7 @@ async fn handle_terminal_socket(
     reader_handle.abort();
     let _ = killer.kill();
     drop(wait_handle);
+    if let Some(id) = &panel {
+        crate::gate::sweep(Some(id));
+    }
 }

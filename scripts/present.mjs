@@ -7,7 +7,7 @@
  *   node present.mjs wait <id>               wait for (or collect) the answer to a slide
  *   node present.mjs answers <project>       collect kept answers of a project
  *   node present.mjs withdraw <id>           take back a slide nobody needs to judge any more
- *   node present.mjs projects [A B C]        show, or on the director's word set, who may present
+ *   node present.mjs projects [NAME=folder …]  show, or on the director's word set, who may present
  *   node present.mjs help                    when to present, and the slide format
  *
  * Run the waiting forms in the background: the process ends when the answer
@@ -20,6 +20,7 @@
  *   received.json  answer.json renamed by the agent. A rename has one winner,
  *                  so an answer is either undone or delivered, never both.
  */
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -72,23 +73,126 @@ export function boardroomDir() {
 /** "ZERO-MERIDIAN" and "Zero Meridian" are the same project. boardroom.rs does the same. */
 export const projectKey = (name) => String(name).toLowerCase().replace(/[^a-z0-9]/g, "");
 
-/** Names of the projects that may present, or null when no list was set. */
-export function activeProjects(dir = boardroomDir()) {
+/** The current projects as {name, folder}. Empty when no list was set. */
+export function projectList(dir = boardroomDir()) {
   const file = path.join(dir, "projects.json");
-  if (!fs.existsSync(file)) return null;
+  if (!fs.existsSync(file)) return [];
   const list = JSON.parse(fs.readFileSync(file, "utf8"));
-  if (!Array.isArray(list)) throw new Error("projects.json is not a list");
+  if (!Array.isArray(list) || !list.every((p) => isText(p?.name) && isText(p?.folder))) {
+    throw new Error("projects.json is not a list of projects with a name and a folder");
+  }
   return list.slice(0, MAX_PROJECTS);
 }
 
-export function setProjects(names, dir = boardroomDir()) {
-  const keys = new Set(names.map(projectKey));
-  if (names.length > MAX_PROJECTS) throw new Error(`At most ${MAX_PROJECTS} projects. Ask the director which one makes room.`);
-  if (keys.size !== names.length || keys.has("")) throw new Error("Project names must be real and different.");
+/** Names of the projects that may present, or null when no list was set. */
+export function activeProjects(dir = boardroomDir()) {
+  const list = projectList(dir);
+  return list.length ? list.map((p) => p.name) : null;
+}
+
+/** `entries` are "NAME=folder": the folder is what gate.mjs watches for changes. */
+export function setProjects(entries, dir = boardroomDir()) {
+  const list = entries.map((e) => {
+    const at = e.indexOf("=");
+    return { name: e.slice(0, Math.max(at, 0)).trim(), folder: path.resolve(e.slice(at + 1)) };
+  });
+  const keys = new Set(list.map((p) => projectKey(p.name)));
+  if (list.length > MAX_PROJECTS) throw new Error(`At most ${MAX_PROJECTS} projects. Ask the director which one makes room.`);
+  if (keys.size !== list.length || keys.has("")) throw new Error("Project names must be real and different: NAME=folder");
+  for (const p of list) if (!fs.existsSync(p.folder)) throw new Error(`No such folder: ${p.folder}`);
   fs.mkdirSync(dir, { recursive: true });
   const tmp = path.join(dir, "projects.tmp");
-  fs.writeFileSync(tmp, JSON.stringify(names));
+  fs.writeFileSync(tmp, JSON.stringify(list));
   fs.renameSync(tmp, path.join(dir, "projects.json"));
+}
+
+export const slideIds = (dir = boardroomDir()) =>
+  (fs.existsSync(dir) ? fs.readdirSync(dir).sort() : []).filter(
+    (id) => ID.test(id) && fs.existsSync(path.join(dir, id, "slide.json"))
+  );
+
+const git = (folder, ...args) =>
+  execFileSync("git", ["-C", folder, "-c", "core.quotepath=off", ...args], {
+    maxBuffer: 1e8,
+    windowsHide: true,
+    stdio: ["ignore", "pipe", "pipe"],
+    // Only looking: never hold the lock an agent's own git command needs.
+    env: { ...process.env, GIT_OPTIONAL_LOCKS: "0" },
+  })
+    .toString()
+    .split("\0")
+    .map((f) => f.trim())
+    .filter(Boolean);
+
+/** Same content, whatever git did to the line endings of a text file. */
+function print(file) {
+  const { size } = fs.statSync(file);
+  if (size > 8e6) return `${size} bytes`;
+  const raw = fs.readFileSync(file);
+  const binary = raw.subarray(0, 8000).includes(0);
+  return createHash("sha1").update(binary ? raw : raw.toString("latin1").replaceAll("\r", ""), "latin1").digest("hex");
+}
+
+/**
+ * Files of a project written since `from`, uncommitted or committed, notes left out.
+ * `seen` are the file lists saved with slides: the same content was presented.
+ * `skip` are full paths that belong to somebody else.
+ */
+export function changedSince(folder, from, seen = [], skip = new Set()) {
+  const top = path.resolve(git(folder, "rev-parse", "--show-toplevel")[0]);
+  const names = new Set([
+    ...git(top, "diff", "--name-only", "-z", "HEAD"),
+    ...git(top, "ls-files", "-o", "--exclude-standard", "-z"),
+    ...git(top, "log", "--no-merges", "--name-only", "--format=", "-z", `--since=${Math.floor(from / 1000)}`),
+  ]);
+  return [...names].filter((f) => {
+    if (/\.md$/i.test(f)) return false;
+    const full = path.join(top, f);
+    if (path.relative(folder, full).startsWith("..") || skip.has(norm(full))) return false;
+    const st = fs.statSync(full, { throwIfNoEntry: false });
+    if (!st?.isFile() || st.mtimeMs < from) return false;
+    const shown = seen.map((s) => s[f]).filter(Boolean);
+    return !shown.length || !shown.includes(print(full));
+  });
+}
+
+/** What a slide covers, so that committing or merging it later is not a new change. */
+function seenFiles(folder, panel, dir) {
+  const top = path.resolve(git(folder, "rev-parse", "--show-toplevel")[0]);
+  const starts = journals(dir).filter((j) => j.panel === panel && j.events.length).map((j) => j.events[0].t);
+  if (!starts.length) return {};
+  const files = changedSince(folder, Math.min(...starts), [], othersFiles(panel, dir));
+  return Object.fromEntries(files.map((f) => [f, print(path.join(top, f))]));
+}
+
+export const norm = (p) => path.resolve(p).replace(/\\/g, "/").toLowerCase();
+
+/** What gate.mjs noted about the sessions in Flow's terminals. */
+export function readJournal(file) {
+  if (!fs.existsSync(file)) return [];
+  return fs.readFileSync(file, "utf8").split("\n").flatMap((l) => {
+    try {
+      return l ? [JSON.parse(l)] : [];
+    } catch {
+      return [];
+    }
+  });
+}
+
+export function journals(dir = boardroomDir()) {
+  const gate = path.join(dir, "gate");
+  return (fs.existsSync(gate) ? fs.readdirSync(gate) : []).map((name) => {
+    const file = path.join(gate, name);
+    const events = readJournal(file);
+    return { name, file, events, panel: events.find((e) => e.panel)?.panel };
+  });
+}
+
+/** Files that agents in other terminals edited and this one did not: theirs to present. */
+export function othersFiles(panel, dir = boardroomDir()) {
+  const of = (mine) => journals(dir).filter((j) => (j.panel === panel) === mine).flatMap((j) => j.events.flatMap((e) => e.file ?? []));
+  const own = new Set(of(true));
+  return new Set(of(false).filter((f) => !own.has(f)));
 }
 
 const isText = (v) => typeof v === "string" && v.trim().length > 0;
@@ -153,7 +257,7 @@ export function problems(s) {
 }
 
 /** Copy the slide and its pictures into a new folder that appears in one step. */
-export function handIn(s, dir = boardroomDir()) {
+export function handIn(s, dir = boardroomDir(), panel = process.env.FLOW_PANEL) {
   const bad = problems(s);
   if (bad.length) throw new Error("Slide not accepted:\n- " + bad.join("\n- "));
   const active = activeProjects(dir);
@@ -175,7 +279,15 @@ export function handIn(s, dir = boardroomDir()) {
     const { project, kind, title, points, risk, next, checked } = s;
     const out = { project: project.trim(), kind, title, points: points ?? [], risk, next, checked, created: Date.now() };
     // Set by Flow's own terminals: links the slide to the panel it came from.
-    if (/^[\w-]{1,64}$/.test(process.env.FLOW_PANEL ?? "")) out.panel = process.env.FLOW_PANEL;
+    if (/^[\w-]{1,64}$/.test(panel ?? "")) {
+      out.panel = panel;
+      const home = projectList(dir).find((p) => projectKey(p.name) === projectKey(s.project));
+      try {
+        if (home) fs.writeFileSync(path.join(tmp, "seen.json"), JSON.stringify(seenFiles(home.folder, panel, dir)));
+      } catch {
+        // Not a git folder, or no session: there is nothing to compare with later.
+      }
+    }
     out.picture = take(s.picture, "picture");
     out.before = take(s.before, "before");
     if (kind === "decision") {
@@ -293,13 +405,40 @@ async function wait(id, dir) {
   }
 }
 
+/** Deliver the kept answers of a project whose own agent is gone. */
+export function collect(project, dir = boardroomDir()) {
+  const told = [];
+  let soon = false;
+  for (const id of slideIds(dir)) {
+    if (!fs.existsSync(path.join(dir, id, "answer.json"))) continue;
+    // Its own agent is still waiting for this one.
+    const alive = fs.statSync(path.join(dir, id, "alive"), { throwIfNoEntry: false });
+    if (alive && Date.now() - alive.mtimeMs < 5000) continue;
+    try {
+      const s = JSON.parse(fs.readFileSync(path.join(dir, id, "slide.json"), "utf8"));
+      if (projectKey(s.project) !== projectKey(project)) continue;
+      const a = claim(id, dir);
+      if (a) told.push(tell(id, a, dir));
+      else soon = true;
+    } catch {
+      // Withdrawn while being read: the other answers still have to arrive.
+    }
+  }
+  return { told, soon };
+}
+
 async function main([first, second, ...rest]) {
   const dir = boardroomDir();
   if (!first || first === "help" || first === "--help") return console.log(HELP);
   if (first === "wait") return wait(second, dir);
   if (first === "projects") {
-    if (second) setProjects([second, ...rest], dir);
-    return console.log(activeProjects(dir)?.join(", ") ?? "No list set: every project may present.");
+    if (second) {
+      // A folder that can't be checked for changes must be refused here, not at every stop.
+      for (const e of [second, ...rest]) if (e.includes("=")) changedSince(path.resolve(e.slice(e.indexOf("=") + 1)), Date.now());
+      setProjects([second, ...rest], dir);
+    }
+    const list = projectList(dir).map((p) => `${p.name} (${p.folder})`);
+    return console.log(list.join("\n") || "No list set: every project may present.");
   }
   if (first === "withdraw") {
     const f = folder(second, dir);
@@ -308,22 +447,10 @@ async function main([first, second, ...rest]) {
     return console.log("Withdrawn.");
   }
   if (first === "answers") {
-    const want = projectKey(second ?? "");
-    let n = 0;
-    let soon = 0;
-    for (const id of fs.existsSync(dir) ? fs.readdirSync(dir).sort() : []) {
-      if (!ID.test(id) || !fs.existsSync(path.join(dir, id, "answer.json"))) continue;
-      // Its own agent is still waiting for this one.
-      const alive = fs.statSync(path.join(dir, id, "alive"), { throwIfNoEntry: false });
-      if (alive && Date.now() - alive.mtimeMs < 5000) continue;
-      const s = JSON.parse(fs.readFileSync(path.join(dir, id, "slide.json"), "utf8"));
-      if (projectKey(s.project) !== want) continue;
-      const a = claim(id, dir);
-      if (a && ++n) console.log(tell(id, a, dir));
-      if (!a) soon++;
-    }
+    const { told, soon } = collect(second ?? "", dir);
+    told.forEach((x) => console.log(x));
     if (soon) return console.log("An answer was given just now and can still be undone. Ask again in 10 seconds.");
-    return n || console.log("No kept answers.");
+    return told.length || console.log("No kept answers.");
   }
   const id = handIn(JSON.parse(fs.readFileSync(first, "utf8").replace(/^\uFEFF/, "")), dir);
   console.log(`Handed in: ${id}`);

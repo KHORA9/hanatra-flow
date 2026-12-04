@@ -20,7 +20,7 @@ const MAX_PROJECTS: usize = 3;
 const MAX_ANSWER_CHARS: usize = 400;
 const MAX_PICTURE_BYTES: u64 = 15 * 1024 * 1024;
 
-fn root() -> PathBuf {
+pub fn root() -> PathBuf {
     if let Some(dir) = std::env::var_os("FLOW_BOARDROOM_DIR") {
         return PathBuf::from(dir);
     }
@@ -67,7 +67,7 @@ fn project_key(name: &str) -> String {
 /// Projects that may present; None when no list was set.
 fn active_projects(root: &Path) -> Option<Vec<String>> {
     let list = read_json(&root.join("projects.json"))?;
-    Some(list.as_array()?.iter().take(MAX_PROJECTS).filter_map(|p| p.as_str().map(project_key)).collect())
+    Some(list.as_array()?.iter().take(MAX_PROJECTS).filter_map(|p| p["name"].as_str().map(project_key)).collect())
 }
 
 fn list(root: &Path) -> Vec<Value> {
@@ -236,9 +236,9 @@ mod tests {
     #[test]
     fn only_current_projects_are_on_stage() {
         let (root, id) = room("done");
-        fs::write(root.join("projects.json"), r#"["ZERO MERIDIAN","HANATRA FLOW"]"#).unwrap();
+        fs::write(root.join("projects.json"), r#"[{"name":"ZERO MERIDIAN"},{"name":"HANATRA FLOW"}]"#).unwrap();
         assert!(list(&root).is_empty());
-        fs::write(root.join("projects.json"), r#"["ZERO MERIDIAN","HANATRA FLOW","Tenant","X"]"#).unwrap();
+        fs::write(root.join("projects.json"), r#"[{"name":"ZERO MERIDIAN"},{"name":"HANATRA FLOW"},{"name":"Tenant"},{"name":"X"}]"#).unwrap();
         assert_eq!(list(&root).len(), 1);
         answer(&root, id, Verdict::Accept, "").unwrap();
         fs::write(root.join("projects.json"), "[]").unwrap();
