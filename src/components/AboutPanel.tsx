@@ -22,7 +22,7 @@ export function AboutPanel() {
   return (
     <div className="mt-4 rounded-lg border border-[var(--line)] p-3">
       <div className="flex items-center gap-3">
-        <Aperture size={18} className="text-amber-400/80" />
+        <Aperture size={18} className="text-peach-400/80" />
         <div>
           <p className="text-[12px] text-[var(--fg)]">HANATRA Flow</p>
           <p className="text-[10px] text-[var(--fg-faint)]">v{version} | HANATRA LIMITED | MIT licence</p>
@@ -53,13 +53,13 @@ export function AboutPanel() {
         )}
         {status.state === "available" && (
           <>
-            <span className="text-[11px] text-amber-400/80">
+            <span className="text-[11px] text-peach-400/80">
               Update available: v{status.update.version}
             </span>
             <button
               type="button"
               onClick={() => void installUpdate()}
-              className="flex items-center gap-1.5 rounded-md bg-amber-500/10 px-2.5 py-1.5 text-[11px] text-amber-400/80 transition-colors hover:bg-amber-500/20"
+              className="flex items-center gap-1.5 rounded-md bg-peach-500/10 px-2.5 py-1.5 text-[11px] text-peach-400/80 transition-colors hover:bg-peach-500/20"
             >
               <Download size={12} />
               Download &amp; install

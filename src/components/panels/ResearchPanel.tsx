@@ -97,7 +97,7 @@ export function ResearchPanelContent() {
               className="group flex items-center gap-2 rounded-lg px-2.5 py-2 transition-colors hover:bg-white/[0.06]"
             >
               <button onClick={() => open(b.url)} className="flex flex-1 items-center gap-2 text-left">
-                <Globe size={11} className="text-[var(--fg-faint)] group-hover:text-indigo-400/70" />
+                <Globe size={11} className="text-[var(--fg-faint)] group-hover:text-peach-400/70" />
                 <span className="flex-1 truncate text-[12px] text-[var(--fg-muted)] group-hover:text-[var(--fg)]">{b.title}</span>
               </button>
               <span className="rounded bg-white/[0.06] px-1.5 py-0.5 text-[9px] text-[var(--fg-faint)]">{b.tag}</span>
@@ -140,7 +140,7 @@ export function ResearchPanelContent() {
             <button
               onClick={addBookmark}
               disabled={!draft.title.trim() || !draft.url.trim()}
-              className="rounded-md bg-indigo-500/10 px-3 py-1.5 text-[11px] text-indigo-400/80 transition-colors hover:bg-indigo-500/20 disabled:opacity-30"
+              className="rounded-md bg-peach-500/10 px-3 py-1.5 text-[11px] text-peach-400/80 transition-colors hover:bg-peach-500/20 disabled:opacity-30"
             >
               Add
             </button>

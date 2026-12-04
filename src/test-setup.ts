@@ -9,7 +9,15 @@ import * as React from "react";
 import { act } from "react";
 
 (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
-(React as unknown as Record<string, unknown>).act = act;
+// ESM namespace objects are frozen under Vitest, so only patch when React
+// genuinely lacks `act` (development React 19 already exports it).
+if (typeof (React as unknown as Record<string, unknown>).act !== "function") {
+  try {
+    (React as unknown as Record<string, unknown>).act = act;
+  } catch {
+    /* frozen namespace — RTL will fall back to its own resolution */
+  }
+}
 
 // Fake the Tauri runtime BEFORE any module computes `IS_TAURI` at import time,
 // so api.ts's session-token path works in jsdom tests.

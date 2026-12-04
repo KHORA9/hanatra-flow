@@ -458,7 +458,7 @@ html { scroll-behavior: smooth; }
   font-size: 12px;
   font-weight: 300;
   color: var(--lav);
-  width: 280px;
+  width: clamp(120px, calc(100vw - 190px), 280px);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

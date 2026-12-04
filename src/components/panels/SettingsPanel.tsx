@@ -605,12 +605,12 @@ export function SettingsPanelContent() {
                       }))
                     }
                     placeholder={state.isSet ? "â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢ â€” paste a new key to replace" : p.env}
-                    className="flex-1 rounded-md bg-white/[0.06] px-2.5 py-1.5 text-[11px] text-[var(--fg)] placeholder:text-[var(--fg-faint)]/50 focus:outline-none focus:ring-1 focus:ring-amber-500/20"
+                    className="flex-1 rounded-md bg-white/[0.06] px-2.5 py-1.5 text-[11px] text-[var(--fg)] placeholder:text-[var(--fg-faint)]/50 focus:outline-none focus:ring-1 focus:ring-peach-500/20"
                   />
                   <button
                     onClick={() => saveKey(p.id, state.draft)}
                     disabled={!state.draft || state.status === "saving"}
-                    className="rounded-md bg-amber-500/10 px-2.5 py-1.5 text-[11px] text-amber-400/80 transition-colors hover:bg-amber-500/20 disabled:opacity-30"
+                    className="rounded-md bg-peach-500/10 px-2.5 py-1.5 text-[11px] text-peach-400/80 transition-colors hover:bg-peach-500/20 disabled:opacity-30"
                   >
                     {state.isSet ? "Replace" : "Save"}
                   </button>
@@ -637,13 +637,13 @@ export function SettingsPanelContent() {
             onChange={(e) => { setCwd(e.target.value); setCwdStatus("empty"); }}
             onKeyDown={(e) => { if (e.key === "Enter") saveCwd(cwd); }}
             placeholder="e.g. D:\HANATRA  (leave empty for default)"
-            className="flex-1 rounded-md bg-white/[0.06] px-2.5 py-1.5 text-[11px] text-[var(--fg)] placeholder:text-[var(--fg-faint)]/50 focus:outline-none focus:ring-1 focus:ring-amber-500/20"
+            className="flex-1 rounded-md bg-white/[0.06] px-2.5 py-1.5 text-[11px] text-[var(--fg)] placeholder:text-[var(--fg-faint)]/50 focus:outline-none focus:ring-1 focus:ring-peach-500/20"
             spellCheck={false}
           />
           <button
             onClick={() => saveCwd(cwd)}
             disabled={cwdStatus === "saving"}
-            className="rounded-md bg-amber-500/10 px-2.5 py-1.5 text-[11px] text-amber-400/80 transition-colors hover:bg-amber-500/20 disabled:opacity-30"
+            className="rounded-md bg-peach-500/10 px-2.5 py-1.5 text-[11px] text-peach-400/80 transition-colors hover:bg-peach-500/20 disabled:opacity-30"
           >
             Save
           </button>
@@ -715,7 +715,7 @@ export function SettingsPanelContent() {
                   <button
                     type="button"
                     onClick={() => startCliEdit(row.id, row.cmd)}
-                    className="shrink-0 text-[var(--fg-faint)] opacity-0 transition-opacity hover:text-amber-400/80 group-hover:opacity-100"
+                    className="shrink-0 text-[var(--fg-faint)] opacity-0 transition-opacity hover:text-peach-400/80 group-hover:opacity-100"
                     title="Edit launch command"
                   >
                     <Pencil size={11} />
@@ -731,7 +731,7 @@ export function SettingsPanelContent() {
                 </span>
               )}
               {row.pathStatus === "missing" && (
-                <span className="shrink-0 rounded bg-amber-500/10 px-1.5 py-0.5 text-[9px] uppercase tracking-wide text-amber-400/80">
+                <span className="shrink-0 rounded bg-peach-500/10 px-1.5 py-0.5 text-[9px] uppercase tracking-wide text-peach-400/80">
                   missing
                 </span>
               )}
@@ -763,14 +763,14 @@ export function SettingsPanelContent() {
               onChange={(e) =>
                 persistAtmosphere({ ...atmosphere, enabled: e.target.checked })
               }
-              className="accent-amber-500"
+              className="accent-peach-500"
             />
             Enable
           </label>
           <button
             type="button"
             onClick={() => void pickAtmosphereFile()}
-            className="rounded-md bg-amber-500/10 px-2.5 py-1.5 text-[11px] text-amber-400/80 transition-colors hover:bg-amber-500/20"
+            className="rounded-md bg-peach-500/10 px-2.5 py-1.5 text-[11px] text-peach-400/80 transition-colors hover:bg-peach-500/20"
           >
             Add videos…
           </button>
@@ -804,7 +804,7 @@ export function SettingsPanelContent() {
           <select
             value={atmosphere.playlistName || ""}
             onChange={(e) => selectPlaylist(e.target.value)}
-            className="mb-2 w-full rounded-md bg-white/[0.06] px-2 py-1.5 text-[11px] text-[var(--fg-muted)] outline-none accent-amber-500"
+            className="mb-2 w-full rounded-md bg-white/[0.06] px-2 py-1.5 text-[11px] text-[var(--fg-muted)] outline-none accent-peach-500"
           >
             <option value="">Legacy list</option>
             {namedPlaylistEntries(atmosphere).map((entry) => (
@@ -840,7 +840,7 @@ export function SettingsPanelContent() {
               opacity: Number(e.target.value),
             })
           }
-          className="mb-2 w-full accent-amber-500"
+          className="mb-2 w-full accent-peach-500"
         />
         <label className="mb-1 block text-[10px] text-[var(--fg-faint)]">
           Volume {Math.round(atmosphere.volume * 100)}%
@@ -857,7 +857,7 @@ export function SettingsPanelContent() {
               volume: Number(e.target.value),
             })
           }
-          className="mb-2 w-full accent-amber-500"
+          className="mb-2 w-full accent-peach-500"
         />
         <label className="flex items-center gap-1.5 text-[11px] text-[var(--fg-muted)]">
           <input
@@ -866,7 +866,7 @@ export function SettingsPanelContent() {
             onChange={(e) =>
               persistAtmosphere({ ...atmosphere, muted: e.target.checked })
             }
-            className="accent-amber-500"
+            className="accent-peach-500"
           />
           Mute
         </label>
@@ -877,7 +877,7 @@ export function SettingsPanelContent() {
             onChange={(e) =>
               persistAtmosphere({ ...atmosphere, shuffle: e.target.checked })
             }
-            className="accent-amber-500"
+            className="accent-peach-500"
           />
           Shuffle playlist
         </label>
@@ -888,7 +888,7 @@ export function SettingsPanelContent() {
             onChange={(e) =>
               persistAtmosphere({ ...atmosphere, loop: e.target.checked })
             }
-            className="accent-amber-500"
+            className="accent-peach-500"
           />
           Loop current video
         </label>
@@ -899,7 +899,7 @@ export function SettingsPanelContent() {
             onChange={(e) =>
               persistAtmosphere({ ...atmosphere, veilEmbeds: e.target.checked })
             }
-            className="accent-amber-500"
+            className="accent-peach-500"
           />
           Cinema veil on web embeds
         </label>
@@ -928,7 +928,7 @@ export function SettingsPanelContent() {
             value={presetName}
             onChange={(e) => setPresetName(e.target.value)}
             placeholder="Preset name"
-            className="w-full rounded-md bg-white/[0.06] px-2.5 py-1.5 text-[11px] text-[var(--fg)] placeholder:text-[var(--fg-faint)]/50 focus:outline-none focus:ring-1 focus:ring-amber-500/20"
+            className="w-full rounded-md bg-white/[0.06] px-2.5 py-1.5 text-[11px] text-[var(--fg)] placeholder:text-[var(--fg-faint)]/50 focus:outline-none focus:ring-1 focus:ring-peach-500/20"
             spellCheck={false}
           />
           <div className="flex gap-2">
@@ -939,7 +939,7 @@ export function SettingsPanelContent() {
                 if (e.key === "Enter") void saveLaunchPreset();
               }}
               placeholder="b-claude, b-zai"
-              className="flex-1 rounded-md bg-white/[0.06] px-2.5 py-1.5 font-mono text-[11px] text-[var(--fg)] placeholder:text-[var(--fg-faint)]/50 focus:outline-none focus:ring-1 focus:ring-amber-500/20"
+              className="flex-1 rounded-md bg-white/[0.06] px-2.5 py-1.5 font-mono text-[11px] text-[var(--fg)] placeholder:text-[var(--fg-faint)]/50 focus:outline-none focus:ring-1 focus:ring-peach-500/20"
               spellCheck={false}
             />
             <button
@@ -950,7 +950,7 @@ export function SettingsPanelContent() {
                 !presetIds.trim() ||
                 presets.length >= MAX_PRESETS
               }
-              className="rounded-md bg-amber-500/10 px-2.5 py-1.5 text-[11px] text-amber-400/80 transition-colors hover:bg-amber-500/20 disabled:opacity-30"
+              className="rounded-md bg-peach-500/10 px-2.5 py-1.5 text-[11px] text-peach-400/80 transition-colors hover:bg-peach-500/20 disabled:opacity-30"
             >
               Save
             </button>
@@ -968,7 +968,7 @@ export function SettingsPanelContent() {
                 <button
                   type="button"
                   onClick={() => void runLaunchPreset(preset)}
-                  className="min-w-0 flex-1 truncate text-left text-[11px] text-[var(--fg)] hover:text-amber-300"
+                  className="min-w-0 flex-1 truncate text-left text-[11px] text-[var(--fg)] hover:text-peach-300"
                   title="Run preset"
                 >
                   {preset.name}
@@ -1045,7 +1045,7 @@ export function SettingsPanelContent() {
               rituals.length >= MAX_RITUALS
             }
             onClick={() => { void saveRitualPack(); }}
-            className="rounded-md bg-amber-500/20 px-2 py-1 text-[11px] text-amber-200 disabled:opacity-40"
+            className="rounded-md bg-peach-500/20 px-2 py-1 text-[11px] text-peach-200 disabled:opacity-40"
           >
             Save
           </button>
@@ -1061,7 +1061,7 @@ export function SettingsPanelContent() {
                 <button
                   type="button"
                   onClick={() => { void runRitual(r); }}
-                  className="rounded px-1.5 py-0.5 text-amber-300/90 hover:bg-white/[0.06]"
+                  className="rounded px-1.5 py-0.5 text-peach-300/90 hover:bg-white/[0.06]"
                 >
                   Run
                 </button>
@@ -1100,13 +1100,13 @@ export function SettingsPanelContent() {
               if (e.key === "Enter") void saveCurrentAsScene();
             }}
             placeholder="Scene name"
-            className="flex-1 rounded-md bg-white/[0.06] px-2.5 py-1.5 text-[11px] text-[var(--fg)] placeholder:text-[var(--fg-faint)]/50 focus:outline-none focus:ring-1 focus:ring-amber-500/20"
+            className="flex-1 rounded-md bg-white/[0.06] px-2.5 py-1.5 text-[11px] text-[var(--fg)] placeholder:text-[var(--fg-faint)]/50 focus:outline-none focus:ring-1 focus:ring-peach-500/20"
             spellCheck={false}
           />
           <button
             onClick={() => void saveCurrentAsScene()}
             disabled={sceneBusy || !sceneDraft.trim() || scenes.length >= MAX_SCENES}
-            className="rounded-md bg-amber-500/10 px-2.5 py-1.5 text-[11px] text-amber-400/80 transition-colors hover:bg-amber-500/20 disabled:opacity-30"
+            className="rounded-md bg-peach-500/10 px-2.5 py-1.5 text-[11px] text-peach-400/80 transition-colors hover:bg-peach-500/20 disabled:opacity-30"
           >
             Save
           </button>
@@ -1138,7 +1138,7 @@ export function SettingsPanelContent() {
                   <button
                     type="button"
                     onClick={() => recallNamedScene(scene)}
-                    className="min-w-0 flex-1 truncate text-left text-[11px] text-[var(--fg)] hover:text-amber-300"
+                    className="min-w-0 flex-1 truncate text-left text-[11px] text-[var(--fg)] hover:text-peach-300"
                     title="Recall (replaces layout)"
                   >
                     {scene.name}
@@ -1152,7 +1152,7 @@ export function SettingsPanelContent() {
                     type="button"
                     onClick={() => void commitRename(scene.id)}
                     disabled={sceneBusy || !renameVal.trim()}
-                    className="shrink-0 text-[10px] text-amber-400/80 disabled:opacity-30"
+                    className="shrink-0 text-[10px] text-peach-400/80 disabled:opacity-30"
                   >
                     OK
                   </button>

@@ -1,4 +1,5 @@
 import { useWorkspaceStore, siphonMembers, liveSiphonId } from "@/stores/workspace-store";
+import { RadarDot } from "@/components/RadarDot";
 
 interface SiphonTabStripProps {
   /** Panel that owns this strip (any Quartet member). */
@@ -49,11 +50,12 @@ export function SiphonTabStrip({ panelId }: SiphonTabStripProps) {
             }}
             className={
               selected
-                ? "flex h-5 min-w-5 items-center justify-center rounded px-1.5 text-[10px] font-medium text-[var(--fg)] bg-amber-500/35"
+                ? "flex h-5 min-w-5 items-center justify-center rounded px-1.5 text-[10px] font-medium text-[var(--fg)] bg-peach-500/35"
                 : "flex h-5 min-w-5 items-center justify-center rounded px-1.5 text-[10px] font-medium text-[#5a5864] transition-colors hover:text-[#9a98a0] hover:bg-white/5"
             }
           >
             {i + 1}
+            <RadarDot panelId={m.id} className="ml-1" />
           </button>
         );
       })}

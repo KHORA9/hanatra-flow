@@ -1,0 +1,1317 @@
+{
+  "label": "agent-radar-full",
+  "mode": "dev",
+  "surface": {
+    "w": 1529,
+    "h": 639,
+    "dpr": 2.25,
+    "hidden": false
+  },
+  "recordedAt": "2026-11-24T10:26:20.253Z",
+  "version": "0.2.0",
+  "reports": [
+    {
+      "label": "idle-empty",
+      "startedAt": "2026-11-24T10:23:46.217Z",
+      "durationMs": 6010.3,
+      "frames": 450,
+      "estimatedHz": 75,
+      "budgetMs": 13.33,
+      "fps": 74.87,
+      "frameMs": {
+        "p50": 13.3,
+        "p95": 13.5,
+        "p99": 13.6,
+        "max": 13.7
+      },
+      "jank": {
+        "count": 0,
+        "pct": 0,
+        "worstMs": 0
+      },
+      "longTasks": {
+        "count": 0,
+        "totalMs": 0,
+        "maxMs": 0
+      },
+      "counters": {},
+      "rates": {},
+      "histogramMs": {
+        "<=8": 0,
+        "<=17": 450,
+        "<=25": 0,
+        "<=34": 0,
+        "<=50": 0,
+        "<=100": 0,
+        ">100": 0
+      },
+      "longAnimationFrames": {
+        "count": 0,
+        "maxMs": 0,
+        "maxBlockingMs": 0,
+        "totalStyleLayoutMs": 0
+      },
+      "input": {
+        "count": 0,
+        "p95Ms": 0,
+        "maxMs": 0,
+        "slowestType": ""
+      },
+      "ttv": {},
+      "scenario": "idle-empty",
+      "verdict": "PASS",
+      "limits": {
+        "p95Ms": 21.33,
+        "jankPct": 5
+      }
+    },
+    {
+      "label": "idle-one-terminal",
+      "startedAt": "2026-11-24T10:23:53.467Z",
+      "durationMs": 6003.6,
+      "frames": 449,
+      "estimatedHz": 75,
+      "budgetMs": 13.33,
+      "fps": 74.79,
+      "frameMs": {
+        "p50": 13.3,
+        "p95": 13.5,
+        "p99": 13.6,
+        "max": 13.6
+      },
+      "jank": {
+        "count": 0,
+        "pct": 0,
+        "worstMs": 0
+      },
+      "longTasks": {
+        "count": 0,
+        "totalMs": 0,
+        "maxMs": 0
+      },
+      "counters": {},
+      "rates": {},
+      "histogramMs": {
+        "<=8": 0,
+        "<=17": 449,
+        "<=25": 0,
+        "<=34": 0,
+        "<=50": 0,
+        "<=100": 0,
+        ">100": 0
+      },
+      "longAnimationFrames": {
+        "count": 0,
+        "maxMs": 0,
+        "maxBlockingMs": 0,
+        "totalStyleLayoutMs": 0
+      },
+      "input": {
+        "count": 0,
+        "p95Ms": 0,
+        "maxMs": 0,
+        "slowestType": ""
+      },
+      "ttv": {},
+      "scenario": "idle-one-terminal",
+      "verdict": "PASS",
+      "limits": {
+        "p95Ms": 21.33,
+        "jankPct": 5
+      }
+    },
+    {
+      "label": "drag-panel",
+      "startedAt": "2026-11-24T10:24:00.686Z",
+      "durationMs": 4482,
+      "frames": 335,
+      "estimatedHz": 75,
+      "budgetMs": 13.33,
+      "fps": 74.74,
+      "frameMs": {
+        "p50": 13.3,
+        "p95": 13.5,
+        "p99": 13.6,
+        "max": 13.7
+      },
+      "jank": {
+        "count": 0,
+        "pct": 0,
+        "worstMs": 0
+      },
+      "longTasks": {
+        "count": 0,
+        "totalMs": 0,
+        "maxMs": 0
+      },
+      "counters": {
+        "store.workspaceCommit": 97
+      },
+      "rates": {
+        "store.workspaceCommit": 21.6
+      },
+      "histogramMs": {
+        "<=8": 0,
+        "<=17": 335,
+        "<=25": 0,
+        "<=34": 0,
+        "<=50": 0,
+        "<=100": 0,
+        ">100": 0
+      },
+      "longAnimationFrames": {
+        "count": 0,
+        "maxMs": 0,
+        "maxBlockingMs": 0,
+        "totalStyleLayoutMs": 0
+      },
+      "input": {
+        "count": 542,
+        "p95Ms": 56,
+        "maxMs": 56,
+        "slowestType": "pointerout"
+      },
+      "ttv": {},
+      "scenario": "drag-panel",
+      "verdict": "PASS",
+      "limits": {
+        "p95Ms": 21.33,
+        "jankPct": 5
+      }
+    },
+    {
+      "label": "quartet-idle",
+      "startedAt": "2026-11-24T10:24:06.435Z",
+      "durationMs": 6013.3,
+      "frames": 450,
+      "estimatedHz": 75,
+      "budgetMs": 13.33,
+      "fps": 74.83,
+      "frameMs": {
+        "p50": 13.3,
+        "p95": 13.5,
+        "p99": 13.6,
+        "max": 13.9
+      },
+      "jank": {
+        "count": 0,
+        "pct": 0,
+        "worstMs": 0
+      },
+      "longTasks": {
+        "count": 0,
+        "totalMs": 0,
+        "maxMs": 0
+      },
+      "counters": {},
+      "rates": {},
+      "histogramMs": {
+        "<=8": 0,
+        "<=17": 450,
+        "<=25": 0,
+        "<=34": 0,
+        "<=50": 0,
+        "<=100": 0,
+        ">100": 0
+      },
+      "longAnimationFrames": {
+        "count": 0,
+        "maxMs": 0,
+        "maxBlockingMs": 0,
+        "totalStyleLayoutMs": 0
+      },
+      "input": {
+        "count": 0,
+        "p95Ms": 0,
+        "maxMs": 0,
+        "slowestType": ""
+      },
+      "ttv": {},
+      "scenario": "quartet-idle",
+      "verdict": "PASS",
+      "limits": {
+        "p95Ms": 21.33,
+        "jankPct": 5
+      }
+    },
+    {
+      "label": "quartet-cycle",
+      "startedAt": "2026-11-24T10:24:13.676Z",
+      "durationMs": 6229.4,
+      "frames": 465,
+      "estimatedHz": 75,
+      "budgetMs": 13.33,
+      "fps": 74.65,
+      "frameMs": {
+        "p50": 13.3,
+        "p95": 13.5,
+        "p99": 13.6,
+        "max": 26.3
+      },
+      "jank": {
+        "count": 1,
+        "pct": 0.22,
+        "worstMs": 26.3
+      },
+      "longTasks": {
+        "count": 0,
+        "totalMs": 0,
+        "maxMs": 0
+      },
+      "counters": {
+        "store.workspaceCommit": 18
+      },
+      "rates": {
+        "store.workspaceCommit": 2.9
+      },
+      "histogramMs": {
+        "<=8": 0,
+        "<=17": 464,
+        "<=25": 0,
+        "<=34": 1,
+        "<=50": 0,
+        "<=100": 0,
+        ">100": 0
+      },
+      "longAnimationFrames": {
+        "count": 0,
+        "maxMs": 0,
+        "maxBlockingMs": 0,
+        "totalStyleLayoutMs": 0
+      },
+      "input": {
+        "count": 54,
+        "p95Ms": 40,
+        "maxMs": 40,
+        "slowestType": "pointerout"
+      },
+      "ttv": {},
+      "scenario": "quartet-cycle",
+      "verdict": "PASS",
+      "limits": {
+        "p95Ms": 21.33,
+        "jankPct": 5
+      }
+    },
+    {
+      "label": "terminal-flood",
+      "startedAt": "2026-11-24T10:24:22.431Z",
+      "durationMs": 6005.3,
+      "frames": 450,
+      "estimatedHz": 75,
+      "budgetMs": 13.33,
+      "fps": 74.93,
+      "frameMs": {
+        "p50": 13.3,
+        "p95": 13.5,
+        "p99": 13.6,
+        "max": 13.6
+      },
+      "jank": {
+        "count": 0,
+        "pct": 0,
+        "worstMs": 0
+      },
+      "longTasks": {
+        "count": 0,
+        "totalMs": 0,
+        "maxMs": 0
+      },
+      "counters": {
+        "pty.frameLive": 33467
+      },
+      "rates": {
+        "pty.frameLive": 5572.9
+      },
+      "histogramMs": {
+        "<=8": 0,
+        "<=17": 450,
+        "<=25": 0,
+        "<=34": 0,
+        "<=50": 0,
+        "<=100": 0,
+        ">100": 0
+      },
+      "longAnimationFrames": {
+        "count": 0,
+        "maxMs": 0,
+        "maxBlockingMs": 0,
+        "totalStyleLayoutMs": 0
+      },
+      "input": {
+        "count": 0,
+        "p95Ms": 0,
+        "maxMs": 0,
+        "slowestType": ""
+      },
+      "ttv": {},
+      "scenario": "terminal-flood",
+      "verdict": "PASS",
+      "limits": {
+        "p95Ms": 21.33,
+        "jankPct": 5
+      }
+    },
+    {
+      "label": "drag-during-flood",
+      "startedAt": "2026-11-24T10:24:30.965Z",
+      "durationMs": 3317.5,
+      "frames": 248,
+      "estimatedHz": 75,
+      "budgetMs": 13.33,
+      "fps": 74.76,
+      "frameMs": {
+        "p50": 13.3,
+        "p95": 13.5,
+        "p99": 13.5,
+        "max": 13.6
+      },
+      "jank": {
+        "count": 0,
+        "pct": 0,
+        "worstMs": 0
+      },
+      "longTasks": {
+        "count": 0,
+        "totalMs": 0,
+        "maxMs": 0
+      },
+      "counters": {
+        "pty.frameLive": 33339,
+        "store.workspaceCommit": 97
+      },
+      "rates": {
+        "pty.frameLive": 10049.4,
+        "store.workspaceCommit": 29.2
+      },
+      "histogramMs": {
+        "<=8": 0,
+        "<=17": 248,
+        "<=25": 0,
+        "<=34": 0,
+        "<=50": 0,
+        "<=100": 0,
+        ">100": 0
+      },
+      "longAnimationFrames": {
+        "count": 0,
+        "maxMs": 0,
+        "maxBlockingMs": 0,
+        "totalStyleLayoutMs": 0
+      },
+      "input": {
+        "count": 545,
+        "p95Ms": 48,
+        "maxMs": 56,
+        "slowestType": "pointerdown"
+      },
+      "ttv": {},
+      "scenario": "drag-during-flood",
+      "verdict": "PASS",
+      "limits": {
+        "p95Ms": 21.33,
+        "jankPct": 5
+      }
+    },
+    {
+      "label": "resize-panel",
+      "startedAt": "2026-11-24T10:24:35.520Z",
+      "durationMs": 3388.9,
+      "frames": 253,
+      "estimatedHz": 75,
+      "budgetMs": 13.33,
+      "fps": 74.66,
+      "frameMs": {
+        "p50": 13.3,
+        "p95": 13.5,
+        "p99": 13.6,
+        "max": 13.7
+      },
+      "jank": {
+        "count": 0,
+        "pct": 0,
+        "worstMs": 0
+      },
+      "longTasks": {
+        "count": 0,
+        "totalMs": 0,
+        "maxMs": 0
+      },
+      "counters": {
+        "store.workspaceCommit": 5
+      },
+      "rates": {
+        "store.workspaceCommit": 1.5
+      },
+      "histogramMs": {
+        "<=8": 0,
+        "<=17": 253,
+        "<=25": 0,
+        "<=34": 0,
+        "<=50": 0,
+        "<=100": 0,
+        ">100": 0
+      },
+      "longAnimationFrames": {
+        "count": 0,
+        "maxMs": 0,
+        "maxBlockingMs": 0,
+        "totalStyleLayoutMs": 0
+      },
+      "input": {
+        "count": 414,
+        "p95Ms": 56,
+        "maxMs": 56,
+        "slowestType": "pointerout"
+      },
+      "ttv": {},
+      "scenario": "resize-panel",
+      "verdict": "PASS",
+      "limits": {
+        "p95Ms": 21.33,
+        "jankPct": 5
+      }
+    },
+    {
+      "label": "cascade-churn",
+      "startedAt": "2026-11-24T10:24:40.189Z",
+      "durationMs": 6439.9,
+      "frames": 482,
+      "estimatedHz": 75,
+      "budgetMs": 13.33,
+      "fps": 74.85,
+      "frameMs": {
+        "p50": 13.3,
+        "p95": 13.5,
+        "p99": 13.6,
+        "max": 13.6
+      },
+      "jank": {
+        "count": 0,
+        "pct": 0,
+        "worstMs": 0
+      },
+      "longTasks": {
+        "count": 0,
+        "totalMs": 0,
+        "maxMs": 0
+      },
+      "counters": {
+        "store.workspaceCommit": 7
+      },
+      "rates": {
+        "store.workspaceCommit": 1.1
+      },
+      "histogramMs": {
+        "<=8": 0,
+        "<=17": 482,
+        "<=25": 0,
+        "<=34": 0,
+        "<=50": 0,
+        "<=100": 0,
+        ">100": 0
+      },
+      "longAnimationFrames": {
+        "count": 0,
+        "maxMs": 0,
+        "maxBlockingMs": 0,
+        "totalStyleLayoutMs": 0
+      },
+      "input": {
+        "count": 0,
+        "p95Ms": 0,
+        "maxMs": 0,
+        "slowestType": ""
+      },
+      "ttv": {},
+      "scenario": "cascade-churn",
+      "verdict": "PASS",
+      "limits": {
+        "p95Ms": 21.33,
+        "jankPct": 5
+      }
+    },
+    {
+      "label": "palette-churn",
+      "startedAt": "2026-11-24T10:24:47.857Z",
+      "durationMs": 6052.7,
+      "frames": 444,
+      "estimatedHz": 75,
+      "budgetMs": 13.33,
+      "fps": 73.36,
+      "frameMs": {
+        "p50": 13.3,
+        "p95": 13.5,
+        "p99": 26.7,
+        "max": 26.8
+      },
+      "jank": {
+        "count": 9,
+        "pct": 2.03,
+        "worstMs": 26.8
+      },
+      "longTasks": {
+        "count": 0,
+        "totalMs": 0,
+        "maxMs": 0
+      },
+      "counters": {
+        "store.workspaceCommit": 21
+      },
+      "rates": {
+        "store.workspaceCommit": 3.5
+      },
+      "histogramMs": {
+        "<=8": 0,
+        "<=17": 435,
+        "<=25": 0,
+        "<=34": 9,
+        "<=50": 0,
+        "<=100": 0,
+        ">100": 0
+      },
+      "longAnimationFrames": {
+        "count": 0,
+        "maxMs": 0,
+        "maxBlockingMs": 0,
+        "totalStyleLayoutMs": 0
+      },
+      "input": {
+        "count": 117,
+        "p95Ms": 40,
+        "maxMs": 40,
+        "slowestType": "pointerover"
+      },
+      "ttv": {},
+      "scenario": "palette-churn",
+      "verdict": "PASS",
+      "limits": {
+        "p95Ms": 21.33,
+        "jankPct": 5
+      }
+    },
+    {
+      "label": "glance-churn",
+      "startedAt": "2026-11-24T10:24:55.156Z",
+      "durationMs": 6518,
+      "frames": 488,
+      "estimatedHz": 75,
+      "budgetMs": 13.33,
+      "fps": 74.87,
+      "frameMs": {
+        "p50": 13.3,
+        "p95": 13.5,
+        "p99": 13.5,
+        "max": 13.8
+      },
+      "jank": {
+        "count": 0,
+        "pct": 0,
+        "worstMs": 0
+      },
+      "longTasks": {
+        "count": 0,
+        "totalMs": 0,
+        "maxMs": 0
+      },
+      "counters": {
+        "store.workspaceCommit": 9
+      },
+      "rates": {
+        "store.workspaceCommit": 1.4
+      },
+      "histogramMs": {
+        "<=8": 0,
+        "<=17": 488,
+        "<=25": 0,
+        "<=34": 0,
+        "<=50": 0,
+        "<=100": 0,
+        ">100": 0
+      },
+      "longAnimationFrames": {
+        "count": 0,
+        "maxMs": 0,
+        "maxBlockingMs": 0,
+        "totalStyleLayoutMs": 0
+      },
+      "input": {
+        "count": 51,
+        "p95Ms": 40,
+        "maxMs": 40,
+        "slowestType": "pointerover"
+      },
+      "ttv": {},
+      "scenario": "glance-churn",
+      "verdict": "PASS",
+      "limits": {
+        "p95Ms": 21.33,
+        "jankPct": 5
+      }
+    },
+    {
+      "label": "webviews-idle",
+      "startedAt": "2026-11-24T10:25:06.706Z",
+      "durationMs": 6010.1,
+      "frames": 450,
+      "estimatedHz": 75,
+      "budgetMs": 13.33,
+      "fps": 74.87,
+      "frameMs": {
+        "p50": 13.3,
+        "p95": 13.5,
+        "p99": 13.6,
+        "max": 13.8
+      },
+      "jank": {
+        "count": 0,
+        "pct": 0,
+        "worstMs": 0
+      },
+      "longTasks": {
+        "count": 0,
+        "totalMs": 0,
+        "maxMs": 0
+      },
+      "counters": {},
+      "rates": {},
+      "histogramMs": {
+        "<=8": 0,
+        "<=17": 450,
+        "<=25": 0,
+        "<=34": 0,
+        "<=50": 0,
+        "<=100": 0,
+        ">100": 0
+      },
+      "longAnimationFrames": {
+        "count": 0,
+        "maxMs": 0,
+        "maxBlockingMs": 0,
+        "totalStyleLayoutMs": 0
+      },
+      "input": {
+        "count": 0,
+        "p95Ms": 0,
+        "maxMs": 0,
+        "slowestType": ""
+      },
+      "ttv": {},
+      "scenario": "webviews-idle",
+      "verdict": "PASS",
+      "limits": {
+        "p95Ms": 21.33,
+        "jankPct": 5
+      }
+    },
+    {
+      "label": "drag-with-webviews",
+      "startedAt": "2026-11-24T10:25:17.746Z",
+      "durationMs": 3316.7,
+      "frames": 248,
+      "estimatedHz": 75,
+      "budgetMs": 13.33,
+      "fps": 74.77,
+      "frameMs": {
+        "p50": 13.3,
+        "p95": 13.5,
+        "p99": 13.5,
+        "max": 13.5
+      },
+      "jank": {
+        "count": 0,
+        "pct": 0,
+        "worstMs": 0
+      },
+      "longTasks": {
+        "count": 0,
+        "totalMs": 0,
+        "maxMs": 0
+      },
+      "counters": {
+        "store.workspaceCommit": 188,
+        "ipc.webviewSetBounds": 222
+      },
+      "rates": {
+        "store.workspaceCommit": 56.7,
+        "ipc.webviewSetBounds": 66.9
+      },
+      "histogramMs": {
+        "<=8": 0,
+        "<=17": 248,
+        "<=25": 0,
+        "<=34": 0,
+        "<=50": 0,
+        "<=100": 0,
+        ">100": 0
+      },
+      "longAnimationFrames": {
+        "count": 0,
+        "maxMs": 0,
+        "maxBlockingMs": 0,
+        "totalStyleLayoutMs": 0
+      },
+      "input": {
+        "count": 1417,
+        "p95Ms": 48,
+        "maxMs": 56,
+        "slowestType": "pointerout"
+      },
+      "ttv": {},
+      "scenario": "drag-with-webviews",
+      "verdict": "PASS",
+      "limits": {
+        "p95Ms": 21.33,
+        "jankPct": 5
+      }
+    },
+    {
+      "label": "resize-with-webviews",
+      "startedAt": "2026-11-24T10:25:26.077Z",
+      "durationMs": 2816.5,
+      "frames": 210,
+      "estimatedHz": 75,
+      "budgetMs": 13.33,
+      "fps": 74.56,
+      "frameMs": {
+        "p50": 13.3,
+        "p95": 13.5,
+        "p99": 13.5,
+        "max": 13.5
+      },
+      "jank": {
+        "count": 0,
+        "pct": 0,
+        "worstMs": 0
+      },
+      "longTasks": {
+        "count": 0,
+        "totalMs": 0,
+        "maxMs": 0
+      },
+      "counters": {
+        "store.workspaceCommit": 5,
+        "ipc.webviewSetBounds": 146
+      },
+      "rates": {
+        "store.workspaceCommit": 1.8,
+        "ipc.webviewSetBounds": 51.8
+      },
+      "histogramMs": {
+        "<=8": 0,
+        "<=17": 210,
+        "<=25": 0,
+        "<=34": 0,
+        "<=50": 0,
+        "<=100": 0,
+        ">100": 0
+      },
+      "longAnimationFrames": {
+        "count": 0,
+        "maxMs": 0,
+        "maxBlockingMs": 0,
+        "totalStyleLayoutMs": 0
+      },
+      "input": {
+        "count": 1127,
+        "p95Ms": 48,
+        "maxMs": 56,
+        "slowestType": "pointerout"
+      },
+      "ttv": {},
+      "scenario": "resize-with-webviews",
+      "verdict": "PASS",
+      "limits": {
+        "p95Ms": 21.33,
+        "jankPct": 5
+      }
+    },
+    {
+      "label": "ttv-palette-open",
+      "startedAt": "2026-11-24T10:25:29.358Z",
+      "durationMs": 1027.3,
+      "frames": 73,
+      "estimatedHz": 75,
+      "budgetMs": 13.33,
+      "fps": 71.06,
+      "frameMs": {
+        "p50": 13.3,
+        "p95": 13.6,
+        "p99": 26.7,
+        "max": 26.7
+      },
+      "jank": {
+        "count": 3,
+        "pct": 4.11,
+        "worstMs": 26.7
+      },
+      "longTasks": {
+        "count": 0,
+        "totalMs": 0,
+        "maxMs": 0
+      },
+      "counters": {
+        "store.workspaceCommit": 30
+      },
+      "rates": {
+        "store.workspaceCommit": 29.2
+      },
+      "histogramMs": {
+        "<=8": 0,
+        "<=17": 70,
+        "<=25": 0,
+        "<=34": 3,
+        "<=50": 0,
+        "<=100": 0,
+        ">100": 0
+      },
+      "longAnimationFrames": {
+        "count": 0,
+        "maxMs": 0,
+        "maxBlockingMs": 0,
+        "totalStyleLayoutMs": 0
+      },
+      "input": {
+        "count": 110,
+        "p95Ms": 40,
+        "maxMs": 40,
+        "slowestType": "pointerover"
+      },
+      "ttv": {
+        "palette.open": {
+          "count": 10,
+          "p50": 18.7,
+          "p95": 43,
+          "max": 43
+        }
+      },
+      "scenario": "ttv-palette-open",
+      "verdict": "PASS",
+      "limits": {
+        "p95Ms": null,
+        "jankPct": 5
+      }
+    },
+    {
+      "label": "ttv-glance-open",
+      "startedAt": "2026-11-24T10:25:30.839Z",
+      "durationMs": 872.7,
+      "frames": 64,
+      "estimatedHz": 75,
+      "budgetMs": 13.33,
+      "fps": 73.34,
+      "frameMs": {
+        "p50": 13.3,
+        "p95": 13.5,
+        "p99": 13.5,
+        "max": 13.5
+      },
+      "jank": {
+        "count": 0,
+        "pct": 0,
+        "worstMs": 0
+      },
+      "longTasks": {
+        "count": 0,
+        "totalMs": 0,
+        "maxMs": 0
+      },
+      "counters": {
+        "store.workspaceCommit": 16
+      },
+      "rates": {
+        "store.workspaceCommit": 18.3
+      },
+      "histogramMs": {
+        "<=8": 0,
+        "<=17": 64,
+        "<=25": 0,
+        "<=34": 0,
+        "<=50": 0,
+        "<=100": 0,
+        ">100": 0
+      },
+      "longAnimationFrames": {
+        "count": 0,
+        "maxMs": 0,
+        "maxBlockingMs": 0,
+        "totalStyleLayoutMs": 0
+      },
+      "input": {
+        "count": 88,
+        "p95Ms": 40,
+        "maxMs": 40,
+        "slowestType": "pointerout"
+      },
+      "ttv": {
+        "glance.open": {
+          "count": 8,
+          "p50": 13.3,
+          "p95": 15,
+          "max": 15
+        }
+      },
+      "scenario": "ttv-glance-open",
+      "verdict": "PASS",
+      "limits": {
+        "p95Ms": null,
+        "jankPct": 5
+      }
+    },
+    {
+      "label": "ttv-embed-create",
+      "startedAt": "2026-11-24T10:25:32.322Z",
+      "durationMs": 2113.4,
+      "frames": 157,
+      "estimatedHz": 75,
+      "budgetMs": 13.33,
+      "fps": 74.29,
+      "frameMs": {
+        "p50": 13.3,
+        "p95": 13.4,
+        "p99": 13.5,
+        "max": 13.6
+      },
+      "jank": {
+        "count": 0,
+        "pct": 0,
+        "worstMs": 0
+      },
+      "longTasks": {
+        "count": 0,
+        "totalMs": 0,
+        "maxMs": 0
+      },
+      "counters": {
+        "store.workspaceCommit": 17,
+        "ipc.webviewSetBounds": 17,
+        "ipc.webviewOpen": 6
+      },
+      "rates": {
+        "store.workspaceCommit": 8,
+        "ipc.webviewSetBounds": 8,
+        "ipc.webviewOpen": 2.8
+      },
+      "histogramMs": {
+        "<=8": 0,
+        "<=17": 157,
+        "<=25": 0,
+        "<=34": 0,
+        "<=50": 0,
+        "<=100": 0,
+        ">100": 0
+      },
+      "longAnimationFrames": {
+        "count": 0,
+        "maxMs": 0,
+        "maxBlockingMs": 0,
+        "totalStyleLayoutMs": 0
+      },
+      "input": {
+        "count": 0,
+        "p95Ms": 0,
+        "maxMs": 0,
+        "slowestType": ""
+      },
+      "ttv": {
+        "embed.create": {
+          "count": 6,
+          "p50": 18.8,
+          "p95": 24,
+          "max": 24
+        }
+      },
+      "scenario": "ttv-embed-create",
+      "verdict": "PASS",
+      "limits": {
+        "p95Ms": null,
+        "jankPct": 5
+      }
+    },
+    {
+      "label": "idle-atmosphere",
+      "startedAt": "2026-11-24T10:25:37.965Z",
+      "durationMs": 6003,
+      "frames": 449,
+      "estimatedHz": 75,
+      "budgetMs": 13.33,
+      "fps": 74.8,
+      "frameMs": {
+        "p50": 13.3,
+        "p95": 13.5,
+        "p99": 13.6,
+        "max": 13.8
+      },
+      "jank": {
+        "count": 0,
+        "pct": 0,
+        "worstMs": 0
+      },
+      "longTasks": {
+        "count": 0,
+        "totalMs": 0,
+        "maxMs": 0
+      },
+      "counters": {},
+      "rates": {},
+      "histogramMs": {
+        "<=8": 0,
+        "<=17": 449,
+        "<=25": 0,
+        "<=34": 0,
+        "<=50": 0,
+        "<=100": 0,
+        ">100": 0
+      },
+      "longAnimationFrames": {
+        "count": 0,
+        "maxMs": 0,
+        "maxBlockingMs": 0,
+        "totalStyleLayoutMs": 0
+      },
+      "input": {
+        "count": 0,
+        "p95Ms": 0,
+        "maxMs": 0,
+        "slowestType": ""
+      },
+      "ttv": {},
+      "scenario": "idle-atmosphere",
+      "verdict": "PASS",
+      "limits": {
+        "p95Ms": 21.33,
+        "jankPct": 5
+      }
+    },
+    {
+      "label": "drag-over-atmosphere",
+      "startedAt": "2026-11-24T10:25:47.509Z",
+      "durationMs": 3748.3,
+      "frames": 280,
+      "estimatedHz": 75,
+      "budgetMs": 13.33,
+      "fps": 74.7,
+      "frameMs": {
+        "p50": 13.3,
+        "p95": 13.5,
+        "p99": 13.6,
+        "max": 16.9
+      },
+      "jank": {
+        "count": 0,
+        "pct": 0,
+        "worstMs": 0
+      },
+      "longTasks": {
+        "count": 0,
+        "totalMs": 0,
+        "maxMs": 0
+      },
+      "counters": {
+        "store.workspaceCommit": 97
+      },
+      "rates": {
+        "store.workspaceCommit": 25.9
+      },
+      "histogramMs": {
+        "<=8": 0,
+        "<=17": 280,
+        "<=25": 0,
+        "<=34": 0,
+        "<=50": 0,
+        "<=100": 0,
+        ">100": 0
+      },
+      "longAnimationFrames": {
+        "count": 0,
+        "maxMs": 0,
+        "maxBlockingMs": 0,
+        "totalStyleLayoutMs": 0
+      },
+      "input": {
+        "count": 554,
+        "p95Ms": 48,
+        "maxMs": 56,
+        "slowestType": "pointerout"
+      },
+      "ttv": {},
+      "scenario": "drag-over-atmosphere",
+      "verdict": "PASS",
+      "limits": {
+        "p95Ms": 21.33,
+        "jankPct": 5
+      }
+    },
+    {
+      "label": "quartet-atmosphere-stage",
+      "startedAt": "2026-11-24T10:25:54.826Z",
+      "durationMs": 6012.6,
+      "frames": 450,
+      "estimatedHz": 75,
+      "budgetMs": 13.33,
+      "fps": 74.84,
+      "frameMs": {
+        "p50": 13.3,
+        "p95": 13.5,
+        "p99": 13.5,
+        "max": 13.6
+      },
+      "jank": {
+        "count": 0,
+        "pct": 0,
+        "worstMs": 0
+      },
+      "longTasks": {
+        "count": 0,
+        "totalMs": 0,
+        "maxMs": 0
+      },
+      "counters": {},
+      "rates": {},
+      "histogramMs": {
+        "<=8": 0,
+        "<=17": 450,
+        "<=25": 0,
+        "<=34": 0,
+        "<=50": 0,
+        "<=100": 0,
+        ">100": 0
+      },
+      "longAnimationFrames": {
+        "count": 0,
+        "maxMs": 0,
+        "maxBlockingMs": 0,
+        "totalStyleLayoutMs": 0
+      },
+      "input": {
+        "count": 0,
+        "p95Ms": 0,
+        "maxMs": 0,
+        "slowestType": ""
+      },
+      "ttv": {},
+      "scenario": "quartet-atmosphere-stage",
+      "verdict": "PASS",
+      "limits": {
+        "p95Ms": 21.33,
+        "jankPct": 5
+      }
+    },
+    {
+      "label": "webviews-over-atmosphere",
+      "startedAt": "2026-11-24T10:26:05.873Z",
+      "durationMs": 6015.8,
+      "frames": 450,
+      "estimatedHz": 75,
+      "budgetMs": 13.33,
+      "fps": 74.8,
+      "frameMs": {
+        "p50": 13.3,
+        "p95": 13.5,
+        "p99": 13.6,
+        "max": 13.7
+      },
+      "jank": {
+        "count": 0,
+        "pct": 0,
+        "worstMs": 0
+      },
+      "longTasks": {
+        "count": 0,
+        "totalMs": 0,
+        "maxMs": 0
+      },
+      "counters": {},
+      "rates": {},
+      "histogramMs": {
+        "<=8": 0,
+        "<=17": 450,
+        "<=25": 0,
+        "<=34": 0,
+        "<=50": 0,
+        "<=100": 0,
+        ">100": 0
+      },
+      "longAnimationFrames": {
+        "count": 0,
+        "maxMs": 0,
+        "maxBlockingMs": 0,
+        "totalStyleLayoutMs": 0
+      },
+      "input": {
+        "count": 0,
+        "p95Ms": 0,
+        "maxMs": 0,
+        "slowestType": ""
+      },
+      "ttv": {},
+      "scenario": "webviews-over-atmosphere",
+      "verdict": "PASS",
+      "limits": {
+        "p95Ms": 21.33,
+        "jankPct": 5
+      }
+    },
+    {
+      "label": "drag-webviews-over-atmosphere",
+      "startedAt": "2026-11-24T10:26:16.906Z",
+      "durationMs": 3317.2,
+      "frames": 248,
+      "estimatedHz": 75,
+      "budgetMs": 13.33,
+      "fps": 74.76,
+      "frameMs": {
+        "p50": 13.3,
+        "p95": 13.5,
+        "p99": 13.5,
+        "max": 13.6
+      },
+      "jank": {
+        "count": 0,
+        "pct": 0,
+        "worstMs": 0
+      },
+      "longTasks": {
+        "count": 0,
+        "totalMs": 0,
+        "maxMs": 0
+      },
+      "counters": {
+        "store.workspaceCommit": 188,
+        "ipc.webviewSetBounds": 219
+      },
+      "rates": {
+        "store.workspaceCommit": 56.7,
+        "ipc.webviewSetBounds": 66
+      },
+      "histogramMs": {
+        "<=8": 0,
+        "<=17": 248,
+        "<=25": 0,
+        "<=34": 0,
+        "<=50": 0,
+        "<=100": 0,
+        ">100": 0
+      },
+      "longAnimationFrames": {
+        "count": 0,
+        "maxMs": 0,
+        "maxBlockingMs": 0,
+        "totalStyleLayoutMs": 0
+      },
+      "input": {
+        "count": 1473,
+        "p95Ms": 64,
+        "maxMs": 64,
+        "slowestType": "pointerout"
+      },
+      "ttv": {},
+      "scenario": "drag-webviews-over-atmosphere",
+      "verdict": "PASS",
+      "limits": {
+        "p95Ms": 21.33,
+        "jankPct": 5
+      }
+    }
+  ]
+}

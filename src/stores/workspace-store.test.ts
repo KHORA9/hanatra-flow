@@ -191,6 +191,24 @@ describe("workspace store layout actions", () => {
     expect(after[after.length - 1]?.id).toBe("panel-3");
   });
 
+  it("hydrateLayout keeps a widened Command Deck inside the window", () => {
+    useWorkspaceStore.getState().hydrateLayout(
+      {
+        v: 1,
+        panels: [
+          { type: "launcher", title: "Deck", x: 1100, y: 700, width: 280, height: 180, minimized: false, zIndex: 10 },
+        ],
+        activeIndex: 0,
+      } as LayoutSnapshot,
+      { vw: 1400, vh: 900 }
+    );
+    const deck = useWorkspaceStore.getState().panels[0];
+    expect(deck.width).toBeGreaterThanOrEqual(480);
+    expect(deck.height).toBeGreaterThanOrEqual(400);
+    expect(deck.x + deck.width).toBeLessThanOrEqual(1400);
+    expect(deck.y + deck.height).toBeLessThanOrEqual(900);
+  });
+
   it("hydrateLayout no-ops on null / corrupt input", () => {
     useWorkspaceStore.getState().openPanel("terminal");
     const before = useWorkspaceStore.getState().panels;
@@ -518,6 +536,16 @@ describe("Siphon Quartet", () => {
     expect(terminals).toHaveLength(4);
     expect(terminals.some((t) => t.meta?.cmd === "claude")).toBe(true);
     expect(siphonMembers(terminals)).toHaveLength(4);
+    // Custom titles survive; default "Terminal" slots get their slot number.
+    expect(terminals.map((t) => t.title)).toEqual(["Claude", "Shell A", "Quartet 3", "Quartet 4"]);
+  });
+
+  it("ensureSiphonQuartet names bare slots Quartet 1-4 and is idempotent", () => {
+    const s = useWorkspaceStore.getState();
+    s.ensureSiphonQuartet({ vw: 1400, vh: 900 });
+    s.ensureSiphonQuartet({ vw: 1400, vh: 900 });
+    const titles = siphonMembers(useWorkspaceStore.getState().panels).map((p) => p.title);
+    expect(titles).toEqual(["Quartet 1", "Quartet 2", "Quartet 3", "Quartet 4"]);
   });
 
   it("siphonTo raises live; cycleSiphon wraps; ghosts detect correctly", () => {
@@ -575,7 +603,7 @@ describe("Siphon Quartet + Cascade edge / robustness", () => {
     s.openPanel("terminal");
     s.cascadePanels({ vw: 1400, vh: 900 });
     const [p] = useWorkspaceStore.getState().panels;
-    expect(p.x).toBe(16);
+    expect(p.x).toBe(16 + 86);
     expect(p.y).toBe(48);
     expect(p.width).toBeGreaterThan(0);
     expect(p.height).toBeGreaterThan(0);

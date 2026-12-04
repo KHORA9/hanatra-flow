@@ -17,6 +17,8 @@ import { WorkspaceCanvas } from "@/components/WorkspaceCanvas";
 import { CommandPalette } from "@/components/CommandPalette";
 import { GlanceMode } from "@/components/GlanceMode";
 import { HelpOverlay } from "@/components/HelpOverlay";
+import { RadarDot } from "@/components/RadarDot";
+import { jumpToNextAlert } from "@/stores/radar-store";
 import { AnimatePresence, motion } from "framer-motion";
 import { Terminal, MessageSquare, Globe, BookOpen, Settings, Rocket, Radar } from "lucide-react";
 import { getMotionPresets, prefersReducedMotion } from "@/lib/motion";
@@ -86,6 +88,10 @@ export default function App() {
   const presets = getMotionPresets(prefersReducedMotion());
   const [dockExpanded, setDockExpanded] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  // The global key handler is bound once; read help state through a ref so
+  // Esc closes Help instead of seeing a stale `false` and minimising a panel.
+  const helpOpenRef = useRef(false);
+  helpOpenRef.current = helpOpen;
   const videoOn = atmosphereVideoActive(atmosphere);
 
   const dockNl = dockSig.indexOf("\n");
@@ -189,6 +195,13 @@ export default function App() {
         e.preventDefault();
         persistAot(!s.alwaysOnTop);
       }
+      // Agent Radar: jump to the terminal that most needs you. Shift is
+      // required — plain Ctrl+J is newline inside Claude Code / shells.
+      if (mod && e.shiftKey && (e.key === "j" || e.key === "J")) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (!e.repeat) jumpToNextAlert();
+      }
       if (mod && (e.key === "g" || e.key === "G")) {
         e.preventDefault();
         s.toggleGlance();
@@ -210,7 +223,7 @@ export default function App() {
         if (!e.repeat) s.cycleSiphon(e.shiftKey ? -1 : 1);
       }
       if (e.key === "Escape") {
-        if (helpOpen) { setHelpOpen(false); return; }
+        if (helpOpenRef.current) { setHelpOpen(false); return; }
         if (s.glanceMode) {
           s.toggleGlance();
         } else if (s.commandPaletteOpen) {
@@ -241,6 +254,16 @@ export default function App() {
 
   return (
     <div
+      // Safety net: the root must never scroll (overflow-hidden has no
+      // scrollbar to undo it). Focusing an off-screen input — xterm's helper
+      // textarea, an embed field — would otherwise shift the whole workspace.
+      onScroll={(e) => {
+        const el = e.currentTarget;
+        if (el.scrollLeft || el.scrollTop) {
+          el.scrollLeft = 0;
+          el.scrollTop = 0;
+        }
+      }}
       className={`relative h-screen w-screen overflow-hidden ${
         videoOn ? "bg-transparent" : "bg-[#0b030e]"
       }`}
@@ -364,6 +387,7 @@ function MinimizedPill({
     >
       <Icon size={11} strokeWidth={1.5} className="shrink-0" />
       <span className="truncate" style={{ maxWidth: "18ch" }}>{title}</span>
+      {type === "terminal" && <RadarDot panelId={id} />}
     </motion.button>
   );
 }

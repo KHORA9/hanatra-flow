@@ -66,7 +66,7 @@ async function paletteRun(page, label) {
 function previewProbe() {
   const el = [...document.querySelectorAll("[aria-hidden]")].find((n) => {
     const bg = n.style?.background || "";
-    return bg.includes("99, 102, 241") || bg.includes("99,102,241");
+    return bg.includes("255, 196, 155") || bg.includes("255,196,155");
   });
   if (!el) return null;
   const r = el.getBoundingClientRect();
@@ -212,7 +212,8 @@ async function main() {
     `${panel.title} geo=${panel.x},${panel.y} ${panel.w}×${panel.h} handle=${panel.handleX},${panel.handleY}`
   );
 
-  const workLeft = PAD_X;
+  const spineW = Math.round(Math.min(168, Math.max(86, vp.vw * 0.045)));
+  const workLeft = PAD_X + spineW;
   const workRight = vp.vw - PAD_X;
   const enterLeftX = workLeft + ENTER; // first enter edge at ≤ this
   const midY = Math.round(vp.vh * 0.45);
@@ -312,9 +313,9 @@ async function main() {
   await page.waitForTimeout(30);
   const topY = PAD_TOP + 20;
   const thirdW = (vp.vw - PAD_X * 2) / 3;
-  const leftThirdX = PAD_X + Math.round(thirdW * 0.5);
-  const centerThirdX = PAD_X + Math.round(thirdW * 1.5);
-  const rightThirdX = PAD_X + Math.round(thirdW * 2.5);
+  const leftThirdX = workLeft + Math.round(thirdW * 0.5);
+  const centerThirdX = workLeft + Math.round(thirdW * 1.5);
+  const rightThirdX = workLeft + Math.round(thirdW * 2.5);
 
   await page.mouse.move(leftThirdX, topY, { steps: 16 });
   await page.waitForTimeout(50);
@@ -346,9 +347,9 @@ async function main() {
   const afterThird =
     (await anyPanel(panel?.title)) || (await anyPanel());
 
-  const expectThirdW = Math.floor((vp.vw - PAD_X * 2) / 3);
+  const expectThirdW = Math.floor((vp.vw - workLeft - PAD_X) / 3);
   // right-third width = work.width - third*2
-  const expectRightThirdW = vp.vw - PAD_X * 2 - expectThirdW * 2;
+  const expectRightThirdW = vp.vw - workLeft - PAD_X - expectThirdW * 2;
   const thirdsOk =
     tL &&
     tC &&
@@ -385,7 +386,7 @@ async function main() {
   });
   await page.waitForTimeout(450);
   const endSettle = await anyPanel("Command Deck");
-  const expectHalfW = Math.floor((vp.vw - PAD_X * 2) / 2);
+  const expectHalfW = Math.floor((vp.vw - workLeft - PAD_X) / 2);
   const movedDuringSpring =
     midSettle &&
     endSettle &&
@@ -394,7 +395,7 @@ async function main() {
   const landedHalf =
     endSettle &&
     Math.abs(endSettle.w - expectHalfW) < 40 &&
-    endSettle.x <= PAD_X + 12;
+    endSettle.x <= workLeft + 12;
   if (landedHalf) {
     verdict(
       "spring-settle",
@@ -429,7 +430,7 @@ async function main() {
   const rmEnd = await anyPanel("Command Deck");
   const rmElapsed = Date.now() - t0;
   await page.emulateMedia({ reducedMotion: "no-preference" });
-  const expectRightHalfX = PAD_X + expectHalfW;
+  const expectRightHalfX = workLeft + expectHalfW;
   const rmOk =
     rmEnd &&
     Math.abs(rmEnd.w - expectHalfW) < 50 &&
@@ -457,7 +458,7 @@ async function main() {
     Math.abs(freePanel.w - expectHalfW) > 40; // not still half width from prior... actually it might still be half from last snap
   // Better: check position near free drop — panel follows pointer offset from handle
   // After free release, x should not jump to PAD_X or right-half origin
-  const notSnappedLeft = freePanel && freePanel.x > PAD_X + 80;
+  const notSnappedLeft = freePanel && freePanel.x > workLeft + 80;
   const notSnappedRight = freePanel && freePanel.x < expectRightHalfX - 40;
   verdict(
     "non-snap-drag",
@@ -565,3 +566,4 @@ main().catch((e) => {
   console.error(e);
   process.exit(1);
 });
+

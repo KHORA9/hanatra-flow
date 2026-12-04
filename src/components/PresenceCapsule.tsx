@@ -1,5 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { getNarratorFeed, narratorFetch, type NarratorFeedLine } from "@/lib/narrator";
+import { useRadarStore, pendingAlerts, alertVerb, jumpToNextAlert } from "@/stores/radar-store";
+import { useWorkspaceStore } from "@/stores/workspace-store";
+import { RADAR_COLOR } from "@/components/RadarDot";
+import type { RadarState } from "@/lib/agent-radar";
 
 const FALLBACK_LINES = [
   "The room is warm, the builds are green.",
@@ -50,6 +54,23 @@ export function PresenceCapsule() {
   const capsuleRef = useRef<HTMLDivElement>(null);
   const linesRef = useRef<string[]>(FALLBACK_LINES);
   const idxRef = useRef(0);
+
+  // Agent Radar outranks ambient narration: the most urgent flagged terminal
+  // takes her voice until it is answered. Primitive signature = no churn.
+  const alertSig = useRadarStore((s) => {
+    const all = pendingAlerts(s.entries);
+    if (all.length === 0) return "";
+    const top = all[0];
+    return `${top.panelId}	${top.entry.state}	${top.entry.detail}	${all.length}`;
+  });
+  const [alertPanelId, alertState, alertDetail, alertCountRaw] = alertSig
+    ? (alertSig.split("	") as [string, RadarState, string, string])
+    : ["", "quiet" as RadarState, "", "0"];
+  const alertTitle = useWorkspaceStore((s) =>
+    alertPanelId ? s.panels.find((p) => p.id === alertPanelId)?.title ?? "A terminal" : ""
+  );
+  const alertCount = Number(alertCountRaw);
+  const alertColor = RADAR_COLOR[alertState];
 
   // Pull real voice material from the narrator when it's up.
   useEffect(() => {
@@ -114,6 +135,40 @@ export function PresenceCapsule() {
       cancelAnimationFrame(raf);
     };
   }, []);
+
+  if (alertSig) {
+    const more = alertCount > 1 ? ` · +${alertCount - 1} more` : "";
+    return (
+      <div
+        ref={capsuleRef}
+        className="capsule capsule-alert"
+        aria-live="assertive"
+        role="button"
+        tabIndex={0}
+        title="Jump there (Ctrl+Shift+J)"
+        onClick={() => jumpToNextAlert()}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") jumpToNextAlert();
+        }}
+        style={{ cursor: "pointer", borderColor: alertColor }}
+        data-radar-state={alertState}
+      >
+        <div className="cnode" aria-hidden>
+          <div className="nring" />
+          <div className="nheart" style={{ background: alertColor, boxShadow: `0 0 14px ${alertColor}` }} />
+        </div>
+        <div className="cinfo">
+          <span className="cwho" style={{ color: alertColor }}>
+            AMINA · RADAR{more}
+          </span>
+          <span className="csay">
+            {alertTitle} {alertVerb(alertState)}
+            {alertDetail ? <span className="opacity-60"> — {alertDetail}</span> : null}
+          </span>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div ref={capsuleRef} className="capsule" aria-live="polite">

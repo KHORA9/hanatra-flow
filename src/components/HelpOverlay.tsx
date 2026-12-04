@@ -11,6 +11,7 @@ const SHORTCUTS: { keys: string; label: string }[] = [
   { keys: "Ctrl+Shift+A", label: "Always on top" },
   { keys: "Ctrl+G", label: "Glance overview" },
   { keys: "Ctrl+Tab", label: "Cycle Siphon Quartet" },
+  { keys: "Ctrl+Shift+J", label: "Jump to agent that needs you (Radar)" },
   { keys: "Esc", label: "Close overlay / minimize panel" },
   { keys: "Enter", label: "Launch command (palette)" },
 ];

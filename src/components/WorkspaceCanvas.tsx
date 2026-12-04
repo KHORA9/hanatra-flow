@@ -65,8 +65,8 @@ export function WorkspaceCanvas() {
           transition={previewT}
           style={{
             zIndex: 100,
-            background: "rgba(99, 102, 241, 0.10)",
-            boxShadow: "inset 0 0 0 1.5px rgba(99, 102, 241, 0.38)",
+            background: "rgba(255, 196, 155, 0.10)",
+            boxShadow: "inset 0 0 0 1.5px rgba(255, 196, 155, 0.38)",
           }}
         />
       )}

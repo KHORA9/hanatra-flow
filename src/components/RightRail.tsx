@@ -170,7 +170,7 @@ export function RightRail() {
                                 onClick={() => { if (p.minimized) restorePanel(p.id); else focusPanel(p.id); }}
                                 className="group flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-white/[0.06]"
                               >
-                                <Icon size={11} className="text-[var(--fg-faint)] group-hover:text-amber-400/70" />
+                                <Icon size={11} className="text-[var(--fg-faint)] group-hover:text-peach-400/70" />
                                 <span className="flex-1 truncate text-[11px] text-[var(--fg-muted)] group-hover:text-[var(--fg)]">{p.title}</span>
                                 {p.minimized && <span className="text-[9px] text-[var(--fg-faint)]">min</span>}
                               </button>

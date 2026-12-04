@@ -12,8 +12,11 @@ import {
   snapWorkArea,
   snapZoneRect,
 } from "./edge-snap";
+import { spineWidthFor } from "./panel-arrange";
 
 const UW = { vw: 3440, vh: 1440 };
+/** Left boundary of the work area: pad + spine rail (snapped panels never slide under the spine). */
+const LEFT = SNAP_PAD_X + spineWidthFor(UW.vw);
 
 describe("edge-snap", () => {
   /** Enter catch is meaningfully larger than the original 28px magnet. */
@@ -23,12 +26,12 @@ describe("edge-snap", () => {
     expect(SNAP_EXIT_THRESHOLD_PX).toBeGreaterThan(SNAP_THRESHOLD_PX);
   });
 
-  it("snapWorkArea matches store pads", () => {
+  it("snapWorkArea matches store pads (spine-aware left)", () => {
     const work = snapWorkArea(UW);
     expect(work).toEqual({
-      x: SNAP_PAD_X,
+      x: LEFT,
       y: SNAP_PAD_TOP,
-      width: 3440 - SNAP_PAD_X * 2,
+      width: 3440 - LEFT - SNAP_PAD_X,
       height: 1440 - SNAP_PAD_TOP - SNAP_PAD_BOTTOM,
     });
   });
@@ -66,7 +69,7 @@ describe("edge-snap", () => {
 
   it("pickSnapZone: left/right edges → halves when not top", () => {
     const y = SNAP_PAD_TOP + SNAP_THRESHOLD_PX + 40;
-    expect(pickSnapZone({ x: SNAP_PAD_X + 4, y }, UW)).toBe("left-half");
+    expect(pickSnapZone({ x: LEFT + 4, y }, UW)).toBe("left-half");
     expect(pickSnapZone({ x: UW.vw - SNAP_PAD_X - 4, y }, UW)).toBe(
       "right-half"
     );
@@ -74,13 +77,13 @@ describe("edge-snap", () => {
 
   it("pickSnapZone: corner beats edge bands (quadrant wins)", () => {
     expect(
-      pickSnapZone({ x: SNAP_PAD_X + 2, y: SNAP_PAD_TOP + 2 }, UW)
+      pickSnapZone({ x: LEFT + 2, y: SNAP_PAD_TOP + 2 }, UW)
     ).toBe("top-left");
     expect(
       pickSnapZone({ x: UW.vw - SNAP_PAD_X - 2, y: SNAP_PAD_TOP + 2 }, UW)
     ).toBe("top-right");
     expect(
-      pickSnapZone({ x: SNAP_PAD_X + 2, y: UW.vh - SNAP_PAD_BOTTOM - 2 }, UW)
+      pickSnapZone({ x: LEFT + 2, y: UW.vh - SNAP_PAD_BOTTOM - 2 }, UW)
     ).toBe("bottom-left");
     expect(
       pickSnapZone({ x: UW.vw - SNAP_PAD_X - 2, y: UW.vh - SNAP_PAD_BOTTOM - 2 }, UW)
@@ -122,7 +125,7 @@ describe("edge-snap", () => {
   it("resolveSnapPreview returns zone rect or null", () => {
     expect(resolveSnapPreview({ x: 1200, y: 700 }, UW)).toBeNull();
     const preview = resolveSnapPreview(
-      { x: SNAP_PAD_X + 4, y: SNAP_PAD_TOP + SNAP_THRESHOLD_PX + 40 },
+      { x: LEFT + 4, y: SNAP_PAD_TOP + SNAP_THRESHOLD_PX + 40 },
       UW
     );
     expect(preview).toEqual(snapZoneRect("left-half", snapWorkArea(UW)));
@@ -130,17 +133,17 @@ describe("edge-snap", () => {
 
   it("pickSnapZone: past enter threshold → null without sticky", () => {
     const y = SNAP_PAD_TOP + SNAP_EXIT_THRESHOLD_PX + 80;
-    const pastEnter = SNAP_PAD_X + SNAP_THRESHOLD_PX + 8;
+    const pastEnter = LEFT + SNAP_THRESHOLD_PX + 8;
     expect(pickSnapZone({ x: pastEnter, y }, UW)).toBeNull();
   });
 
   it("pickSnapZone hysteresis: sticky half holds until exit threshold", () => {
     const y = SNAP_PAD_TOP + SNAP_EXIT_THRESHOLD_PX + 80;
-    const engage = { x: SNAP_PAD_X + 4, y };
+    const engage = { x: LEFT + 4, y };
     expect(pickSnapZone(engage, UW)).toBe("left-half");
 
     const between = {
-      x: SNAP_PAD_X + SNAP_THRESHOLD_PX + 8,
+      x: LEFT + SNAP_THRESHOLD_PX + 8,
       y,
     };
     expect(pickSnapZone(between, UW)).toBeNull();
@@ -149,7 +152,7 @@ describe("edge-snap", () => {
     ).toBe("left-half");
 
     const pastExit = {
-      x: SNAP_PAD_X + SNAP_EXIT_THRESHOLD_PX + 8,
+      x: LEFT + SNAP_EXIT_THRESHOLD_PX + 8,
       y,
     };
     expect(
@@ -177,7 +180,7 @@ describe("edge-snap", () => {
 
   it("resolveSnapPreview respects stickyZone opts", () => {
     const y = SNAP_PAD_TOP + SNAP_EXIT_THRESHOLD_PX + 80;
-    const between = { x: SNAP_PAD_X + SNAP_THRESHOLD_PX + 8, y };
+    const between = { x: LEFT + SNAP_THRESHOLD_PX + 8, y };
     expect(resolveSnapPreview(between, UW)).toBeNull();
     expect(
       resolveSnapPreview(between, UW, { stickyZone: "left-half" })
@@ -194,3 +197,4 @@ describe("edge-snap", () => {
     expect(serializeEdgeSnapEnabled(true)).toBe("1");
   });
 });
+

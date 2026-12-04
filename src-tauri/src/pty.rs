@@ -15,6 +15,12 @@ use tokio::sync::{mpsc, Semaphore};
 /// unbounded shells; this makes the cap structural (W2 audit).
 static PTY_SEMAPHORE: std::sync::OnceLock<Arc<Semaphore>> = std::sync::OnceLock::new();
 
+/// After the child exits, keep forwarding trailing output for this long.
+const EXIT_DRAIN: std::time::Duration = std::time::Duration::from_millis(250);
+
+/// Upper bound for one coalesced PTY → WebSocket frame.
+const MAX_WS_FRAME_BYTES: usize = 64 * 1024;
+
 fn pty_semaphore() -> Arc<Semaphore> {
     PTY_SEMAPHORE
         .get_or_init(|| Arc::new(Semaphore::new(4)))
@@ -99,7 +105,7 @@ async fn handle_terminal_socket(socket: WebSocket, launch: Option<String>, cwd: 
         cmd.cwd(dir);
     };
 
-    let mut child = match pair.slave.spawn_command(cmd) {
+    let child = match pair.slave.spawn_command(cmd) {
         Ok(child) => child,
         Err(e) => {
             tracing::error!("Failed to spawn shell: {}", e);
@@ -129,12 +135,24 @@ async fn handle_terminal_socket(socket: WebSocket, launch: Option<String>, cwd: 
     // Channel for PTY output → WebSocket
     let (tx, mut rx) = mpsc::channel::<Vec<u8>>(256);
 
+    // Child-exit watcher. ConPTY does not EOF the reader when the tool exits
+    // (the master is still open), so without this a finished `cmd /C tool`
+    // left a dead panel that never said "[session ended]" and kept holding
+    // one of the four Quartet PTY permits.
+    let mut killer = child.clone_killer();
+    let (exit_tx, exit_rx) = tokio::sync::oneshot::channel::<()>();
+    let mut child = child;
+    let wait_handle = tokio::task::spawn_blocking(move || {
+        let _ = child.wait();
+        let _ = exit_tx.send(());
+    });
+
     // Spawn reader thread (PTY read is blocking). Raw BYTES are forwarded —
     // the old `from_utf8_lossy` mangled codepage (chcp 437/850) output and
     // split UTF-8 multibyte sequences into U+FFFD garbage (W2 audit). The
     // frontend decodes with a streaming TextDecoder.
     let reader_handle = tokio::task::spawn_blocking(move || {
-        let mut buf = [0u8; 4096];
+        let mut buf = [0u8; 16 * 1024];
         loop {
             match reader.read(&mut buf) {
                 Ok(0) => break,
@@ -148,19 +166,50 @@ async fn handle_terminal_socket(socket: WebSocket, launch: Option<String>, cwd: 
         }
     });
 
-    // Forward PTY output to WebSocket as binary frames.
-    let output_task = tokio::spawn(async move {
+    // Forward PTY output to WebSocket as binary frames. Under a flood the
+    // reader produces thousands of small chunks per second; drain whatever is
+    // already queued into ONE frame (capped) so the webview handles tens of
+    // messages per second instead of thousands. Interactive echo is unaffected:
+    // with nothing queued, a chunk is sent immediately.
+    let mut output_task = tokio::spawn(async move {
         use futures::SinkExt;
-        while let Some(bytes) = rx.recv().await {
-            if ws_sender.send(Message::Binary(bytes.into())).await.is_err() {
-                break;
+        let mut exit_rx = exit_rx;
+        let mut exited = false;
+        loop {
+            let next = if exited {
+                // Child is gone: forward its last words, then hang up.
+                tokio::time::timeout(EXIT_DRAIN, rx.recv())
+                    .await
+                    .unwrap_or_default()
+            } else {
+                tokio::select! {
+                    v = rx.recv() => v,
+                    _ = &mut exit_rx => { exited = true; continue; }
+                }
+            };
+            let Some(mut frame) = next else { break };
+            while frame.len() < MAX_WS_FRAME_BYTES {
+                match rx.try_recv() {
+                    Ok(more) => frame.extend_from_slice(&more),
+                    Err(_) => break,
+                }
+            }
+            if ws_sender.send(Message::Binary(frame)).await.is_err() {
+                return;
             }
         }
+        let _ = ws_sender.send(Message::Close(None)).await;
     });
 
     // Forward WebSocket input to PTY
     use futures::StreamExt;
-    while let Some(msg) = ws_receiver.next().await {
+    loop {
+        let msg = tokio::select! {
+            m = ws_receiver.next() => m,
+            // Output side hung up (child exited, or the socket broke).
+            _ = &mut output_task => break,
+        };
+        let Some(msg) = msg else { break };
         match msg {
             Ok(Message::Text(text)) => {
                 if writer.write_all(text.as_bytes()).is_err() {
@@ -190,5 +239,6 @@ async fn handle_terminal_socket(socket: WebSocket, launch: Option<String>, cwd: 
     // Cleanup
     output_task.abort();
     reader_handle.abort();
-    let _ = child.kill();
+    let _ = killer.kill();
+    drop(wait_handle);
 }

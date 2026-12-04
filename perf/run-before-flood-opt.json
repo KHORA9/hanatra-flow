@@ -1,0 +1,134 @@
+{
+  "label": "before-flood-opt",
+  "mode": "dev",
+  "surface": {
+    "w": 1529,
+    "h": 639,
+    "dpr": 2.25,
+    "hidden": false
+  },
+  "recordedAt": "2026-11-24T09:57:40.431Z",
+  "version": "0.2.0",
+  "reports": [
+    {
+      "label": "terminal-flood",
+      "startedAt": "2026-11-24T09:57:26.071Z",
+      "durationMs": 6010.9,
+      "frames": 93,
+      "estimatedHz": 75,
+      "budgetMs": 13.33,
+      "fps": 15.47,
+      "frameMs": {
+        "p50": 93.3,
+        "p95": 106.8,
+        "p99": 106.9,
+        "max": 106.9
+      },
+      "jank": {
+        "count": 57,
+        "pct": 61.29,
+        "worstMs": 106.9
+      },
+      "longTasks": {
+        "count": 0,
+        "totalMs": 0,
+        "maxMs": 0
+      },
+      "counters": {
+        "pty.frameLive": 46356
+      },
+      "rates": {
+        "pty.frameLive": 7712
+      },
+      "histogramMs": {
+        "<=8": 0,
+        "<=17": 36,
+        "<=25": 0,
+        "<=34": 1,
+        "<=50": 0,
+        "<=100": 25,
+        ">100": 31
+      },
+      "longAnimationFrames": {
+        "count": 64,
+        "maxMs": 102.6,
+        "maxBlockingMs": 0,
+        "totalStyleLayoutMs": 48.4
+      },
+      "input": {
+        "count": 15,
+        "p95Ms": 80,
+        "maxMs": 80,
+        "slowestType": "pointerover"
+      },
+      "ttv": {},
+      "scenario": "terminal-flood",
+      "verdict": "FAIL",
+      "limits": {
+        "p95Ms": 21.33,
+        "jankPct": 5
+      }
+    },
+    {
+      "label": "drag-during-flood",
+      "startedAt": "2026-11-24T09:57:35.157Z",
+      "durationMs": 4430.6,
+      "frames": 207,
+      "estimatedHz": 75,
+      "budgetMs": 13.33,
+      "fps": 46.72,
+      "frameMs": {
+        "p50": 13.3,
+        "p95": 106.6,
+        "p99": 106.8,
+        "max": 106.8
+      },
+      "jank": {
+        "count": 19,
+        "pct": 9.18,
+        "worstMs": 106.8
+      },
+      "longTasks": {
+        "count": 0,
+        "totalMs": 0,
+        "maxMs": 0
+      },
+      "counters": {
+        "pty.frameLive": 27671,
+        "store.workspaceCommit": 97
+      },
+      "rates": {
+        "pty.frameLive": 6245.4,
+        "store.workspaceCommit": 21.9
+      },
+      "histogramMs": {
+        "<=8": 0,
+        "<=17": 188,
+        "<=25": 0,
+        "<=34": 1,
+        "<=50": 0,
+        "<=100": 6,
+        ">100": 12
+      },
+      "longAnimationFrames": {
+        "count": 13,
+        "maxMs": 101.4,
+        "maxBlockingMs": 0,
+        "totalStyleLayoutMs": 7.9
+      },
+      "input": {
+        "count": 555,
+        "p95Ms": 48,
+        "maxMs": 48,
+        "slowestType": "pointerout"
+      },
+      "ttv": {},
+      "scenario": "drag-during-flood",
+      "verdict": "FAIL",
+      "limits": {
+        "p95Ms": 21.33,
+        "jankPct": 5
+      }
+    }
+  ]
+}

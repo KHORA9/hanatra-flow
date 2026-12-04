@@ -124,7 +124,7 @@ export function ChatPanelContent({
                 <div
                   className={`inline-block max-w-[90%] rounded-lg px-3 py-2 text-[12px] leading-relaxed ${
                     msg.role === "user"
-                      ? "bg-indigo-500/10 text-[var(--fg)] border border-indigo-500/20"
+                      ? "bg-peach-500/10 text-[var(--fg)] border border-peach-500/20"
                       : "bg-white/[0.06] text-[var(--fg)]/90 border border-white/[0.08]"
                   }`}
                 >
@@ -163,7 +163,7 @@ export function ChatPanelContent({
             disabled={isSending || !input.trim()}
             whileHover={{ scale: isSending ? 1 : 1.1 }}
             whileTap={{ scale: isSending ? 1 : 0.95 }}
-            className="rounded p-1 text-[var(--fg-muted)] transition-all duration-200 hover:text-indigo-400 disabled:opacity-30 disabled:cursor-not-allowed hover:bg-indigo-500/10"
+            className="rounded p-1 text-[var(--fg-muted)] transition-all duration-200 hover:text-peach-400 disabled:opacity-30 disabled:cursor-not-allowed hover:bg-peach-500/10"
           >
             {isSending ? <Loader2 size={13} className="animate-spin" /> : <Send size={13} />}
           </motion.button>

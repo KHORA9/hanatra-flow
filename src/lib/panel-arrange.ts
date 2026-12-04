@@ -11,6 +11,14 @@ export interface ArrangeRect {
   height: number;
 }
 
+/** A sub-field to arrange within (e.g. the canvas right of the pinned deck). */
+export interface ArrangeField {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 /** Hard ceiling on simultaneously visible panels (operator: 2026-08-24). */
 export const MAX_VISIBLE_PANELS = 6;
 
@@ -68,18 +76,20 @@ function rows(
  *   4  2×2
  *   5  one tall left + 2×2 right
  *   6  3×2
+ * `field` overrides the arrange region (default: the canvas right of the spine).
  */
 export function smartArrangeRects(
   count: number,
   vw: number,
-  vh: number
+  vh: number,
+  field?: ArrangeField
 ): ArrangeRect[] {
   const n = Math.max(0, Math.min(MAX_VISIBLE_PANELS, count));
   if (n === 0) return [];
-  const x0 = spineWidthFor(vw) + PAD_LEFT;
-  const y0 = PAD_TOP;
-  const w = vw - x0 - PAD_RIGHT;
-  const h = vh - y0 - PAD_BOTTOM;
+  const x0 = field?.x ?? spineWidthFor(vw) + PAD_LEFT;
+  const y0 = field?.y ?? PAD_TOP;
+  const w = field?.width ?? vw - x0 - PAD_RIGHT;
+  const h = field?.height ?? vh - y0 - PAD_BOTTOM;
   const aspect = w / h;
 
   if (n === 1) return [{ x: x0, y: y0, width: w, height: h }];
@@ -158,4 +168,47 @@ export function smartArrangeRects(
     }
   }
   return out;
+}
+
+/**
+ * The Command Deck is a launcher hub, not a work panel — the auto-arranger
+ * must never squeeze it into a small quadrant (its tool list becomes
+ * unclickable). When the deck is visible alongside other panels, pin it at a
+ * usable left slot (42% of the field, full height, 480–800px) and arrange the
+ * other panels in the remaining field.
+ */
+export function smartArrangeRectsWithDeck(
+  totalVisible: number,
+  vw: number,
+  vh: number
+): { deck: ArrangeRect; others: ArrangeRect[] } {
+  const field: ArrangeField = {
+    x: spineWidthFor(vw) + PAD_LEFT,
+    y: PAD_TOP,
+    width: vw - (spineWidthFor(vw) + PAD_LEFT) - PAD_RIGHT,
+    height: vh - PAD_TOP - PAD_BOTTOM,
+  };
+  const deckW = Math.min(
+    Math.max(Math.floor(field.width * 0.42), 480),
+    800
+  );
+  const deck: ArrangeRect = {
+    x: field.x,
+    y: field.y,
+    width: deckW,
+    height: field.height,
+  };
+  const othersField: ArrangeField = {
+    x: field.x + deckW + GAP,
+    y: field.y,
+    width: field.width - deckW - GAP,
+    height: field.height,
+  };
+  const others = smartArrangeRects(
+    Math.max(0, totalVisible - 1),
+    vw,
+    vh,
+    othersField
+  );
+  return { deck, others };
 }

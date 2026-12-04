@@ -1,8 +1,12 @@
 /**
  * Ultrawide edge-snap math — pure helpers for FloatingPanel drag magnets.
  * Zones: left/right half + left/center/right third (no OS maximize).
+ * The left boundary respects the spine rail (spineWidthFor) so snapped
+ * panels never slide under the spine chrome.
  * @see docs/superpowers/specs/2026-07-22-hanatra-flow-edge-snap-design.md
  */
+
+import { spineWidthFor } from "@/lib/panel-arrange";
 
 export const WORKSPACE_EDGE_SNAP_KEY = "workspace-edge-snap";
 
@@ -65,10 +69,11 @@ export interface PickSnapOpts {
 
 /** Canvas work area inside chrome pads (same as clamp usable region). */
 export function snapWorkArea(viewport: SnapViewport): SnapRect {
-  const width = Math.max(0, viewport.vw - SNAP_PAD_X * 2);
+  const x = SNAP_PAD_X + spineWidthFor(viewport.vw);
+  const width = Math.max(0, viewport.vw - x - SNAP_PAD_X);
   const height = Math.max(0, viewport.vh - SNAP_PAD_TOP - SNAP_PAD_BOTTOM);
   return {
-    x: SNAP_PAD_X,
+    x,
     y: SNAP_PAD_TOP,
     width,
     height,

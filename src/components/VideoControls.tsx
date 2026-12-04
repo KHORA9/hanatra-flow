@@ -98,8 +98,7 @@ export function VideoControls() {
       animate={{ ...chrome.animate, opacity: visible ? 1 : 0 }}
       exit={chrome.exit}
       transition={chrome.transition}
-      className="absolute bottom-4 left-1/2 z-[25] flex -translate-x-1/2 items-center gap-1 rounded-full bg-black/50 px-2 py-1 font-mono text-[10px] text-[var(--fg-muted)] backdrop-blur-sm"
-      style={{ pointerEvents: visible ? "auto" : "none" }}
+      className="pointer-events-none absolute bottom-4 left-1/2 z-[25] flex -translate-x-1/2 items-center gap-1 rounded-full bg-black/50 px-2 py-1 font-mono text-[10px] text-[var(--fg-muted)] backdrop-blur-sm"
       onMouseEnter={() => {
         hoveredRef.current = true;
         setVisible(true);
@@ -111,10 +110,10 @@ export function VideoControls() {
         hideTimer.current = setTimeout(() => setVisible(false), HIDE_DELAY_MS);
       }}
     >
-      <span className="max-w-[180px] truncate px-1" title={current}>
+      <span className="pointer-events-auto max-w-[180px] truncate px-1" title={current}>
         {basename(current)}
       </span>
-      <span className="opacity-60">
+      <span className="pointer-events-auto opacity-60">
         {Math.min(atmosphere.playlistIndex + 1, activePlaylistTracks(atmosphere).length)}/
         {activePlaylistTracks(atmosphere).length}
       </span>
@@ -122,9 +121,9 @@ export function VideoControls() {
         type="button"
         onClick={() => persistShuffle(!atmosphere.shuffle)}
         title={atmosphere.shuffle ? "Shuffle on" : "Shuffle off"}
-        className={`rounded-full p-1 transition-colors ${
+        className={`pointer-events-auto rounded-full p-1 transition-colors ${
           atmosphere.shuffle
-            ? "text-amber-400/90"
+            ? "text-peach-400/90"
             : "text-[var(--fg-faint)] hover:text-[var(--fg-muted)]"
         }`}
       >
@@ -134,9 +133,9 @@ export function VideoControls() {
         type="button"
         onClick={() => persistLoop(!atmosphere.loop)}
         title={atmosphere.loop ? "Loop current video on" : "Auto-advance (loop off)"}
-        className={`rounded-full p-1 transition-colors ${
+        className={`pointer-events-auto rounded-full p-1 transition-colors ${
           atmosphere.loop
-            ? "text-amber-400/90"
+            ? "text-peach-400/90"
             : "text-[var(--fg-faint)] hover:text-[var(--fg-muted)]"
         }`}
       >
@@ -146,7 +145,7 @@ export function VideoControls() {
         type="button"
         onClick={() => { stepAtmospherePlaylist(-1); bump(); }}
         title="Previous track"
-        className="rounded-full p-1 text-[var(--fg-faint)] transition-colors hover:text-[var(--fg-muted)]"
+        className="pointer-events-auto rounded-full p-1 text-[var(--fg-faint)] transition-colors hover:text-[var(--fg-muted)]"
       >
         <SkipBack size={12} strokeWidth={1.75} />
       </button>
@@ -154,7 +153,7 @@ export function VideoControls() {
         type="button"
         onClick={() => { toggleAtmospherePlayback(); bump(); }}
         title={isPlaying ? "Pause" : "Play"}
-        className="rounded-full p-1 text-amber-400/80 transition-colors hover:text-amber-300"
+        className="pointer-events-auto rounded-full p-1 text-peach-400/80 transition-colors hover:text-peach-300"
       >
         {isPlaying ? <Pause size={12} strokeWidth={1.75} /> : <Play size={12} strokeWidth={1.75} />}
       </button>
@@ -162,7 +161,7 @@ export function VideoControls() {
         type="button"
         onClick={() => { stepAtmospherePlaylist(1); bump(); }}
         title="Next track"
-        className="rounded-full p-1 text-[var(--fg-faint)] transition-colors hover:text-[var(--fg-muted)]"
+        className="pointer-events-auto rounded-full p-1 text-[var(--fg-faint)] transition-colors hover:text-[var(--fg-muted)]"
       >
         <SkipForward size={12} strokeWidth={1.75} />
       </button>

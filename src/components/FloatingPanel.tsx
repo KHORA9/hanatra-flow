@@ -32,6 +32,7 @@ import { SettingsPanelContent } from "@/components/panels/SettingsPanel";
 import { LauncherPanelContent } from "@/components/panels/LauncherPanel";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { SiphonTabStrip } from "@/components/SiphonTabStrip";
+import { RadarDot } from "@/components/RadarDot";
 import { MissionControlPanelContent } from "@/components/panels/MissionControlPanel";
 import {
   getMotionPresets,
@@ -455,6 +456,7 @@ function FloatingPanelImpl({ panel }: { panel: PanelState }) {
           <span className="min-w-0 truncate font-display text-[10px] font-bold uppercase tracking-[0.26em] text-[var(--lav-mut)] select-none">
             {panel.title}
           </span>
+          {panel.type === "terminal" && <RadarDot panelId={panel.id} />}
         </span>
         <div
           className="flex shrink-0 items-center gap-1"
@@ -489,6 +491,8 @@ function FloatingPanelImpl({ panel }: { panel: PanelState }) {
         {panel.type === "terminal" && (
           <TerminalPanelContent
             cmd={panel.meta?.cmd}
+            panelId={panel.id}
+            seen={isActive && !siphonGhost && !panel.minimized}
             ghosted={siphonGhost}
             // Fallback-live (focus outside Quartet) stays painted but must not
             // autofocus / eat keys — only the workspace-active member is live input.
@@ -511,38 +515,40 @@ function FloatingPanelImpl({ panel }: { panel: PanelState }) {
       </div>
 
       {/* Resize handles — invisible padded targets (>=20px hit area). Eight
-          edges/corners so panels scale freely on all sides (W2 audit). */}
+          edges/corners so panels scale freely on all sides (W2 audit).
+          Handles sit INSIDE the shell bounds: the shell is overflow-hidden,
+          so negative offsets clip them to a sliver and make resize ungrabbable. */}
       <div
         onMouseDown={(e) => onResizeStart(e, "n")}
-        className="absolute -top-1 left-2 right-2 h-2 cursor-n-resize touch-none"
+        className="absolute top-0 left-2 right-2 z-[2] h-1.5 cursor-n-resize touch-none"
       />
       <div
         onMouseDown={(e) => onResizeStart(e, "s")}
-        className="absolute -bottom-1 left-2 right-2 h-2 cursor-s-resize touch-none"
+        className="absolute bottom-0 left-2 right-2 z-[2] h-2 cursor-s-resize touch-none"
       />
       <div
         onMouseDown={(e) => onResizeStart(e, "w")}
-        className="absolute -left-1 top-2 bottom-2 w-2 cursor-w-resize touch-none"
+        className="absolute left-0 top-2 bottom-2 z-[2] w-2 cursor-w-resize touch-none"
       />
       <div
         onMouseDown={(e) => onResizeStart(e, "e")}
-        className="absolute -right-1 top-2 bottom-2 w-2 cursor-e-resize touch-none"
+        className="absolute right-0 top-2 bottom-2 z-[2] w-2 cursor-e-resize touch-none"
       />
       <div
         onMouseDown={(e) => onResizeStart(e, "nw")}
-        className="absolute -left-1 -top-1 h-4 w-4 cursor-nw-resize touch-none"
+        className="absolute left-0 top-0 z-[2] h-4 w-4 cursor-nw-resize touch-none"
       />
       <div
         onMouseDown={(e) => onResizeStart(e, "ne")}
-        className="absolute -right-1 -top-1 h-4 w-4 cursor-ne-resize touch-none"
+        className="absolute right-0 top-0 z-[2] h-4 w-4 cursor-ne-resize touch-none"
       />
       <div
         onMouseDown={(e) => onResizeStart(e, "sw")}
-        className="absolute -bottom-1 -left-1 h-4 w-4 cursor-sw-resize touch-none"
+        className="absolute bottom-0 left-0 z-[2] h-4 w-4 cursor-sw-resize touch-none"
       />
       <div
         onMouseDown={(e) => onResizeStart(e, "se")}
-        className="absolute -bottom-1 -right-1 h-4 w-4 cursor-se-resize touch-none"
+        className="absolute bottom-0 right-0 z-[2] h-4 w-4 cursor-se-resize touch-none"
       >
         <svg className="absolute bottom-1 right-1 text-[var(--fg-faint)]" width="8" height="8" viewBox="0 0 8 8">
           <path d="M7 1L1 7M7 4L4 7" stroke="currentColor" strokeWidth="1" fill="none" />
@@ -561,3 +567,4 @@ function FloatingPanelImpl({ panel }: { panel: PanelState }) {
 
 /** Skip re-render when parent remaps and this panel object is unchanged. */
 export const FloatingPanel = memo(FloatingPanelImpl);
+

@@ -236,7 +236,7 @@ export const Badge = forwardRef<HTMLSpanElement, BadgeProps>(
     const variants = {
       default: "bg-white/[0.08] text-[var(--fg-muted)]",
       success: "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20",
-      warning: "bg-amber-500/10 text-amber-400 border border-amber-500/20",
+      warning: "bg-peach-500/10 text-peach-400 border border-peach-500/20",
       danger: "bg-red-500/10 text-red-400 border border-red-500/20",
       peach: "bg-[var(--accent-dim)] text-[var(--accent-text)] border border-[var(--accent)]/20",
     };
@@ -502,7 +502,7 @@ export const ProgressBar = ({
   const variants = {
     default: "bg-[var(--accent)]",
     success: "bg-emerald-500",
-    warning: "bg-amber-500",
+    warning: "bg-peach-500",
     danger: "bg-red-500",
   };
 

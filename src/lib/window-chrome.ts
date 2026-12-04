@@ -2,6 +2,11 @@
 import { api } from "@/lib/api";
 
 export const WINDOW_GEOMETRY_KEY = "window-geometry";
+/** Sizes below this are transient launch artifacts (e.g. CDP's 72x16) — never persisted. */
+export const MIN_PERSIST_WIDTH = 400;
+export const MIN_PERSIST_HEIGHT = 300;
+/** Skip saves during the first moments after boot — the window is still settling. */
+export const BOOT_GRACE_MS = 1500;
 export interface WindowGeometry {
   width: number;
   height: number;
@@ -78,6 +83,7 @@ export function persistWindowGeometry(): () => void {
   let disposed = false;
   let onResize: (() => void) | null = null;
   let onMove: (() => void) | null = null;
+  const bootedAt = Date.now();
 
   void (async () => {
     try {
@@ -86,12 +92,24 @@ export function persistWindowGeometry(): () => void {
       if (g) await applyWindowGeometry(g);
     } catch { /* first run — keep default */ }
 
+    // Self-heal: a degenerate window (16×16 restored from an old save or a
+    // CDP launch artifact) makes the whole app unusable — force a sane size.
+    try {
+      const w = getCurrentWindow();
+      const size = await w.outerSize();
+      if (size.width < MIN_PERSIST_WIDTH || size.height < MIN_PERSIST_HEIGHT) {
+        await w.setSize(new PhysicalSize(1400, 900));
+      }
+    } catch { /* ignore */ }
+
     const save = async () => {
       if (disposed) return;
+      if (Date.now() - bootedAt < BOOT_GRACE_MS) return;
       try {
         const w = getCurrentWindow();
         const size = await w.outerSize();
         const pos = await w.outerPosition();
+        if (size.width < MIN_PERSIST_WIDTH || size.height < MIN_PERSIST_HEIGHT) return;
         await api.saveSetting(WINDOW_GEOMETRY_KEY, serializeWindowGeometry({
           width: size.width,
           height: size.height,

@@ -370,7 +370,7 @@ export function WebviewPanelContent({ url, panelId }: { url?: string; panelId: s
                   <p className="text-[12px] text-[var(--fg-muted)]">This site blocks embedded viewing</p>
                   <button
                     onClick={openExternal}
-                    className="rounded-lg bg-indigo-500/10 px-4 py-2 text-[12px] text-indigo-400/80 transition-colors hover:bg-indigo-500/20"
+                    className="rounded-lg bg-peach-500/10 px-4 py-2 text-[12px] text-peach-400/80 transition-colors hover:bg-peach-500/20"
                   >
                     Open in browser
                   </button>
@@ -392,7 +392,7 @@ export function WebviewPanelContent({ url, panelId }: { url?: string; panelId: s
             onClick={() => navigate(link.url)}
             className={`rounded px-2 py-0.5 text-[10px] transition-colors ${
               currentUrl === link.url
-                ? "bg-indigo-500/10 text-indigo-400/70"
+                ? "bg-peach-500/10 text-peach-400/70"
                 : "text-[var(--fg-faint)] hover:text-[var(--fg-muted)]"
             }`}
           >

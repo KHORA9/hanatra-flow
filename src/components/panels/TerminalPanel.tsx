@@ -1,11 +1,22 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import "@xterm/xterm/css/xterm.css";
 import { api, sessionTokenQuery, wsBase } from "@/lib/api";
 import { perfCount } from "@/lib/perf-probe";
+import { RadarTracker, stripAnsi } from "@/lib/agent-radar";
+import { useRadarStore } from "@/stores/radar-store";
 
 const CWD_SETTING = "terminal-cwd";
+/** A single flush this large means output is flooding, not interactive. */
+const FLOOD_BYTES_PER_FLUSH = 8 * 1024;
+/** Stay in flood cadence this long after the last heavy flush. */
+const FLOOD_HOLD_MS = 300;
+/** Flush interval while flooding (~20 render passes/s). */
+const FLOOD_FLUSH_MS = 50;
+
+/** Minimum time the "Starting…" overlay stays up. */
+const MIN_STARTING_MS = 1500;
 
 /** Bleed law: the room shows through the terminal. Aggressive translucency —
  *  the shell slab, kiss lighting and atmosphere video read THROUGH the CLI. */
@@ -27,10 +38,16 @@ const TERMINAL_THEME = {
 
 export function TerminalPanelContent({
   cmd,
+  panelId,
+  seen = true,
   ghosted = false,
   stdinMuted = false,
 }: {
   cmd?: string;
+  /** Agent Radar key. Without it the terminal is not tracked. */
+  panelId?: string;
+  /** Operator is looking at this terminal right now (live + focused + visible). */
+  seen?: boolean;
   /** Siphon Quartet ghost — hide paint, keep PTY/ws alive. */
   ghosted?: boolean;
   /**
@@ -46,8 +63,45 @@ export function TerminalPanelContent({
   const sendSizeRef = useRef<(() => void) | null>(null);
   const ghostedRef = useRef(ghosted);
   const stdinMutedRef = useRef(stdinMuted);
+  const seenRef = useRef(seen);
   ghostedRef.current = ghosted;
   stdinMutedRef.current = stdinMuted;
+  // "Starting…" overlay: slow-starting CLI TUIs render a blank screen for
+  // seconds — show the launch until a minimum display time has passed AND the
+  // tool has printed. Early escape-only output (TUI setup) doesn't count, but
+  // early VISIBLE text does: a fast tool may never print again.
+  const [started, setStarted] = useState(!cmd);
+  const startedRef = useRef(!cmd);
+  const mountedAtRef = useRef(Date.now());
+  const startTimerRef = useRef(0);
+  const finishStarting = () => {
+    clearTimeout(startTimerRef.current);
+    startTimerRef.current = 0;
+    if (startedRef.current) return;
+    startedRef.current = true;
+    setStarted(true);
+  };
+  const noteOutput = (text: string) => {
+    if (startedRef.current || startTimerRef.current) return;
+    const left = MIN_STARTING_MS - (Date.now() - mountedAtRef.current);
+    if (left <= 0) finishStarting();
+    else if (stripAnsi(text).trim()) {
+      startTimerRef.current = window.setTimeout(finishStarting, left);
+    }
+  };
+  // Alt-tabbed away = not looking, even if this is the active panel.
+  const [windowFocused, setWindowFocused] = useState(() => document.hasFocus());
+  useEffect(() => {
+    const sync = () => setWindowFocused(document.hasFocus());
+    window.addEventListener("focus", sync);
+    window.addEventListener("blur", sync);
+    return () => {
+      window.removeEventListener("focus", sync);
+      window.removeEventListener("blur", sync);
+    };
+  }, []);
+  const looking = seen && windowFocused;
+  seenRef.current = looking;
   const inputBlocked = () => ghostedRef.current || stdinMutedRef.current;
   /** Streaming UTF-8 decoder — handles multibyte chars split across WS frames. */
   const decoderRef = useRef<TextDecoder | null>(null);
@@ -56,8 +110,13 @@ export function TerminalPanelContent({
       un-ghost so hidden Quartet members don't pump xterm render cost (P1-1)
       AND a long-ghosted agent can't replay megabytes into the renderer. */
   const ghostBufferRef = useRef<string[]>([]);
+  const ghostBytesRef = useRef(0);
+  /** Set by the socket effect: emits pending + ghost backlog in order. */
+  const drainGhostRef = useRef<(() => void) | null>(null);
   /** Cap the replayed backlog to ~64KB (a few terminal screens) — drop the rest. */
   const MAX_GHOST_BUFFER_BYTES = 64 * 1024;
+  /** Coalescer cap: rAF is throttled in hidden tabs — bound the pending write. */
+  const MAX_PENDING_WRITE_BYTES = 64 * 1024;
 
   useEffect(() => {
     if (!termRef.current) return;
@@ -88,6 +147,13 @@ export function TerminalPanelContent({
 
     let disposed = false;
     let ws: WebSocket | null = null;
+    // Agent Radar: watches the raw stream (live AND ghosted) for questions,
+    // errors and finished runs. feed() is O(1); judging waits for quiet.
+    const radar = panelId
+      ? new RadarTracker((state, detail) => {
+          useRadarStore.getState().report(panelId, state, detail, seenRef.current);
+        })
+      : null;
     let resizeObserver: ResizeObserver | null = null;
     let fitRaf = 0;
 
@@ -117,6 +183,8 @@ export function TerminalPanelContent({
     // Read the user's default working directory, then connect to the PTY so
     // the shell starts in their project instead of the process default.
     // WebSocket cannot set Authorization headers — pass the session token as ?token=.
+    let writeRaf = 0;
+    let writeTimer = 0;
     (async () => {
       let cwd = "";
       try {
@@ -144,9 +212,21 @@ export function TerminalPanelContent({
       const rest = params.toString();
       const qs = rest ? `${tokenQs}&${rest}` : tokenQs;
       const socket = new WebSocket(`${await wsBase()}/terminal?${qs}`);
+      // ArrayBuffer frames are delivered synchronously and in order — the Blob
+      // default needs an async arrayBuffer() hop per frame (extra allocation,
+      // and a streaming decoder must never see frames out of order).
+      socket.binaryType = "arraybuffer";
       ws = socket;
 
-      socket.onopen = () => sendSize();
+      socket.onopen = () => {
+        sendSize();
+        // Immediate feedback: slow-starting CLI TUIs (opencode, hermes, cmdc…)
+        // render a blank screen for seconds — say what's launching so the
+        // terminal never reads as broken.
+        if (cmd) {
+          term.write(`\r\n\x1b[90m[launching ${cmd}...]\x1b[0m\r\n`);
+        }
+      };
 
       socket.onmessage = (event) => {
         // Backend now sends RAW BINARY frames (PTY bytes); decode with a
@@ -174,15 +254,20 @@ export function TerminalPanelContent({
       const handlePtyBytes = (buf: Uint8Array) => {
         perfCount(ghostedRef.current ? "pty.frameGhosted" : "pty.frameLive");
         const text = decoderRef.current?.decode(buf, { stream: true }) ?? "";
+        if (text) noteOutput(text);
+        radar?.feed(text);
         if (ghostedRef.current) {
           // Ghost: buffer (bounded) instead of pumping xterm hidden canvases.
           ghostBufferRef.current.push(text);
+          ghostBytesRef.current += text.length;
           // Hard byte cap — a long agent run can't grow this unboundedly and
-          // replay megabytes on un-ghost.
-          let bytes = ghostBufferRef.current.reduce((n, s) => n + s.length, 0);
-          while (bytes > MAX_GHOST_BUFFER_BYTES && ghostBufferRef.current.length > 1) {
+          // replay megabytes on un-ghost. Running counter keeps this O(1).
+          while (
+            ghostBytesRef.current > MAX_GHOST_BUFFER_BYTES &&
+            ghostBufferRef.current.length > 1
+          ) {
             const dropped = ghostBufferRef.current.shift() || "";
-            bytes -= dropped.length;
+            ghostBytesRef.current -= dropped.length;
           }
           return;
         }
@@ -192,20 +277,79 @@ export function TerminalPanelContent({
       // Single write funnel — WS flush and the un-ghost effect both call this,
       // so buffered ghost output is always emitted before new live frames and
       // writes can never interleave.
-      const writeToTerm = (text: string) => {
-        if (ghostBufferRef.current.length > 0) {
-          term.write(ghostBufferRef.current.join(""));
-          ghostBufferRef.current = [];
+      //
+      // rAF-aligned coalescing: under sustained output (flood) PTY frames
+      // arrive faster than the DOM renderer can paint — each term.write
+      // triggers a render pass. Batching into one write per animation frame
+      // gives the renderer one pass per frame instead of one per WS frame.
+      //
+      // Flood cadence: when output is sustained (a build log, an agent dump),
+      // every xterm DOM render pass re-lays-out the whole viewport. Dropping to
+      // ~20 flushes/s while flooding halves+ the render work with no visible
+      // loss (nobody reads 60 screens/s); typing/echo stays on rAF.
+      let pendingWrite = "";
+      let floodUntil = 0;
+      const flushWrite = () => {
+        if (writeRaf) {
+          window.cancelAnimationFrame(writeRaf);
+          writeRaf = 0;
         }
+        if (writeTimer) {
+          clearTimeout(writeTimer);
+          writeTimer = 0;
+        }
+        if (pendingWrite) {
+          const text = pendingWrite;
+          pendingWrite = "";
+          if (text.length >= FLOOD_BYTES_PER_FLUSH) {
+            floodUntil = performance.now() + FLOOD_HOLD_MS;
+          }
+          term.write(text);
+        }
+      };
+      const scheduleWrite = (text: string) => {
+        if (pendingWrite.length + text.length > MAX_PENDING_WRITE_BYTES) {
+          flushWrite();
+        }
+        pendingWrite += text;
+        if (writeRaf || writeTimer) return;
+        if (performance.now() < floodUntil) {
+          writeTimer = window.setTimeout(flushWrite, FLOOD_FLUSH_MS);
+        } else {
+          writeRaf = window.requestAnimationFrame(flushWrite);
+        }
+      };
+      const drainGhost = () => {
+        if (ghostBufferRef.current.length === 0) return;
+        // Anything already pending predates the ghost backlog — emit it first.
+        flushWrite();
+        term.write(ghostBufferRef.current.join(""));
+        ghostBufferRef.current = [];
+        ghostBytesRef.current = 0;
+      };
+      drainGhostRef.current = drainGhost;
+      const writeToTerm = (text: string) => {
+        drainGhost();
+        scheduleWrite(text);
+      };
+
+      // Last words go after everything the tool printed, ghost backlog included.
+      const writeFinal = (text: string) => {
+        drainGhost();
+        flushWrite();
         term.write(text);
       };
 
       socket.onclose = () => {
-        term.write("\r\n\x1b[90m[session ended]\x1b[0m\r\n");
+        if (disposed) return;
+        finishStarting();
+        radar?.close();
+        writeFinal("\r\n\x1b[90m[session ended]\x1b[0m\r\n");
       };
 
       socket.onerror = () => {
-        term.write("\x1b[31m[connection failed - is the backend running?]\x1b[0m\r\n");
+        if (disposed) return;
+        writeFinal("\x1b[31m[connection failed - is the backend running?]\x1b[0m\r\n");
       };
 
       // Forward terminal input to WebSocket — never into a muted/ghosted PTY.
@@ -229,7 +373,14 @@ export function TerminalPanelContent({
 
     return () => {
       disposed = true;
+      clearTimeout(startTimerRef.current);
+      startTimerRef.current = 0;
       if (fitRaf) window.cancelAnimationFrame(fitRaf);
+      if (writeRaf) window.cancelAnimationFrame(writeRaf);
+      if (writeTimer) clearTimeout(writeTimer);
+      drainGhostRef.current = null;
+      radar?.dispose();
+      if (panelId) useRadarStore.getState().remove(panelId);
       resizeObserver?.disconnect();
       ws?.close();
       termInstanceRef.current = null;
@@ -237,7 +388,17 @@ export function TerminalPanelContent({
       sendSizeRef.current = null;
       term.dispose();
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cmd]);
+
+  // Looking at the terminal answers its alert; leaving a question unanswered
+  // raises it again.
+  useEffect(() => {
+    if (!panelId) return;
+    const radarStore = useRadarStore.getState();
+    if (looking) radarStore.acknowledge(panelId);
+    else radarStore.lookAway(panelId);
+  }, [looking, panelId]);
 
   // Live theme — existing terminals re-skin in place (no recreation needed).
   useEffect(() => {
@@ -258,11 +419,12 @@ export function TerminalPanelContent({
       term.blur();
     } else {
       // Un-ghost: flush any buffered ghost output (P1-1) then restore focus.
-      if (ghostBufferRef.current.length > 0) {
-        term.write(ghostBufferRef.current.join(""));
-        ghostBufferRef.current = [];
-      }
-      term.focus();
+      drainGhostRef.current?.();
+      // preventScroll: xterm's helper <textarea> sits at the cursor; a plain
+      // focus() makes the browser scroll the overflow-hidden app root to
+      // reveal it, shoving the whole workspace off-screen with no way back.
+      if (term.textarea) term.textarea.focus({ preventScroll: true });
+      else term.focus();
       // Restore paint size after un-ghost (parent may have been display:none).
       const fit = fitAddonRef.current;
       const el = termRef.current;
@@ -274,15 +436,25 @@ export function TerminalPanelContent({
   }, [ghosted, stdinMuted]);
 
   return (
-    <div
-      ref={termRef}
-      className="h-full w-full"
-      style={
-        ghosted
-          ? { opacity: 0, visibility: "hidden", pointerEvents: "none" }
-          : undefined
-      }
-      aria-hidden={ghosted || undefined}
-    />
+    <div className="relative h-full w-full">
+      <div
+        ref={termRef}
+        className="h-full w-full"
+        style={
+          ghosted
+            ? { opacity: 0, visibility: "hidden", pointerEvents: "none" }
+            : undefined
+        }
+        aria-hidden={ghosted || undefined}
+      />
+      {!started && cmd && !ghosted && (
+        <div className="pointer-events-none absolute inset-0 z-[3] flex items-center justify-center">
+          <span className="flex items-center gap-2 text-[11px] text-[var(--fg-faint)]">
+            <span className="h-2 w-2 animate-pulse rounded-full bg-[var(--accent)]/70" />
+            Starting {cmd}…
+          </span>
+        </div>
+      )}
+    </div>
   );
 }

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   MAX_VISIBLE_PANELS,
   smartArrangeRects,
+  smartArrangeRectsWithDeck,
   spineWidthFor,
   type ArrangeRect,
 } from "./panel-arrange";
@@ -82,5 +83,34 @@ describe("smartArrangeRects", () => {
 
   it("respects the ceiling constant", () => {
     expect(MAX_VISIBLE_PANELS).toBe(6);
+  });
+});
+
+describe("smartArrangeRectsWithDeck", () => {
+  it("pins the deck at a usable left slot (480-800px, full height)", () => {
+    const { deck, others } = smartArrangeRectsWithDeck(3, UW.vw, UW.vh);
+    expect(deck.width).toBeGreaterThanOrEqual(480);
+    expect(deck.width).toBeLessThanOrEqual(800);
+    expect(deck.height).toBeGreaterThan(0);
+    expect(others).toHaveLength(2);
+  });
+
+  it("arranges the other panels right of the deck, no overlap", () => {
+    const { deck, others } = smartArrangeRectsWithDeck(4, UW.vw, UW.vh);
+    for (const o of others) {
+      expect(o.x).toBeGreaterThanOrEqual(deck.x + deck.width);
+      expect(overlap(deck, o)).toBe(0);
+    }
+    for (let i = 0; i < others.length; i++) {
+      for (let j = i + 1; j < others.length; j++) {
+        expect(overlap(others[i], others[j])).toBe(0);
+      }
+    }
+  });
+
+  it("keeps the deck usable on a 16:9 field", () => {
+    const { deck, others } = smartArrangeRectsWithDeck(2, HD.vw, HD.vh);
+    expect(deck.width).toBeGreaterThanOrEqual(480);
+    expect(others[0].x).toBeGreaterThanOrEqual(deck.x + deck.width);
   });
 });

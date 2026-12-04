@@ -7,6 +7,8 @@ import {
 import {
   MAX_VISIBLE_PANELS,
   smartArrangeRects,
+  smartArrangeRectsWithDeck,
+  spineWidthFor,
 } from "@/lib/panel-arrange";
 
 export type PanelType = "terminal" | "chat" | "webview" | "research" | "settings" | "launcher" | "mission";
@@ -237,15 +239,31 @@ export function clampPanelGeometry(
   geo: { x: number; y: number; width: number; height: number },
   viewport: ViewportSize
 ): { x: number; y: number; width: number; height: number } {
-  const maxW = Math.max(MIN_W, viewport.vw - PAD_X * 2);
+  const left = PAD_X + spineWidthFor(viewport.vw);
+  const maxW = Math.max(MIN_W, viewport.vw - left - PAD_X);
   const maxH = Math.max(MIN_H, viewport.vh - PAD_TOP - PAD_BOTTOM);
   const width = Math.min(Math.max(geo.width, MIN_W), maxW);
   const height = Math.min(Math.max(geo.height, MIN_H), maxH);
-  const maxX = Math.max(PAD_X, viewport.vw - width - PAD_X);
+  const maxX = Math.max(left, viewport.vw - width - PAD_X);
   const maxY = Math.max(PAD_TOP, viewport.vh - height - PAD_BOTTOM);
-  const x = Math.min(Math.max(geo.x, PAD_X), maxX);
+  const x = Math.min(Math.max(geo.x, left), maxX);
   const y = Math.min(Math.max(geo.y, PAD_TOP), maxY);
   return { x, y, width, height };
+}
+
+/** The Command Deck must never restore smaller than a usable size — its tool
+ *  list clips below ~480×400 and becomes unclickable. Applied on hydrate and
+ *  on open/restore so a squeezed deck can't persist. */
+export function ensureDeckUsable(
+  geo: { x: number; y: number; width: number; height: number },
+  viewport: ViewportSize
+): { x: number; y: number; width: number; height: number } {
+  const left = PAD_X + spineWidthFor(viewport.vw);
+  const maxW = Math.max(MIN_W, viewport.vw - left - PAD_X);
+  const maxH = Math.max(MIN_H, viewport.vh - PAD_TOP - PAD_BOTTOM);
+  const width = Math.min(Math.max(geo.width, Math.min(480, maxW)), maxW);
+  const height = Math.min(Math.max(geo.height, Math.min(400, maxH)), maxH);
+  return { ...geo, width, height };
 }
 
 /** Axis-aligned overlap — used to decide when a native child webview must hide. */
@@ -529,6 +547,14 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
       if (existing) {
         get().focusPanel(existing.id);
         if (existing.minimized) get().restorePanel(existing.id);
+        // A squeezed deck (e.g. a persisted 280×180) is unusable — bump it.
+        if (type === "launcher") {
+          const vp = liveViewport();
+          const usable = ensureDeckUsable(existing, vp);
+          if (usable.width !== existing.width || usable.height !== existing.height) {
+            get().setPanelGeometry(existing.id, usable, vp);
+          }
+        }
         return;
       }
     }
@@ -691,7 +717,10 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
     panelCounter = 0;
     let maxZ = 9;
     const panels: PanelState[] = snapshot.panels.map((row) => {
-      const geo = clampPanelGeometry(row, vp);
+      const geo =
+        row.type === "launcher"
+          ? clampPanelGeometry(ensureDeckUsable(row, vp), vp)
+          : clampPanelGeometry(row, vp);
       const id = `panel-${++panelCounter}`;
       maxZ = Math.max(maxZ, row.zIndex);
       return {
@@ -727,15 +756,16 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
     //   [0] left-top  | [2] right-top
     //   [1] left-bot  | [3] right-bot
     const gap = 12;
-    const usableW = vp.vw - PAD_X * 2;
+    const left = PAD_X + spineWidthFor(vp.vw);
+    const usableW = vp.vw - left - PAD_X;
     const usableH = vp.vh - PAD_TOP - PAD_BOTTOM;
     const colW = Math.max(MIN_W, Math.floor((usableW - gap) / 2));
     const rowH = Math.max(MIN_H, Math.floor((usableH - gap) / 2));
     const slots = [
-      { x: PAD_X, y: PAD_TOP },
-      { x: PAD_X, y: PAD_TOP + rowH + gap },
-      { x: PAD_X + colW + gap, y: PAD_TOP },
-      { x: PAD_X + colW + gap, y: PAD_TOP + rowH + gap },
+      { x: left, y: PAD_TOP },
+      { x: left, y: PAD_TOP + rowH + gap },
+      { x: left + colW + gap, y: PAD_TOP },
+      { x: left + colW + gap, y: PAD_TOP + rowH + gap },
     ] as const;
 
     set((s) => {
@@ -780,10 +810,27 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
       const visible = s.panels
         .filter((p) => !p.minimized)
         .slice(0, MAX_VISIBLE_PANELS);
-      const rects = smartArrangeRects(visible.length, vp.vw, vp.vh);
-      const rectById = new Map(
-        visible.map((p, i) => [p.id, rects[i]] as const)
-      );
+      const launcher = visible.find((p) => p.type === "launcher");
+      let rectById: Map<string, { x: number; y: number; width: number; height: number }>;
+      if (launcher && visible.length > 1) {
+        // The Command Deck is a launcher hub — pin it at a usable left slot so
+        // launching tools never squeezes its tool list into unclickable rows.
+        const { deck, others } = smartArrangeRectsWithDeck(
+          visible.length,
+          vp.vw,
+          vp.vh
+        );
+        const othersList = visible.filter((p) => p.type !== "launcher");
+        rectById = new Map([
+          [launcher.id, deck],
+          ...othersList.map((p, i) => [p.id, others[i]] as const),
+        ]);
+      } else {
+        const rects = smartArrangeRects(visible.length, vp.vw, vp.vh);
+        rectById = new Map(
+          visible.map((p, i) => [p.id, rects[i]] as const)
+        );
+      }
       const panels = s.panels.map((p) => {
         const rect = rectById.get(p.id);
         if (!rect) return p;
@@ -849,12 +896,13 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
     }
 
     // Cascade Quartet members only (shared half-canvas staircase).
-    const usableW = vp.vw - PAD_X * 2;
+    const left = PAD_X + spineWidthFor(vp.vw);
+    const usableW = vp.vw - left - PAD_X;
     const usableH = vp.vh - PAD_TOP - PAD_BOTTOM;
     const cascadeW = Math.min(Math.max(Math.round(usableW * 0.52), MIN_W), usableW);
     const cascadeH = Math.min(Math.max(Math.round(usableH * 0.58), MIN_H), usableH);
     const step = 36;
-    const originX = PAD_X + 24;
+    const originX = left + 24;
     const originY = PAD_TOP + 16;
 
     set((s) => {
@@ -882,6 +930,21 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
         panels,
         nextZ,
         layoutEpoch: s.layoutEpoch + 1,
+      };
+    });
+
+    // Name the slots so the live title bar says WHICH slot is showing —
+    // four identical "Terminal" shells made switching look like a no-op.
+    // Only default titles are renamed; a custom/agent title is kept.
+    set((s) => {
+      const order = siphonMembers(s.panels).map((m) => m.id);
+      return {
+        panels: s.panels.map((p) => {
+          const slot = order.indexOf(p.id);
+          if (slot === -1) return p;
+          if (p.title !== defaultTitle.terminal && !/^Quartet \d$/.test(p.title)) return p;
+          return { ...p, title: `Quartet ${slot + 1}` };
+        }),
       };
     });
 
@@ -921,7 +984,8 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
   tilePanels2: (viewport) => {
     const vp = liveViewport(viewport);
     const gap = 12;
-    const usableW = vp.vw - PAD_X * 2;
+    const left = PAD_X + spineWidthFor(vp.vw);
+    const usableW = vp.vw - left - PAD_X;
     const usableH = vp.vh - PAD_TOP - PAD_BOTTOM;
     const colW = Math.max(MIN_W, Math.floor((usableW - gap) / 2));
 
@@ -941,7 +1005,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
           vis += 1;
           const geo = clampPanelGeometry(
             {
-              x: PAD_X + col * (colW + gap),
+              x: left + col * (colW + gap),
               y: PAD_TOP + row * (rowH + gap),
               width: colW,
               height: rowH,

@@ -152,14 +152,14 @@ export function RecipeManager() {
           value={name}
           onChange={(e) => setName(e.target.value)}
           placeholder="Recipe name"
-          className="w-full rounded-md bg-white/[0.06] px-2.5 py-1.5 text-[11px] text-[var(--fg)] placeholder:text-[var(--fg-faint)]/50 focus:outline-none focus:ring-1 focus:ring-amber-500/20"
+          className="w-full rounded-md bg-white/[0.06] px-2.5 py-1.5 text-[11px] text-[var(--fg)] placeholder:text-[var(--fg-faint)]/50 focus:outline-none focus:ring-1 focus:ring-peach-500/20"
           spellCheck={false}
         />
         <input
           value={toolIds}
           onChange={(e) => setToolIds(e.target.value)}
           placeholder="Tool ids (optional): b-claude, b-zai, c-…"
-          className="w-full rounded-md bg-white/[0.06] px-2.5 py-1.5 font-mono text-[11px] text-[var(--fg)] placeholder:text-[var(--fg-faint)]/50 focus:outline-none focus:ring-1 focus:ring-amber-500/20"
+          className="w-full rounded-md bg-white/[0.06] px-2.5 py-1.5 font-mono text-[11px] text-[var(--fg)] placeholder:text-[var(--fg-faint)]/50 focus:outline-none focus:ring-1 focus:ring-peach-500/20"
           spellCheck={false}
         />
         <label className="flex items-center gap-1.5 text-[11px] text-[var(--fg-muted)]">
@@ -167,14 +167,14 @@ export function RecipeManager() {
             type="checkbox"
             checked={saveLayout}
             onChange={(e) => setSaveLayout(e.target.checked)}
-            className="accent-amber-500"
+            className="accent-peach-500"
           />
           Save current layout with this recipe
         </label>
         <button
           onClick={() => void saveRecipe()}
           disabled={busy || !name.trim()}
-          className="rounded-md bg-amber-500/10 px-2.5 py-1.5 text-[11px] text-amber-400/80 transition-colors hover:bg-amber-500/20 disabled:opacity-30"
+          className="rounded-md bg-peach-500/10 px-2.5 py-1.5 text-[11px] text-peach-400/80 transition-colors hover:bg-peach-500/20 disabled:opacity-30"
         >
           Save recipe
         </button>
@@ -205,7 +205,7 @@ export function RecipeManager() {
                 <button
                   type="button"
                   onClick={() => void runRecipe(recipe)}
-                  className="min-w-0 flex-1 truncate text-left text-[11px] text-[var(--fg)] hover:text-amber-300"
+                  className="min-w-0 flex-1 truncate text-left text-[11px] text-[var(--fg)] hover:text-peach-300"
                   title="Run recipe"
                 >
                   {recipe.name}
@@ -220,7 +220,7 @@ export function RecipeManager() {
                   type="button"
                   onClick={() => void commitRename(recipe.id)}
                   disabled={busy || !renameVal.trim()}
-                  className="shrink-0 text-[10px] text-amber-400/80 disabled:opacity-30"
+                  className="shrink-0 text-[10px] text-peach-400/80 disabled:opacity-30"
                 >
                   OK
                 </button>

@@ -51,7 +51,7 @@ export class ErrorBoundary extends Component<Props, State> {
             : "flex h-full w-full flex-col items-center justify-center gap-3 p-6 text-center"
         }
       >
-        <AlertTriangle size={isRoot ? 20 : 16} className="text-amber-400/70" />
+        <AlertTriangle size={isRoot ? 20 : 16} className="text-peach-400/70" />
         <div className="text-[12px] text-[var(--fg)]">
           {this.props.label ?? "This panel"} stopped working
         </div>

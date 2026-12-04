@@ -23,8 +23,8 @@ const POLL_MS = 15_000;
 
 const KIND_STYLE: Record<string, string> = {
   event: "text-[var(--fg-muted)]",
-  change: "text-amber-400/80",
-  attention: "text-indigo-400/90",
+  change: "text-peach-400/80",
+  attention: "text-lavender-400/90",
   alert: "text-red-400/90",
   report: "text-emerald-400/80",
 };
@@ -252,7 +252,7 @@ function AminaTab() {
                   score?.vram_state === "full"
                     ? "text-red-400/90"
                     : score?.vram_state === "tight"
-                      ? "text-amber-400/90"
+                      ? "text-peach-400/90"
                       : "text-[var(--fg)]"
                 }`}
               >
@@ -265,7 +265,7 @@ function AminaTab() {
                   score?.vram_state === "full"
                     ? "bg-red-400/80"
                     : score?.vram_state === "tight"
-                      ? "bg-amber-400/80"
+                      ? "bg-peach-400/80"
                       : "bg-emerald-400/70"
                 }`}
                 style={{ width: `${Math.min(100, score?.vram_pct ?? 0)}%` }}
@@ -277,7 +277,7 @@ function AminaTab() {
                 : "no model engines — the card is yours alone"}
             </p>
             {score?.brain_signal_stale && (
-              <p className="mt-0.5 text-[10px] text-amber-400/80">
+              <p className="mt-0.5 text-[10px] text-peach-400/80">
                 Brain line above is stale — nothing is actually loaded on the card.
               </p>
             )}
@@ -318,7 +318,7 @@ function AminaTab() {
           <button
             onClick={sendNote}
             disabled={!draft.trim() || sending}
-            className="ml-auto flex items-center gap-1 rounded-md bg-indigo-500/10 px-3 py-1 text-[11px] text-indigo-400/80 transition-colors hover:bg-indigo-500/20 disabled:opacity-30"
+            className="ml-auto flex items-center gap-1 rounded-md bg-peach-500/10 px-3 py-1 text-[11px] text-peach-400/80 transition-colors hover:bg-peach-500/20 disabled:opacity-30"
           >
             <Send size={10} /> {sending ? "sending..." : "Send"}
           </button>
@@ -346,7 +346,7 @@ function AminaTab() {
 
 const STATUS_DOT: Record<string, string> = {
   Active: "bg-emerald-400",
-  Inactive: "bg-amber-400",
+  Inactive: "bg-peach-400",
   Archived: "bg-zinc-500",
 };
 
@@ -439,7 +439,7 @@ function PortfolioTab() {
                 {age !== null && (
                   <>
                     <span>·</span>
-                    <span className={stale ? "text-amber-400/80" : ""}>
+                    <span className={stale ? "text-peach-400/80" : ""}>
                       {age === 0 ? "today" : age === 1 ? "yesterday" : `${age}d ago`}
                     </span>
                   </>

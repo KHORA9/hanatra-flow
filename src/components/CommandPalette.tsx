@@ -92,6 +92,7 @@ import { useWorkspaceStore } from "@/stores/workspace-store";
 import { open } from "@tauri-apps/plugin-dialog";
 import { invoke } from "@tauri-apps/api/core";
 import { Terminal, MessageSquare, Globe, BookOpen, Search, Zap, Eye, Settings, Rocket, LayoutGrid, Columns2, Maximize2, Minimize2, PanelTopClose, XCircle, Aperture, Clapperboard, Magnet, Pin, Film, VolumeX, Layers, Folder, RefreshCw, Radar } from "lucide-react";
+import { jumpToNextAlert } from "@/stores/radar-store";
 
 interface Command {
   id: string;
@@ -126,7 +127,7 @@ const PaletteRow = memo(function PaletteRow({
         selected ? "bg-peach-400/10 glow-soft" : ""
       }`}
     >
-      <span className={selected ? "text-amber-400/80" : "text-[var(--fg-faint)]"}>
+      <span className={selected ? "text-peach-400/80" : "text-[var(--fg-faint)]"}>
         {cmd.icon}
       </span>
       <span className={`flex-1 text-[12px] ${selected ? "text-[var(--fg)]" : "text-[var(--fg-muted)]"}`}>
@@ -651,6 +652,14 @@ export function CommandPalette({ restored = false }: { restored?: boolean }) {
     },
     { id: "focus", label: "Focus Mode", hint: "Ctrl+Shift+F", icon: <Eye size={14} />, action: () => toggleFocusMode(), keywords: "focus zen calm hide" },
     { id: "theater", label: "Ambient Theater", hint: "Ctrl+Shift+T", icon: <Aperture size={14} />, action: () => toggleTheaterMode(), keywords: "theater ambient spotlight dim cinema" },
+    {
+      id: "radar-jump",
+      label: "Jump to agent that needs you",
+      hint: "Ctrl+Shift+J",
+      icon: <Radar size={14} />,
+      action: () => { jumpToNextAlert(); },
+      keywords: "radar agent needs attention waiting error finished alert jump",
+    },
     {
       id: "stage-mode",
       label: "Cinematic",
