@@ -125,7 +125,7 @@ function Checked({ slide }: { slide: Slide }) {
   const { state, by, note } = slide.checked;
   if (state === "yes") return <><strong>Yes,</strong> by {by}.{note && ` ${note}`}</>;
   if (state === "partly") return <><strong>Partly.</strong> {note}</>;
-  return <><strong>No.</strong> {note ?? "No independent check on record."}</>;
+  return <><strong>No.</strong> {note ?? "Only the agent itself has vouched for it."}</>;
 }
 
 function DoneBody({ slide }: { slide: Slide }) {
