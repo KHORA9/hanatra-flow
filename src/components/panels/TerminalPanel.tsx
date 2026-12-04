@@ -105,6 +105,8 @@ export function TerminalPanelContent({
   const ghostBytesRef = useRef(0);
   /** Set by the socket effect: emits pending + ghost backlog in order. */
   const drainGhostRef = useRef<(() => void) | null>(null);
+  /** Set by the socket effect: writes what waits for the next frame. */
+  const flushRef = useRef<(() => void) | null>(null);
   /** Cap the replayed backlog to ~64KB (a few terminal screens) — drop the rest. */
   const MAX_GHOST_BUFFER_BYTES = 64 * 1024;
   /** Coalescer cap: rAF is throttled in hidden tabs — bound the pending write. */
@@ -144,6 +146,19 @@ export function TerminalPanelContent({
     const radar = panelId
       ? new RadarTracker((state, detail) => {
           useRadarStore.getState().report(panelId, state, detail, seenRef.current);
+        }, undefined, (then) => {
+          // A ghost's backlog and a frame still waiting to paint belong on it too.
+          drainGhostRef.current?.();
+          flushRef.current?.();
+          term.write("", () => {
+            if (disposed) return;
+            const buf = term.buffer.active;
+            then(
+              Array.from({ length: term.rows }, (_, y) =>
+                buf.getLine(buf.baseY + y)?.translateToString(true) ?? ""
+              )
+            );
+          });
         })
       : null;
     let resizeObserver: ResizeObserver | null = null;
@@ -201,6 +216,7 @@ export function TerminalPanelContent({
       const params = new URLSearchParams();
       if (cmd) params.set("cmd", cmd);
       if (cwd) params.set("cwd", cwd);
+      if (panelId) params.set("panel", panelId);
       const rest = params.toString();
       const qs = rest ? `${tokenQs}&${rest}` : tokenQs;
       const socket = new WebSocket(`${await wsBase()}/terminal?${qs}`);
@@ -299,6 +315,7 @@ export function TerminalPanelContent({
           term.write(text);
         }
       };
+      flushRef.current = flushWrite;
       const scheduleWrite = (text: string) => {
         if (pendingWrite.length + text.length > MAX_PENDING_WRITE_BYTES) {
           flushWrite();
@@ -371,6 +388,7 @@ export function TerminalPanelContent({
       if (writeRaf) window.cancelAnimationFrame(writeRaf);
       if (writeTimer) clearTimeout(writeTimer);
       drainGhostRef.current = null;
+      flushRef.current = null;
       radar?.dispose();
       if (panelId) useRadarStore.getState().remove(panelId);
       resizeObserver?.disconnect();

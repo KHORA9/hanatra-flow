@@ -72,6 +72,8 @@ interface WorkspaceState {
   focusMode: boolean;
   commandPaletteOpen: boolean;
   glanceMode: boolean;
+  /** Session-only: agents are presenting on the full-screen stage. */
+  boardroomOpen: boolean;
   /** Session-only: spotlight active panel, dim other visible shells. */
   theaterMode: boolean;
   /** Session-only: CSS island scale + forced theater. */
@@ -498,6 +500,7 @@ export function __resetWorkspaceStoreForTests(): void {
     focusMode: false,
     commandPaletteOpen: false,
     glanceMode: false,
+    boardroomOpen: false,
     theaterMode: false,
     stageMode: false,
     stageTheaterPrior: null,
@@ -523,6 +526,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
   focusMode: false,
   commandPaletteOpen: false,
   glanceMode: false,
+  boardroomOpen: false,
   theaterMode: false,
   stageMode: false,
   stageTheaterPrior: null,

@@ -94,6 +94,17 @@ const TITLE = /\x1b\][02];([^\x07\x1b]*)(?:\x07|\x1b\\)/g;
  *  (Claude Code ◐◑, others braille) and drop it when they stop. */
 const BUSY_TITLE = /^\s*[\u25d0-\u25d3\u2800-\u28ff]/;
 
+/** Claude Code at rest: finished, or waiting at a question. */
+const REST_TITLE = /^\s*\u2733/;
+const MENU_CURSOR = /^\s*[❯›>▸]\s*\d+[.)]\s+\S/;
+const MENU_HINT = /\besc to cancel\b|\benter to (?:confirm|select|submit|continue)\b/i;
+
+/** An open choice menu on a rendered screen: the cursor line, with its key hint below. */
+function openMenu(lines: string[]): string | undefined {
+  const at = lines.map((l) => MENU_CURSOR.test(l)).lastIndexOf(true);
+  return at >= 0 && lines.slice(at).some((l) => MENU_HINT.test(l)) ? lines[at] : undefined;
+}
+
 /** `D:\HANATRA>` — the Flow shell prompt (`prompt $P$G`). */
 const SHELL_PROMPT = /^[A-Za-z]:\\[^>\n]*>\s*$/;
 
@@ -122,7 +133,11 @@ function clip(line: string): string {
  * Priority: needs-you > error > finished shell command > quiet.
  */
 export function classifyTail(rawTail: string, runMs: number): Verdict {
-  const lines = lastLines(stripAnsi(rawTail), VERDICT_LINES);
+  return classifyLines(stripAnsi(rawTail), runMs);
+}
+
+function classifyLines(text: string, runMs: number): Verdict {
+  const lines = lastLines(text, VERDICT_LINES);
   if (lines.length === 0) return { state: "quiet", detail: "" };
   const block = lines.join("\n");
   const last = lines[lines.length - 1];
@@ -151,6 +166,9 @@ export function classifyTail(rawTail: string, runMs: number): Verdict {
   }
   return { state: "quiet", detail: "" };
 }
+
+/** Hands over the rendered terminal screen, once everything received is on it. */
+export type ReadScreen = (then: (lines: string[]) => void) => void;
 
 export type RadarEmit = (state: RadarState, detail: string) => void;
 
@@ -184,18 +202,25 @@ export class RadarTracker {
 
   constructor(
     private readonly emit: RadarEmit,
-    private readonly clock: TrackerClock = realClock
+    private readonly clock: TrackerClock = realClock,
+    /**
+     * Claude Code repaints only the characters that changed, so its raw stream
+     * does not spell out what is on screen. With a screen, that is judged instead.
+     */
+    private readonly screen?: ReadScreen
   ) {}
 
   feed(text: string): void {
     if (this.closed || !text) return;
     const now = this.clock.now();
-    if (this.state !== "working") {
+    this.tail += text;
+    if (text.includes("\x1b]") || text.includes("\x07")) this.readTitles();
+    // At rest Claude Code still blinks and redraws; that is not work.
+    if (this.state !== "working" && !this.atRest()) {
       this.burstStart = now;
       this.set("working", "");
     }
     this.lastOutput = now;
-    this.tail += text;
     if (this.tail.length > TAIL_BYTES * 2) {
       // The final title may sit in the part about to be dropped.
       this.readTitles();
@@ -221,6 +246,10 @@ export class RadarTracker {
     return { state: this.state, detail: this.detail };
   }
 
+  private atRest(): boolean {
+    return this.screen !== undefined && REST_TITLE.test(this.title);
+  }
+
   private arm(ms: number): void {
     this.timer = this.clock.setTimeout(() => this.onTimer(), ms);
   }
@@ -234,13 +263,29 @@ export class RadarTracker {
     this.timer = null;
     if (this.closed) return;
     this.readTitles();
+    if (this.atRest()) {
+      this.screen?.((lines) => {
+        // Started again, or closed, while the screen was being read.
+        if (this.closed || !this.atRest()) return;
+        // Claude Code was left and the shell is back: its old title means nothing now.
+        if (SHELL_PROMPT.test(lastLines(lines.join("\n"), 1)[0]?.trim() ?? "")) this.title = "";
+        const menu = openMenu(lines);
+        this.settle(
+          menu ? { state: "needs-you", detail: clip(menu) } : classifyLines(lines.join("\n"), 0)
+        );
+      });
+      return;
+    }
     const silentFor = this.clock.now() - this.lastOutput;
     if (silentFor < QUIET_MS) {
       // Output kept flowing — re-check when the quiet window could end.
       this.arm(QUIET_MS - silentFor);
       return;
     }
-    let verdict = classifyTail(this.tail.slice(-TAIL_BYTES), this.lastOutput - this.burstStart);
+    this.settle(classifyTail(this.tail.slice(-TAIL_BYTES), this.lastOutput - this.burstStart));
+  }
+
+  private settle(verdict: Verdict): void {
     if (this.agentRan && !BUSY_TITLE.test(this.title)) {
       // The agent stopped and is back at its own input box (no shell prompt).
       if (verdict.state === "quiet") {

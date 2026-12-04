@@ -63,7 +63,7 @@ export function WebviewPanelContent({ url, panelId }: { url?: string; panelId: s
     return computeWebviewSurface({
       panel: p,
       panels: s.panels,
-      glanceMode: s.glanceMode,
+      glanceMode: s.glanceMode || s.boardroomOpen,
       commandPaletteOpen: s.commandPaletteOpen,
       theaterMode: s.theaterMode,
       activePanelId: s.activePanelId,
@@ -83,7 +83,7 @@ export function WebviewPanelContent({ url, panelId }: { url?: string; panelId: s
     const surf = computeWebviewSurface({
       panel: p,
       panels: s.panels,
-      glanceMode: s.glanceMode,
+      glanceMode: s.glanceMode || s.boardroomOpen,
       commandPaletteOpen: s.commandPaletteOpen,
       theaterMode: s.theaterMode,
       activePanelId: s.activePanelId,

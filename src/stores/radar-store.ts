@@ -120,6 +120,18 @@ export function alertVerb(state: RadarState): string {
   }
 }
 
+/** Show one panel and clear its alert. False when it is gone. */
+export function bringForward(panelId: string): boolean {
+  const ws = useWorkspaceStore.getState();
+  const panel = ws.panels.find((p) => p.id === panelId);
+  if (!panel) return false;
+  if (panel.minimized) ws.restorePanel(panel.id);
+  if (isSiphonMember(panel)) ws.siphonTo(panel.id);
+  else ws.focusPanel(panel.id);
+  useRadarStore.getState().acknowledge(panel.id);
+  return true;
+}
+
 /**
  * Bring the most urgent flagged terminal to the front (Ctrl+J).
  * Quartet members are siphoned live; minimised panels are restored.
@@ -128,17 +140,9 @@ export function alertVerb(state: RadarState): string {
 export function jumpToNextAlert(): boolean {
   const alert = pendingAlerts(useRadarStore.getState().entries)[0];
   if (!alert) return false;
-  const ws = useWorkspaceStore.getState();
-  const panel = ws.panels.find((p) => p.id === alert.panelId);
-  if (!panel) {
-    useRadarStore.getState().remove(alert.panelId);
-    return jumpToNextAlert();
-  }
-  if (panel.minimized) ws.restorePanel(panel.id);
-  if (isSiphonMember(panel)) ws.siphonTo(panel.id);
-  else ws.focusPanel(panel.id);
-  useRadarStore.getState().acknowledge(panel.id);
-  return true;
+  if (bringForward(alert.panelId)) return true;
+  useRadarStore.getState().remove(alert.panelId);
+  return jumpToNextAlert();
 }
 
 // CDP / Playwright smokes read radar state through the same module instance.

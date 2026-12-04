@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod boardroom;
 mod foreground;
 mod db;
 mod media;
@@ -153,6 +154,10 @@ async fn main() {
             webview::cmd_which,
             media::cmd_allow_media_file,
             media::cmd_list_media_dir,
+            boardroom::cmd_boardroom_list,
+            boardroom::cmd_boardroom_answer,
+            boardroom::cmd_boardroom_undo,
+            boardroom::cmd_boardroom_picture,
         ])
         .run(tauri::generate_context!());
     if let Err(e) = result {

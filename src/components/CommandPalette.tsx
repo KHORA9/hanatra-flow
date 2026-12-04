@@ -91,7 +91,8 @@ import { rankByScore, scoreCommand } from "@/lib/fuzzy-match";
 import { useWorkspaceStore } from "@/stores/workspace-store";
 import { open } from "@tauri-apps/plugin-dialog";
 import { invoke } from "@tauri-apps/api/core";
-import { Terminal, MessageSquare, Globe, BookOpen, Search, Zap, Eye, Settings, Rocket, LayoutGrid, Columns2, Maximize2, Minimize2, PanelTopClose, XCircle, Aperture, Clapperboard, Magnet, Pin, Film, VolumeX, Layers, Folder, RefreshCw, Radar } from "lucide-react";
+import { Terminal, MessageSquare, Globe, BookOpen, Search, Zap, Eye, Settings, Rocket, LayoutGrid, Columns2, Maximize2, Minimize2, PanelTopClose, XCircle, Aperture, Clapperboard, Magnet, Pin, Film, VolumeX, Layers, Folder, RefreshCw, Radar, Presentation } from "lucide-react";
+import { useBoardroomStore } from "@/stores/boardroom-store";
 import { jumpToNextAlert } from "@/stores/radar-store";
 
 interface Command {
@@ -652,6 +653,14 @@ export function CommandPalette({ restored = false }: { restored?: boolean }) {
     },
     { id: "focus", label: "Focus Mode", hint: "Ctrl+Shift+F", icon: <Eye size={14} />, action: () => toggleFocusMode(), keywords: "focus zen calm hide" },
     { id: "theater", label: "Ambient Theater", hint: "Ctrl+Shift+T", icon: <Aperture size={14} />, action: () => toggleTheaterMode(), keywords: "theater ambient spotlight dim cinema" },
+    {
+      id: "boardroom",
+      label: "Open the Boardroom",
+      hint: "Work to judge and earlier answers",
+      icon: <Presentation size={14} />,
+      action: () => { useBoardroomStore.getState().open(); },
+      keywords: "boardroom present slides answers judge decide review agents",
+    },
     {
       id: "radar-jump",
       label: "Jump to agent that needs you",

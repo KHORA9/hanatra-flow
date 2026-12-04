@@ -1,3 +1,5 @@
+import { Terminal } from "@xterm/xterm";
+import recordedMenu from "./fixtures/claude-permission-menu.json";
 import { describe, it, expect } from "vitest";
 import {
   classifyTail,
@@ -175,6 +177,70 @@ describe("RadarTracker", () => {
     t.feed(title("\u25d0 Task") + "thinking");
     clock.advance(QUIET_MS * 3);
     expect(events.map((e) => e[0])).not.toContain("done");
+  });
+
+  it("finds the permission menu in a recorded Claude Code 2.1.337 session", async () => {
+    const term = new Terminal({ cols: 48, rows: 27, allowProposedApi: true });
+    const written = () => new Promise<void>((done) => term.write("", done));
+    const screen = () =>
+      Array.from({ length: term.rows }, (_, y) =>
+        term.buffer.active.getLine(term.buffer.active.baseY + y)?.translateToString(true) ?? ""
+      );
+    const clock = fakeClock();
+    const events: string[] = [];
+    let asked: ((lines: string[]) => void) | null = null;
+    const t = new RadarTracker((s, d) => events.push(`${s} ${d}`.trim()), clock, (then) => { asked = then; });
+    const dec = new TextDecoder();
+    const settle = async () => {
+      if (!asked) return;
+      const then = asked;
+      asked = null;
+      await written();
+      then(screen());
+    };
+    let now = 0;
+    for (const [at, bytes] of recordedMenu as [number, string][]) {
+      clock.advance(at - now);
+      now = at;
+      await settle();
+      const text = dec.decode(Uint8Array.from(bytes, (c) => c.charCodeAt(0)), { stream: true });
+      term.write(text);
+      t.feed(text);
+    }
+    clock.advance(QUIET_MS * 2);
+    await settle();
+    expect(events[events.length - 1]).toBe("needs-you ❯ 1. Yes");
+    expect(events).not.toContainEqual(expect.stringMatching(/^done/));
+
+    // Answered: it works again, then comes to rest without a menu.
+    t.feed(title("◐ Task"));
+    expect(events[events.length - 1]).toBe("working");
+    term.write("\x1b[2J\x1b[HAll set.");
+    t.feed(title("✳ Task") + "\x1b[2J\x1b[HAll set.");
+    clock.advance(QUIET_MS + 1);
+    await settle();
+    expect(events[events.length - 1]).toBe("done Task");
+    term.dispose();
+  });
+
+  it("notices shell work again after Claude Code was left without a new title", () => {
+    const clock = fakeClock();
+    const events: string[] = [];
+    let lines = ["❯", "? for shortcuts"];
+    const t = new RadarTracker((s) => events.push(s), clock, (then) => then(lines));
+    t.feed(title("✳ Claude Code"));
+    clock.advance(QUIET_MS + 1);
+    lines = ["Bye", "D:\\HANATRA>", ""];
+    t.feed("Bye\r\nD:\\HANATRA>");
+    clock.advance(QUIET_MS + 1);
+    events.length = 0;
+    for (let i = 0; i < 10; i++) {
+      t.feed(`building ${i}\r\n`);
+      clock.advance(500);
+    }
+    t.feed("D:\\HANATRA>");
+    clock.advance(QUIET_MS + 1);
+    expect(events).toEqual(["working", "done"]);
   });
 
   it("does not judge while output keeps streaming", () => {

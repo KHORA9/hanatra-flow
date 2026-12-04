@@ -20,6 +20,8 @@ import { HelpOverlay } from "@/components/HelpOverlay";
 import { RadarDot } from "@/components/RadarDot";
 import { jumpToNextAlert } from "@/stores/radar-store";
 import { watchRadarAttention } from "@/lib/radar-attention";
+import { Boardroom } from "@/components/Boardroom";
+import { watchBoardroom } from "@/stores/boardroom-store";
 import { AnimatePresence, motion } from "framer-motion";
 import { Terminal, MessageSquare, Globe, BookOpen, Settings, Rocket, Radar } from "lucide-react";
 import { getMotionPresets, prefersReducedMotion } from "@/lib/motion";
@@ -75,6 +77,7 @@ export default function App() {
   const focusMode = useWorkspaceStore((s) => s.focusMode);
   const commandPaletteOpen = useWorkspaceStore((s) => s.commandPaletteOpen);
   const glanceMode = useWorkspaceStore((s) => s.glanceMode);
+  const boardroomOpen = useWorkspaceStore((s) => s.boardroomOpen);
   const theaterMode = useWorkspaceStore((s) => s.theaterMode);
   const atmosphere = useWorkspaceStore((s) => s.atmosphere);
   const presenceState = useWorkspaceStore((s) => s.presenceState);
@@ -108,6 +111,7 @@ export default function App() {
   // Phase 4: persist + restore window geometry (size/position).
   useEffect(() => persistWindowGeometry(), []);
   useEffect(() => watchRadarAttention(), []);
+  useEffect(() => watchBoardroom(), []);
 
   // SOVEREIGN director — body[data-state] drives every calm/breathe rule.
   useEffect(() => {
@@ -165,6 +169,8 @@ export default function App() {
     const handleKeyDown = (e: KeyboardEvent) => {
       const mod = e.ctrlKey || e.metaKey;
       const s = useWorkspaceStore.getState();
+      // The Boardroom handles its own keys; nothing behind it may move.
+      if (s.boardroomOpen) return;
 
       if (mod && e.key === "/") {
         e.preventDefault();
@@ -299,6 +305,10 @@ export default function App() {
 
       <AnimatePresence>
         {glanceMode && <GlanceMode />}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {boardroomOpen && <Boardroom />}
       </AnimatePresence>
 
       <AnimatePresence>

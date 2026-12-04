@@ -61,6 +61,7 @@ function FloatingPanelImpl({ panel }: { panel: PanelState }) {
   const stageMode = useWorkspaceStore((s) => s.stageMode);
   const theaterMode = useWorkspaceStore((s) => s.theaterMode);
   const isActive = useWorkspaceStore((s) => s.activePanelId === panel.id);
+  const boardroomOpen = useWorkspaceStore((s) => s.boardroomOpen);
   // Boolean selectors — sibling geometry that doesn't change siphon/veil state
   // must not re-render this shell (no `s.panels` array subscription).
   const siphonGhost = useWorkspaceStore((s) => {
@@ -80,6 +81,7 @@ function FloatingPanelImpl({ panel }: { panel: PanelState }) {
       !p.minimized &&
       !isPanelObscuredByHigher(p, s.panels) &&
       !s.glanceMode &&
+      !s.boardroomOpen &&
       !s.commandPaletteOpen &&
       !isTheaterDuckingEmbed(s.theaterMode, p.id, s.activePanelId) &&
       !cinemaVeilDucksEmbed(s.atmosphere, s.activePanelId === p.id);
@@ -492,7 +494,7 @@ function FloatingPanelImpl({ panel }: { panel: PanelState }) {
           <TerminalPanelContent
             cmd={panel.meta?.cmd}
             panelId={panel.id}
-            seen={isActive && !siphonGhost && !panel.minimized}
+            seen={isActive && !siphonGhost && !panel.minimized && !boardroomOpen}
             ghosted={siphonGhost}
             // Fallback-live (focus outside Quartet) stays painted but must not
             // autofocus / eat keys — only the workspace-active member is live input.

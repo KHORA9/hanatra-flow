@@ -54,10 +54,20 @@ pub async fn ws_terminal(
 
     let launch = params.get("cmd").filter(|c| !c.is_empty()).cloned();
     let cwd = params.get("cwd").filter(|c| !c.is_empty()).cloned();
-    ws.on_upgrade(move |socket| handle_terminal_socket(socket, launch, cwd))
+    // Tells a slide handed in from this terminal which panel it came from.
+    let panel = params
+        .get("panel")
+        .filter(|p| !p.is_empty() && p.len() <= 64 && p.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-'))
+        .cloned();
+    ws.on_upgrade(move |socket| handle_terminal_socket(socket, launch, cwd, panel))
 }
 
-async fn handle_terminal_socket(socket: WebSocket, launch: Option<String>, cwd: Option<String>) {
+async fn handle_terminal_socket(
+    socket: WebSocket,
+    launch: Option<String>,
+    cwd: Option<String>,
+    panel: Option<String>,
+) {
     // Quartet cap: acquire before doing any work. When 4 PTYs are live, further
     // sessions wait rather than spawn unbounded shells.
     let _permit = match pty_semaphore().acquire_owned().await {
@@ -104,6 +114,9 @@ async fn handle_terminal_socket(socket: WebSocket, launch: Option<String>, cwd: 
     if let Some(dir) = &cwd {
         cmd.cwd(dir);
     };
+    if let Some(id) = &panel {
+        cmd.env("FLOW_PANEL", id);
+    }
 
     let child = match pair.slave.spawn_command(cmd) {
         Ok(child) => child,

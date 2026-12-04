@@ -4,6 +4,8 @@ import { useRadarStore, pendingAlerts, alertVerb, jumpToNextAlert } from "@/stor
 import { useWorkspaceStore } from "@/stores/workspace-store";
 import { RADAR_COLOR } from "@/components/RadarDot";
 import type { RadarState } from "@/lib/agent-radar";
+import { waitingSlides } from "@/lib/boardroom";
+import { unpreparedAlerts, useBoardroomStore } from "@/stores/boardroom-store";
 
 const FALLBACK_LINES = [
   "The room is warm, the builds are green.",
@@ -73,6 +75,12 @@ export function PresenceCapsule() {
   const alertCount = Number(alertCountRaw);
   const alertColor = RADAR_COLOR[alertState];
 
+  // Prepared slides outrank raw alerts: the whole queue is one visit.
+  const slides = useBoardroomStore((s) => s.slides);
+  const waiting = waitingSlides(slides);
+  const extra = useRadarStore((s) => (waiting.length ? unpreparedAlerts(slides, s.entries).length : 0));
+  const ready = waiting.length + extra;
+
   // Pull real voice material from the narrator when it's up.
   useEffect(() => {
     let cancelled = false;
@@ -136,6 +144,40 @@ export function PresenceCapsule() {
       cancelAnimationFrame(raf);
     };
   }, []);
+
+  if (waiting.length > 0) {
+    const open = () => useBoardroomStore.getState().open();
+    const one = waiting[0];
+    return (
+      <div
+        ref={capsuleRef}
+        className="capsule capsule-alert"
+        aria-live="assertive"
+        role="button"
+        tabIndex={0}
+        title="Open the Boardroom"
+        onClick={open}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") open();
+        }}
+        style={{ cursor: "pointer", borderColor: "var(--peach)" }}
+        data-boardroom-ready={ready}
+      >
+        <div className="cnode" aria-hidden>
+          <div className="nring" />
+          <div className="nheart" />
+        </div>
+        <div className="cinfo">
+          <span className="cwho">AMINA · BOARDROOM</span>
+          <span className="csay">
+            {ready > 1
+              ? `${ready} ready to present`
+              : `${one.project} ${one.kind === "decision" ? "needs your decision" : "is ready to present"}`}
+          </span>
+        </div>
+      </div>
+    );
+  }
 
   if (alertSig) {
     const more = alertCount > 1 ? ` · +${alertCount - 1} more` : "";
