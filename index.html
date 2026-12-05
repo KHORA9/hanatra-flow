@@ -34,6 +34,10 @@ h1 em { font-style: normal; background: linear-gradient(135deg, #ffd9bd, #ff9e6d
 .btn { display: inline-flex; align-items: center; min-height: 50px; padding: 0 30px; border-radius: 99px; background: var(--peach); color: #16040e; font-weight: 600; text-decoration: none; transition: background 0.2s; }
 .btn:hover { background: #ffd7ba; }
 .note { font-size: 15px; color: var(--lav-mut); }
+.note b { color: var(--lav); font-weight: 500; }
+.ctas { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
+.ghost { display: inline-flex; align-items: center; min-height: 50px; padding: 0 26px; border-radius: 99px; border: 1px solid rgba(199, 184, 232, 0.32); color: var(--ink); text-decoration: none; }
+.ghost:hover { border-color: var(--peach); }
 figure { margin: 0; }
 .shot { border-radius: 14px; overflow: hidden; border: 1px solid var(--edge); box-shadow: 0 40px 120px rgba(0, 0, 0, 0.65), 0 0 80px rgba(110, 24, 54, 0.35); }
 .shot img { display: block; width: 100%; height: auto; }
@@ -67,8 +71,8 @@ footer .btn { margin-left: auto; }
   <div class="hero">
     <h1>Your agents present. <em>You decide.</em></h1>
     <p class="lede">A desktop workspace for directing AI coding agents. When one finishes, it steps up and shows you the result. You answer with one click, and it carries on.</p>
-    <a class="btn" href="https://github.com/KHORA9/hanatra-flow">See the code</a>
-    <p class="note">Free and open source, for Windows. Not packaged for download yet.</p>
+    <div class="ctas"><a class="btn" href="https://github.com/KHORA9/hanatra-flow/releases/latest/download/HANATRA-Flow-Setup.exe">Download for Windows</a><a class="ghost" href="https://github.com/KHORA9/hanatra-flow">See the code</a></div>
+    <p class="note">Free. Windows 10 and 11. It keeps itself up to date.<br>Windows may say it "protected your PC": click <b>More info</b>, then <b>Run anyway</b>.</p>
   </div>
   <figure class="shot hero-shot"><img src="img/opening.jpg" alt="The Boardroom's opening slide: one card per project saying what happened and what is next" width="2200" height="919"></figure>
 
@@ -111,7 +115,7 @@ footer .btn { margin-left: auto; }
 
   <footer>
     <span>HANATRA Flow · built with Tauri and React · runs on your own computer</span>
-    <a class="btn" href="https://github.com/KHORA9/hanatra-flow">See the code</a>
+    <a class="btn" href="https://github.com/KHORA9/hanatra-flow/releases/latest/download/HANATRA-Flow-Setup.exe">Download for Windows</a>
   </footer>
 </div>
 </body>
