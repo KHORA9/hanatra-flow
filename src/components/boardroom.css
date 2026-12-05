@@ -80,6 +80,18 @@
 .br-recap td:first-child { color: var(--lav-mut); }
 .br-recap small { display: block; color: var(--lav-mut); font-size: 0.8em; }
 
+.br-bar h2 { font-size: clamp(22px, 1.9vw, 40px); }
+.br-last { flex: 1; min-height: 0; display: grid; gap: 1.4vw; }
+.br-proj { display: flex; flex-direction: column; min-height: 0; border-radius: 12px; overflow: hidden; border: 1px solid var(--edge); background: rgba(21, 6, 19, 0.82); }
+.br-proj .p { position: relative; flex: 1 1 0; min-height: 0; overflow: hidden; background: radial-gradient(120% 100% at 30% 0%, var(--burgundy), rgba(21, 6, 19, 0.9) 70%); }
+.br-proj .t { flex: 0 0 auto; padding: 1.4vh 20px 1.2vh; display: grid; gap: 0.5vh; font-size: clamp(14px, 1vw, 21px); line-height: 1.4; }
+.br-proj .t > span { overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.br-proj b { font-family: var(--font-display); font-size: clamp(16px, 1.2vw, 25px); letter-spacing: 0.04em; }
+.br-proj .nx { color: var(--lav); }
+.br-proj .nx span { color: var(--lav-mut); }
+.br-proj button { justify-self: start; color: var(--peach); padding: 6px 0; }
+.br-proj button:hover { color: var(--ink); }
+
 @property --x { syntax: "<percentage>"; initial-value: 100%; inherits: true; }
 .br-ba { cursor: ew-resize; touch-action: none; }
 .br-ba.auto { transition: --x 2.8s cubic-bezier(0.6, 0, 0.2, 1) 1.4s; }

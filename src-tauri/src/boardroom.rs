@@ -163,6 +163,21 @@ fn picture(root: &Path, id: &str, name: &str) -> Result<Vec<u8>, String> {
     fs::read(path).map_err(|e| e.to_string())
 }
 
+/// The current projects with their folders, for the opening slide.
+fn projects(root: &Path) -> Vec<Value> {
+    let list = read_json(&root.join("projects.json")).and_then(|v| v.as_array().cloned()).unwrap_or_default();
+    list.into_iter()
+        .filter(|p| p["name"].is_string() && p["folder"].is_string())
+        .take(MAX_PROJECTS)
+        .map(|p| json!({ "name": p["name"], "folder": p["folder"] }))
+        .collect()
+}
+
+#[tauri::command]
+pub async fn cmd_boardroom_projects() -> Vec<Value> {
+    projects(&root())
+}
+
 #[tauri::command]
 pub async fn cmd_boardroom_list() -> Vec<Value> {
     list(&root())
@@ -230,6 +245,19 @@ mod tests {
         assert!(answer(&root, id, Verdict::Choose, "Not on the slide").is_err());
         assert!(answer(&root, id, Verdict::Rework, "  ").is_err());
         answer(&root, id, Verdict::Choose, "Black Wells").unwrap();
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn projects_come_with_their_folders_three_at_most() {
+        let (root, _) = room("done");
+        fs::write(
+            root.join("projects.json"),
+            r#"[{"name":"A","folder":"D:/a"},{"name":"B"},{"name":"C","folder":"D:/c"},{"name":"D","folder":"D:/d"},{"name":"E","folder":"D:/e"}]"#,
+        )
+        .unwrap();
+        let names: Vec<_> = projects(&root).iter().map(|p| p["name"].as_str().unwrap().to_owned()).collect();
+        assert_eq!(names, ["A", "C", "D"]);
         fs::remove_dir_all(root).unwrap();
     }
 

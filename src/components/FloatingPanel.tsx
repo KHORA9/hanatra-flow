@@ -493,6 +493,7 @@ function FloatingPanelImpl({ panel }: { panel: PanelState }) {
         {panel.type === "terminal" && (
           <TerminalPanelContent
             cmd={panel.meta?.cmd}
+            cwd={panel.meta?.cwd}
             panelId={panel.id}
             seen={isActive && !siphonGhost && !panel.minimized && !boardroomOpen}
             ghosted={siphonGhost}

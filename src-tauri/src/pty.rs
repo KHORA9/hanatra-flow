@@ -111,7 +111,8 @@ async fn handle_terminal_socket(
         }
     }
     // Start the shell in the user's chosen working directory when provided.
-    if let Some(dir) = &cwd {
+    // A folder that is gone would leave a dead terminal: start in the default one instead.
+    if let Some(dir) = cwd.as_ref().filter(|d| std::path::Path::new(d).is_dir()) {
         cmd.cwd(dir);
     };
     if let Some(id) = &panel {

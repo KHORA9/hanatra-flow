@@ -11,6 +11,7 @@ export const MAX_SCENES = 24;
 /** Meta keys restored on recall — enough for openPanel / hydrate cold-start. */
 export const SCENE_META_KEYS = [
   "cmd",
+  "cwd",
   "url",
   "model",
   "conversationId",

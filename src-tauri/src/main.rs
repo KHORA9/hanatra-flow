@@ -157,6 +157,7 @@ async fn main() {
             media::cmd_allow_media_file,
             media::cmd_list_media_dir,
             boardroom::cmd_boardroom_list,
+            boardroom::cmd_boardroom_projects,
             boardroom::cmd_boardroom_answer,
             boardroom::cmd_boardroom_undo,
             boardroom::cmd_boardroom_picture,

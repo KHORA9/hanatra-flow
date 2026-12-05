@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import "./boardroom.css";
-import { answerLabel, loadPicture, type Slide, type Verdict } from "@/lib/boardroom";
-import { useBoardroomStore, type Unprepared } from "@/stores/boardroom-store";
+import { answerLabel, loadPicture, newsLine, nextLine, sinceLastHere, type Slide, type Verdict } from "@/lib/boardroom";
+import { hasWindows } from "@/lib/project-windows";
+import { OPENING, useBoardroomStore, type Unprepared } from "@/stores/boardroom-store";
 import { alertVerb, useRadarStore } from "@/stores/radar-store";
 import { useWorkspaceStore } from "@/stores/workspace-store";
 import { prefersReducedMotion } from "@/lib/motion";
@@ -264,6 +265,42 @@ function UnpreparedBody({ item, later }: { item: Unprepared; later: () => void }
   );
 }
 
+function Opening({ start, close }: { start: () => void; close: () => void }) {
+  const { slides, projects, since, order, reopen } = useBoardroomStore();
+  const news = sinceLastHere(slides, projects, since);
+  return (
+    <>
+      <div className="br-bar">
+        <h2>Since you were last here</h2>
+        <span className="right"><button type="button" onClick={close}>Close</button></span>
+      </div>
+      <div className="br-last" style={{ gridTemplateColumns: `repeat(${news.length}, 1fr)` }}>
+        {news.map((n) => {
+          const next = nextLine(n);
+          return (
+            <article key={n.project.name} className="br-proj">
+              <div className="p">{n.picture?.picture && <Drift id={n.picture.id} name={n.picture.picture} />}</div>
+              <div className="t">
+                <b>{n.project.name}</b>
+                <span>{newsLine(n)}</span>
+                {next && <span className="nx"><span>Next:</span> {next}</span>}
+                <button type="button" onClick={() => reopen(n.project)}>
+                  {hasWindows(n.project) ? "Reopen its windows" : "Open a Claude window there"}
+                </button>
+              </div>
+            </article>
+          );
+        })}
+      </div>
+      <div className="br-answers">
+        <button type="button" className="br-btn pri" onClick={order.length ? start : close}>
+          {order.length ? `Start: ${order.length} to present` : "Back to work"}
+        </button>
+      </div>
+    </>
+  );
+}
+
 function Recap({ close }: { close: () => void }) {
   const { slides, order, unprepared } = useBoardroomStore();
   const sitting = order.flatMap((id) => slides.find((s) => s.id === id) ?? []);
@@ -460,7 +497,9 @@ export function Boardroom() {
           exit={{ opacity: 0, pointerEvents: "none", ...(still ? {} : { x: -60, scale: 0.985 }) }}
           transition={{ duration: still ? 0.01 : 0.8, ease: [0.2, 0.7, 0.2, 1] }}
         >
-          {slide ? (
+          {current === OPENING ? (
+            <Opening start={() => goNext(OPENING)} close={close} />
+          ) : slide ? (
             <>
               <Bar name={slide.project} why={slide.kind === "decision" ? "needs your decision" : "has finished"}>{tools}</Bar>
               {slide.kind === "decision" ? <DecisionBody slide={slide} busy={busy} act={act} /> : <DoneBody slide={slide} />}

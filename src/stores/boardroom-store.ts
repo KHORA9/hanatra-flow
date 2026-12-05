@@ -1,5 +1,6 @@
 import { create } from "zustand";
-import { listSlides, sendAnswer, undoAnswer, waitingSlides, type Slide, type Verdict } from "@/lib/boardroom";
+import { listProjects, listSlides, sendAnswer, undoAnswer, waitingSlides, type Project, type Slide, type Verdict } from "@/lib/boardroom";
+import { rememberWindows, reopenWindows } from "@/lib/project-windows";
 import { flashTaskbar } from "@/lib/window-chrome";
 import { isWindowInFront } from "@/lib/window-focus";
 import { bringForward, pendingAlerts, useRadarStore } from "@/stores/radar-store";
@@ -7,6 +8,19 @@ import { useWorkspaceStore } from "@/stores/workspace-store";
 import type { RadarState } from "@/lib/agent-radar";
 
 const POLL_MS = 1500;
+/** On stage: the opening slide, "since you were last here". */
+export const OPENING = "opening";
+/** Away this long, and the Boardroom opens with what happened meanwhile. */
+export const AWAY_MS = 4 * 3600 * 1000;
+const LAST_SITTING_KEY = "boardroom-last-sitting";
+
+function lastSitting(): number {
+  try {
+    return Number(localStorage.getItem(LAST_SITTING_KEY)) || 0;
+  } catch {
+    return 0;
+  }
+}
 
 /** A terminal that wants the director but prepared nothing to show. */
 export interface Unprepared {
@@ -18,6 +32,9 @@ export interface Unprepared {
 
 interface BoardroomStore {
   slides: Slide[];
+  projects: Project[];
+  /** End of the previous sitting; what came after is new. */
+  since: number;
   /** Running order of this sitting; slide ids and unprepared ids. */
   order: string[];
   unprepared: Unprepared[];
@@ -37,6 +54,8 @@ interface BoardroomStore {
   /** Returns false when the agent already has the answer. */
   undo: () => Promise<boolean>;
   openTerminal: (panelId: string) => void;
+  /** Closes the stage and brings the project's windows back. */
+  reopen: (project: Project) => void;
 }
 
 /** Alerts from terminals whose agent has no slide waiting: the slide speaks for the rest. */
@@ -52,6 +71,8 @@ let lastRaw = "";
 
 export const useBoardroomStore = create<BoardroomStore>((set, get) => ({
   slides: [],
+  projects: [],
+  since: 0,
   order: [],
   unprepared: [],
   current: null,
@@ -59,7 +80,9 @@ export const useBoardroomStore = create<BoardroomStore>((set, get) => ({
   lastAnswered: null,
 
   refresh: async () => {
-    const slides = await listSlides();
+    const [slides, projects] = await Promise.all([listSlides(), listProjects().catch(() => get().projects)]);
+    if (JSON.stringify(projects) !== JSON.stringify(get().projects)) set({ projects });
+    rememberWindows(slides, useWorkspaceStore.getState().panels);
     const raw = JSON.stringify(slides);
     if (raw === lastRaw) return;
     lastRaw = raw;
@@ -73,7 +96,7 @@ export const useBoardroomStore = create<BoardroomStore>((set, get) => ({
     if (fresh.length > 0 && !isWindowInFront()) void flashTaskbar(true);
     const { current, order } = get();
     // The slide on stage was taken back by its agent.
-    if (current && !current.startsWith("panel:") && !slides.some((s) => s.id === current)) {
+    if (current && current !== OPENING && !current.startsWith("panel:") && !slides.some((s) => s.id === current)) {
       const at = order.indexOf(current);
       set({ order: order.filter((x) => x !== current) });
       get().goNext(order[at - 1] ?? "");
@@ -94,11 +117,20 @@ export const useBoardroomStore = create<BoardroomStore>((set, get) => ({
       ...waiting.filter((s) => s.kind === "done").map((s) => s.id),
       ...unprepared.filter((u) => u.state === "done").map((u) => u.id),
     ];
-    set({ order, unprepared, later: [], lastAnswered: null, current: order[0] ?? null });
+    const since = lastSitting();
+    const opening = get().projects.length > 0 && Date.now() - since > AWAY_MS;
+    set({ order, unprepared, since, later: [], lastAnswered: null, current: opening ? OPENING : (order[0] ?? null) });
     useWorkspaceStore.setState({ boardroomOpen: true, commandPaletteOpen: false, glanceMode: false });
   },
 
-  close: () => useWorkspaceStore.setState({ boardroomOpen: false }),
+  close: () => {
+    try {
+      localStorage.setItem(LAST_SITTING_KEY, String(Date.now()));
+    } catch {
+      /* the next sitting opens with the opening slide again */
+    }
+    useWorkspaceStore.setState({ boardroomOpen: false });
+  },
 
   go: (id) => set({ current: id }),
 
@@ -134,6 +166,19 @@ export const useBoardroomStore = create<BoardroomStore>((set, get) => ({
   openTerminal: (panelId) => {
     get().close();
     bringForward(panelId);
+  },
+
+  reopen: (project) => {
+    get().close();
+    reopenWindows(project, {
+      panels: () => useWorkspaceStore.getState().panels,
+      bringForward: (id) => bringForward(id),
+      openTerminal: (meta) => {
+        const before = new Set(useWorkspaceStore.getState().panels.map((p) => p.id));
+        useWorkspaceStore.getState().openPanel("terminal", meta);
+        return useWorkspaceStore.getState().panels.find((p) => !before.has(p.id))?.id;
+      },
+    });
   },
 }));
 

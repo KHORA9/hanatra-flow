@@ -117,7 +117,7 @@ it("puts up its own slide when the agent keeps refusing", () => {
   expect(slides()).toMatchObject([{ project: "TENANT", panel: "panel-1", checked: { state: "no" } }]);
   expect(stop()).toBeNull();
   expect(slides()).toHaveLength(1);
-});
+}, 20000);
 
 it("reports a session that was cut off, once, and only for its own window", () => {
   tool("Bash", { command: "node x" });

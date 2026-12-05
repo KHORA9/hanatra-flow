@@ -107,6 +107,65 @@ export function waitingSlides(slides: Slide[]): Slide[] {
     .sort((a, b) => Number(b.kind === "decision") - Number(a.kind === "decision") || a.created - b.created);
 }
 
+/** One of the director's current projects (at most three), with the folder it lives in. */
+export interface Project {
+  name: string;
+  folder: string;
+}
+
+export async function listProjects(): Promise<Project[]> {
+  const raw = await invoke<unknown>("cmd_boardroom_projects");
+  return (Array.isArray(raw) ? raw : [])
+    .flatMap((p) =>
+      typeof p?.name === "string" && typeof p?.folder === "string" ? [{ name: p.name, folder: p.folder }] : []
+    )
+    .slice(0, 3); // the director's rule: never more than three
+}
+
+/** "ZERO-MERIDIAN" and "Zero Meridian" are the same project, as in present.mjs. */
+export const projectKey = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+export interface ProjectNews {
+  project: Project;
+  /** What it did: the newest slide since the last sitting, else the newest at all. */
+  latest?: Slide;
+  /** The newest slide that has a picture. */
+  picture?: Slide;
+  /** Slides handed in since the last sitting. */
+  fresh: number;
+  /** Slides still waiting for an answer. */
+  waiting: number;
+}
+
+/** The opening slide: one place per current project, in the order the director set. */
+export function sinceLastHere(slides: Slide[], projects: Project[], since: number): ProjectNews[] {
+  return projects.map((project) => {
+    const own = slides.filter((s) => projectKey(s.project) === projectKey(project.name)).sort((a, b) => b.created - a.created);
+    return {
+      project,
+      latest: own[0],
+      picture: own.find((s) => s.picture),
+      fresh: own.filter((s) => s.created > since).length,
+      waiting: own.filter((s) => !s.answer).length,
+    };
+  });
+}
+
+/** What happened, in one line. */
+export function newsLine(n: ProjectNews): string {
+  if (!n.latest) return "Nothing presented here yet.";
+  if (n.fresh === 0) return `Nothing new. Last: ${n.latest.title}`;
+  return n.fresh === 1 ? n.latest.title : `${n.latest.title} (and ${n.fresh - 1} more)`;
+}
+
+/** What comes next, in one line; empty when nobody said. */
+export function nextLine(n: ProjectNews): string {
+  if (n.waiting) return n.waiting === 1 ? "your answer" : `your answers (${n.waiting})`;
+  const l = n.latest;
+  if (l?.answer?.verdict === "rework") return `rework: “${l.answer.text}”`;
+  return l?.next ?? "";
+}
+
 /** The director's answer in their own terms, for the recap. */
 export function answerLabel(s: Slide): string {
   if (!s.answer) return "Not answered yet";

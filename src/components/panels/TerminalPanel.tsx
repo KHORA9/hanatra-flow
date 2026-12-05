@@ -39,12 +39,15 @@ const TERMINAL_THEME = {
 
 export function TerminalPanelContent({
   cmd,
+  cwd: folder,
   panelId,
   seen = true,
   ghosted = false,
   stdinMuted = false,
 }: {
   cmd?: string;
+  /** Start here instead of the default folder (a project's windows, reopened). */
+  cwd?: string;
   /** Agent Radar key. Without it the terminal is not tracked. */
   panelId?: string;
   /** Operator is looking at this terminal right now (live + focused + visible). */
@@ -193,8 +196,8 @@ export function TerminalPanelContent({
     let writeRaf = 0;
     let writeTimer = 0;
     (async () => {
-      let cwd = "";
-      try {
+      let cwd = folder ?? "";
+      if (!cwd) try {
         const { value } = await api.getSetting(CWD_SETTING);
         cwd = (value || "").trim();
       } catch {
