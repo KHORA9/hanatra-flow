@@ -3,13 +3,14 @@ import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, expect, it } from "vitest";
-import { atStop, beforeTool, MAX_BLOCKS, onlyReads, sweep } from "./gate.mjs";
-import { handIn, setProjects } from "./present.mjs";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { antigravity, atStop, beforeTool, check, MAX_BLOCKS, onlyReads, OUTSIDE, QUIET_MS, sweep, watch } from "./gate.mjs";
+import { asClaude } from "./flow-opencode.js";
+import { claim, collectPanel, handIn, setProjects, UNDO_MS } from "./present.mjs";
 
 let base = "", dir = "", game = "", other = "";
 const git = (...a) => execFileSync("git", ["-C", game, "-c", "user.name=t", "-c", "user.email=t@t", ...a], { stdio: "pipe" });
-const tick = () => new Promise((r) => setTimeout(r, 30));
+const tick = () => new Promise((r) => setTimeout(r, 120));
 const write = (f, text) => fs.writeFileSync(path.join(game, f), text);
 const tool = (tool_name, tool_input, cwd = game) => beforeTool({ session_id: "s1", cwd, tool_name, tool_input }, "panel-1", dir);
 const stop = (more = {}) => atStop({ session_id: "s1", ...more }, "panel-1", dir);
@@ -132,14 +133,14 @@ it("reports a session that was cut off, once, and only for its own window", () =
   expect(fs.readdirSync(path.join(dir, "gate"))).toEqual([]);
 });
 
-it("finishes a report that was cut off, even beside one that can't be made", () => {
+it("finishes a report that was cut off, even beside a project that cannot be read", () => {
   tool("Bash", { command: "node x" });
   write("a.txt", "two\n");
   const gate = path.join(dir, "gate");
   fs.renameSync(path.join(gate, "s1.jsonl"), path.join(gate, `s1.${Date.now() - 300_000}.closing`));
   // OTHER is no git folder, so this one fails.
   fs.writeFileSync(path.join(gate, "a0.jsonl"), JSON.stringify({ t: 1, panel: "panel-9", about: ["other"], work: true }) + "\n");
-  expect(() => sweep(undefined, Infinity, dir)).toThrow();
+  sweep(undefined, Infinity, dir); // the broken one is skipped, not fatal
   expect(slides()).toMatchObject([{ project: "TENANT" }]);
 });
 
@@ -165,4 +166,63 @@ it("catches an edit written in the same moment as the hand-in", async () => {
   await tick();
   write("a.txt", "just after\n");
   expect(stop()).toMatch(/a\.txt/);
+});
+
+describe("Antigravity", () => {
+  const agy = (hookEventName, more = {}, panel = "panel-1") => // null: outside Flow
+    antigravity({ hookEventName, conversationId: "c1", cwd: game, ...more }, panel, dir);
+  const writes = (f) => agy("PreToolUse", { toolCall: { name: "write_file", args: { Path: path.join(game, f) } } });
+
+  it("is told the rule, sent back to present, and lets go once it has", () => {
+    expect(agy("SessionStart").injectSteps[0].systemMessage.systemMessage).toMatch(/Boardroom/);
+    expect(writes("a.txt")).toBeNull(); // nothing at all before a tool: "{}" would refuse it
+    write("a.txt", "two\n");
+    expect(agy("Stop", { terminationReason: "NO_TOOL_CALL" })).toMatchObject({ decision: "continue", reason: expect.stringMatching(/a\.txt/) });
+    expect(agy("Stop", { terminationReason: "USER_CANCELED" })).toBeNull();
+    present();
+    expect(agy("Stop", { terminationReason: "NO_TOOL_CALL" })).toBeNull();
+  });
+
+  it("outside Flow never holds the agent back, and blames it only for its own edits", () => {
+    agy("PreToolUse", { toolCall: { name: "run_command", args: { CommandLine: "node gen.js" } } }, null);
+    write("b.txt", "somebody else\n");
+    expect(agy("Stop", { terminationReason: "NO_TOOL_CALL" }, null)).toBeNull();
+    expect(slides()).toEqual([]);
+    agy("PreToolUse", { toolCall: { name: "write_file", args: { Path: path.join(game, "a.txt") } } }, null);
+    write("a.txt", "two\n");
+    expect(agy("Stop", { terminationReason: "NO_TOOL_CALL" }, null)).toBeNull();
+    expect(slides()).toMatchObject([{ project: "TENANT", panel: OUTSIDE, points: [expect.stringMatching(/Antigravity/)] }]);
+    agy("Stop", { terminationReason: "NO_TOOL_CALL" }, null);
+    expect(slides()).toHaveLength(1);
+  });
+});
+
+describe("tools without hooks", () => {
+  it("Freebuff: Flow notices its change when the terminal comes to rest, once", async () => {
+    watch("Freebuff", "panel-3", base, dir);
+    await tick();
+    check("panel-3", dir);
+    expect(slides()).toEqual([]);
+    write("a.txt", "two\n");
+    check("panel-3", dir, QUIET_MS); // still being worked on: wait
+    expect(slides()).toEqual([]);
+    check("panel-3", dir, QUIET_MS, Date.now() + QUIET_MS);
+    check("panel-3", dir);
+    expect(slides()).toMatchObject([{ project: "TENANT", panel: "panel-3", points: [expect.stringMatching(/Freebuff/)] }]);
+    await tick();
+    write("b.txt", "later\n"); // the same session goes on working
+    check("panel-3", dir);
+    expect(slides()).toHaveLength(2);
+  });
+
+  it("opencode: its tools read as Claude's, and answers reach the terminal that asked", async () => {
+    expect(asClaude({ tool: "edit", sessionID: "s" }, { filePath: "x" }, "D:/w")).toMatchObject({ tool_name: "Edit", tool_input: { file_path: "x" } });
+    expect(asClaude({ tool: "bash", sessionID: "s" }, { command: "ls" }, "D:/w").tool_name).toBe("Bash");
+    expect(asClaude({ tool: "apply_patch", sessionID: "s" }, { patchText: "*** Begin Patch\n*** Update File: src/a.ts\n@@" }, "D:/w").tool_input.file_path).toBe("src/a.ts");
+    const id = present();
+    fs.writeFileSync(path.join(dir, id, "answer.json"), JSON.stringify({ verdict: "accept", text: "", at: Date.now() - UNDO_MS - 1 }));
+    expect(collectPanel("panel-2", dir)).toEqual([]);
+    expect(collectPanel("panel-1", dir)).toEqual([expect.stringMatching(/ACCEPTED/)]);
+    expect(collectPanel("panel-1", dir)).toEqual([]);
+  });
 });

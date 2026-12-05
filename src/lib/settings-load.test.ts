@@ -83,10 +83,10 @@ describe("probeCliPaths", () => {
     expect(result["b-claude"]).toBe("C:\\bin\\claude.exe");
     expect(result["b-codex"]).toBeNull();
     expect(result["b-shell"]).toBe("skipped"); // empty target -> skipped
-    // Every CLI row (8) probed exactly once, none skipped early.
+    // Every CLI row (10) probed exactly once, none skipped early.
     const probed = rows.filter((r) => r.cmd).length;
-    expect(probed).toBe(8);
-    expect(which).toHaveBeenCalledTimes(8);
+    expect(probed).toBe(10);
+    expect(which).toHaveBeenCalledTimes(10);
   });
 
   it("treats probe errors as missing without failing the batch", async () => {

@@ -83,6 +83,9 @@ export function parseSlide(raw: unknown): Slide | null {
   };
 }
 
+/** A terminal came to rest: Flow looks for changes a tool without hooks left unpresented. */
+export const checkTerminal = (panel: string) => invoke<void>("cmd_boardroom_check", { panel }).catch(() => {});
+
 export async function listSlides(): Promise<Slide[]> {
   const raw = await invoke<unknown[]>("cmd_boardroom_list");
   return raw.flatMap((r) => parseSlide(r) ?? []);

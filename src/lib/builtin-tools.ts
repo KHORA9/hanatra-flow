@@ -23,6 +23,8 @@ export const BUILTIN_TOOLS: readonly BuiltinTool[] = [
   { id: "b-pi", name: "Pi Coding Agent", kind: "cli", target: "pi", builtin: true },
   { id: "b-cursor", name: "Cursor Agent", kind: "cli", target: "cursor-agent", builtin: true },
   { id: "b-hermes", name: "Hermes Agent", kind: "cli", target: "hermes", builtin: true },
+  { id: "b-antigravity", name: "Antigravity", kind: "cli", target: "agy", builtin: true },
+  { id: "b-freebuff", name: "Freebuff", kind: "cli", target: "freebuff", builtin: true },
   { id: "b-ohmypi", name: "Oh My Pi", kind: "cli", target: "omp", builtin: true },
   { id: "b-shell", name: "Plain Shell", kind: "cli", target: "", builtin: true },
   { id: "b-zai", name: "chat.z.ai", kind: "web", target: "https://chat.z.ai", builtin: true },

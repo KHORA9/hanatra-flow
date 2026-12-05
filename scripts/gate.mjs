@@ -1,9 +1,14 @@
 #!/usr/bin/env node
 /**
- * Makes presenting mandatory for Claude Code inside Flow's terminals.
+ * Makes presenting mandatory for the agents inside Flow's terminals.
  *
- * Flow puts a `claude` launcher first on the PATH of its terminals; that adds
- * these hooks (see src-tauri/src/gate.rs). No Claude settings file is touched.
+ * Claude Code: Flow puts a `claude` launcher first on the PATH of its terminals,
+ * which adds these hooks (see src-tauri/src/gate.rs). No Claude settings file is touched.
+ * Antigravity: one entry in its shared hooks file runs `gate.mjs agy`. Outside Flow it
+ *   never refuses; an unpresented change becomes Flow's own slide.
+ * opencode: flow-opencode.js, loaded through the launcher, does the same with a plugin.
+ * Freebuff has no hooks: `gate.mjs watch` notes the session, and Flow runs
+ *   `gate.mjs check <panel>` each time the terminal comes to rest.
  *
  *   SessionStart  tells the agent the rule and hands over kept answers
  *   PreToolUse    notes which project the session is on, and when it may change it
@@ -11,16 +16,20 @@
  *   SessionEnd    a change nobody presented becomes a slide that says exactly that
  *
  *   node gate.mjs sweep <time> [panel]   the same for sessions that were cut off (run by Flow)
+ *   node gate.mjs watch <tool>           a session without hooks starts in this terminal
+ *   node gate.mjs check <panel>          it came to rest: report what it left unpresented
+ *   node gate.mjs follow <session> <pid> started by watch: checks until the tool's terminal ends
  *
  * What counts as a change is read from git, not from what the agent says.
  * Notes (.md) and ignored files don't count. A slide covers everything up to
  * the moment it was handed in.
  */
+import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import {
-  boardroomDir, changedSince, collect, handIn, journals, norm, othersFiles,
+  boardroomDir, changedSince, collect, gitTop, handIn, journals, norm, othersFiles,
   projectKey, projectList, readJournal, slideIds,
 } from "./present.mjs";
 
@@ -91,30 +100,42 @@ export function owed(journal, panel, dir = boardroomDir()) {
       return []; // withdrawn while being read
     }
   });
+  const watched = journal.some((e) => e.watch);
   return projectList(dir).flatMap((p) => {
     const key = projectKey(p.name);
     if (!journal.some((e) => e.about?.includes(key))) return [];
     const ours = slides.filter((s) => projectKey(s.project) === key);
     const last = Math.max(0, ...ours.filter((s) => s.panel === panel).map((s) => s.created));
     // A command that names no project may be a script that changes any this session is on.
-    const work = journal.find(
-      (e) => e.work && (!e.about.length || e.about.includes(key)) && e.t > last - (e.file ? SAME_MOMENT_MS : 0)
-    );
+    const work =
+      journal.find(
+        (e) => e.work && (!e.about.length || e.about.includes(key)) && e.t > last - (e.file ? SAME_MOMENT_MS : 0)
+      ) ??
+      // A tool without hooks tells nothing: it may have worked at any time since.
+      (watched && last ? { t: last } : undefined);
     if (!work) return [];
-    const files = changedSince(p.folder, Math.max(work.t, last), ours.map((s) => s.seen), othersFiles(panel, dir));
+    let files;
+    try {
+      files = changedSince(p.folder, Math.max(work.t, last), ours.map((s) => s.seen), othersFiles(panel, dir));
+    } catch (e) {
+      // One unreadable project must not keep the others from being checked.
+      console.error(`Boardroom check skipped ${p.name}: ${e.message}`);
+      return [];
+    }
     return files.length ? [{ name: p.name, files, since: last }] : [];
   });
 }
 
 /** Flow speaks up itself: the director must never miss a change because an agent kept quiet. */
-function report(debts, panel, dir) {
+export function report(debts, panel, dir = boardroomDir(), tool = "") {
+  const who = tool ? `${tool} changed it and did not present it.` : "The last agent working there made none.";
   for (const d of debts) {
     handIn(
       {
         project: d.name,
         kind: "done",
         title: "This project changed, but nobody presented it",
-        points: ["Flow made this slide. The last agent working there made none."],
+        points: [tool ? `Flow made this slide. ${who}` : `Flow made this slide. ${who}`],
         checked: { state: "no" },
         risk: "I can't tell you what changed, or whether it works.",
         next: "Rework asks the next agent to explain",
@@ -197,22 +218,160 @@ export function sweep(panel, before = Date.now(), dir = boardroomDir()) {
   if (failed.length) throw new Error(failed.join("; "));
 }
 
-function atStart(d, panel, dir) {
+/** What every agent in Flow is told when it starts. */
+export function rule(dir = boardroomDir(), waiting = "Run the hand-in in the background; its output is their answer.") {
   const projects = projectList(dir);
-  if (!projects.length) return;
-  note(d.session_id, { panel }, dir);
+  if (!projects.length) return "";
   const tool = path.join(import.meta.dirname, "present.mjs").replace(/\\/g, "/");
-  console.log(
-    `You are running inside HANATRA Flow. Rule from the director: when you change one of the current projects (${projects.map((p) => p.name).join(", ")}), you present it in the Boardroom before you finish, and decisions only they can make go there too. Flow checks this each time you stop. Format and rules: node "${tool}" help. Run the hand-in in the background; its output is their answer.`
-  );
+  return `You are running inside HANATRA Flow. Rule from the director: when you change one of the current projects (${projects.map((p) => p.name).join(", ")}), you present it in the Boardroom before you finish, and decisions only they can make go there too. Flow checks this each time you stop. Format and rules: node "${tool}" help. ${waiting}`;
+}
+
+function atStart(d, panel, dir) {
+  const said = rule(dir);
+  if (!said) return;
+  note(d.session_id, { panel }, dir);
+  console.log(said);
   // Only what belongs to the folder it starts in: an answer is delivered once.
-  for (const p of projects) if (inside(d.cwd, p.folder)) collect(p.name, dir).told.forEach((x) => console.log(x));
+  for (const p of projectList(dir)) if (inside(d.cwd, p.folder)) collect(p.name, dir).told.forEach((x) => console.log(x));
+}
+
+/** Antigravity's own names for its tools, put into Claude Code's terms. */
+export function fromAntigravity(d) {
+  const call = d.toolCall ?? {};
+  const a = call.args ?? {};
+  const file = a.Path ?? a.TargetFile ?? a.AbsolutePath ?? a.FilePath ?? a.File;
+  const tool_name =
+    call.name === "run_command" ? "Bash" : file && !/^(?:read|view|list|find|grep|search|code_search)/.test(call.name ?? "") ? "Edit" : "Read";
+  return { session_id: d.conversationId, cwd: d.cwd, tool_name, tool_input: { file_path: file, command: a.CommandLine } };
+}
+
+/** Outside Flow nothing waits for an answer, so nobody is held back: Flow speaks up instead. */
+export const OUTSIDE = "antigravity";
+
+export function antigravity(d, panel, dir = boardroomDir()) {
+  const inFlow = isPanel(panel);
+  const where = inFlow ? panel : OUTSIDE;
+  const event = d.hookEventName;
+  if (event === "SessionStart") {
+    note(d.conversationId, { panel: where }, dir);
+    const said = inFlow ? rule(dir) : "";
+    return said ? { injectSteps: [{ systemMessage: { systemMessage: said } }] } : null;
+  }
+  // Antigravity reads "{}" before a tool as a refusal: say nothing at all.
+  if (event === "PreToolUse") return beforeTool(fromAntigravity(d), where, dir), null;
+  if (event !== "Stop" || d.terminationReason === "USER_CANCELED" || d.terminationReason === "ERROR") return null;
+  if (!inFlow) {
+    // Outside Flow other people work in the same folders: only the files it edited itself count.
+    const journal = readJournal(journalFile(d.conversationId, dir));
+    const own = new Set(journal.flatMap((e) => (e.work && e.file ? [e.file] : [])));
+    const debts = owed(journal, OUTSIDE, dir).flatMap((x) => {
+      const top = gitTop(projectList(dir).find((p) => p.name === x.name).folder);
+      const files = x.files.filter((f) => own.has(norm(path.join(top, f))));
+      return files.length ? [{ ...x, files }] : [];
+    });
+    if (debts.length) report(debts, OUTSIDE, dir, "Antigravity, outside Flow,");
+    return null;
+  }
+  // Still running something in the background: like Claude's, it excuses one stop.
+  const tasks = d.fullyIdle === false ? [{ id: "antigravity-background", status: "running" }] : [];
+  const reason = atStop({ session_id: d.conversationId, background_tasks: tasks }, panel, dir);
+  return reason ? { decision: "continue", reason } : null;
+}
+
+/** A tool without hooks starts in this terminal: from now on, its changes are watched. */
+export function watch(tool, panel, cwd = process.cwd(), dir = boardroomDir()) {
+  const projects = projectList(dir);
+  const here = projects.filter((p) => inside(cwd, p.folder));
+  const session = `watch-${panel}-${Date.now()}`;
+  const about = (here.length ? here : projects).map((p) => projectKey(p.name));
+  note(session, { panel, tool, watch: true }, dir);
+  note(session, { panel, about, work: true }, dir);
+  return session;
+}
+
+/** A change counts as finished once nothing else has changed for this long. */
+export const QUIET_MS = 60_000;
+const FOLLOW_EVERY_MS = 15_000;
+
+/**
+ * A watched terminal came to rest: what it changed and did not present becomes a slide.
+ * `quietFor` waits until the newest change is that old, so work in progress is left alone.
+ */
+export function check(panel, dir = boardroomDir(), quietFor = 0, now = Date.now()) {
+  for (const j of journals(dir)) {
+    if (!j.name.endsWith(".jsonl") || j.panel !== panel) continue;
+    const tool = j.events.find((e) => e.watch)?.tool;
+    if (!tool) continue;
+    const debts = owed(j.events, panel, dir);
+    // Files are named from the repository's top, which may be above the project's folder.
+    const top = (d) => gitTop(projectList(dir).find((p) => p.name === d.name).folder);
+    const newest = Math.max(0, ...debts.flatMap((d) => d.files.map((f) => fs.statSync(path.join(top(d), f), { throwIfNoEntry: false })?.mtimeMs ?? Infinity)));
+    // File times can run a few milliseconds ahead of the clock: no wait asked, none made.
+    if (debts.length && (quietFor <= 0 || now - newest >= quietFor)) report(debts, panel, dir, tool);
+  }
+}
+
+const alive = (pid) => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return e.code !== "ESRCH";
+  }
+};
+
+/** Keeps checking a tool without hooks for as long as its launcher runs, then once more. */
+export async function follow(panel, pid, dir = boardroomDir()) {
+  // One follower per terminal: a second one would post the same slide twice.
+  const lock = path.join(dir, "gate", `follow-${panel}.pid`);
+  try {
+    const other = Number(fs.readFileSync(lock, "utf8"));
+    if (other !== process.pid && alive(other)) return;
+  } catch {
+    // no follower yet
+  }
+  fs.writeFileSync(lock, String(process.pid));
+  while (alive(pid)) {
+    await new Promise((r) => setTimeout(r, FOLLOW_EVERY_MS));
+    try {
+      check(panel, dir, QUIET_MS);
+    } catch (e) {
+      console.error(`Boardroom check: ${e.message}`);
+    }
+  }
+  check(panel, dir);
+  fs.rmSync(lock, { force: true });
 }
 
 function main() {
   const dir = boardroomDir();
-  if (process.argv[2] === "sweep") return sweep(process.argv[4], Number(process.argv[3]), dir);
+  const [, , mode, arg] = process.argv;
+  if (mode === "sweep") return sweep(process.argv[4], Number(arg), dir);
+  if (mode === "check") return isPanel(arg) && check(arg, dir);
   const panel = process.env.FLOW_PANEL;
+  if (mode === "follow") return isPanel(panel) && follow(panel, Number(process.argv[4]), dir);
+  if (mode === "watch") {
+    if (!isPanel(panel) || !projectList(dir).length) return;
+    watch(arg ?? "An agent", panel, process.cwd(), dir);
+    // Its launcher (the parent) lives as long as the tool does.
+    const child = spawn(process.execPath, [fileURLToPath(import.meta.url), "follow", "-", String(process.ppid)], {
+      detached: true,
+      stdio: "ignore",
+      windowsHide: true,
+    });
+    child.unref();
+    return;
+  }
+  if (mode === "agy") {
+    // Never a refusal by accident: any failure here lets Antigravity go on.
+    try {
+      const out = antigravity(JSON.parse(fs.readFileSync(0, "utf8")), panel, dir);
+      if (out) process.stdout.write(JSON.stringify(out));
+    } catch (e) {
+      console.error(`Boardroom check: ${e.message}`);
+    }
+    return;
+  }
   if (!isPanel(panel)) return;
   const d = JSON.parse(fs.readFileSync(0, "utf8"));
   try {

@@ -124,6 +124,9 @@ const git = (folder, ...args) =>
     .map((f) => f.trim())
     .filter(Boolean);
 
+/** File times and the clock can disagree by a few milliseconds; content decides the rest. */
+const CLOCK_SLACK_MS = 50;
+
 /** Same content, whatever git did to the line endings of a text file. */
 function print(file) {
   const { size } = fs.statSync(file);
@@ -150,11 +153,14 @@ export function changedSince(folder, from, seen = [], skip = new Set()) {
     const full = path.join(top, f);
     if (path.relative(folder, full).startsWith("..") || skip.has(norm(full))) return false;
     const st = fs.statSync(full, { throwIfNoEntry: false });
-    if (!st?.isFile() || st.mtimeMs < from) return false;
+    if (!st?.isFile() || st.mtimeMs < from - CLOCK_SLACK_MS) return false;
     const shown = seen.map((s) => s[f]).filter(Boolean);
     return !shown.length || !shown.includes(print(full));
   });
 }
+
+/** The repository a project lives in: changedSince names files relative to it. */
+export const gitTop = (folder) => path.resolve(git(folder, "rev-parse", "--show-toplevel")[0]);
 
 /** What a slide covers, so that committing or merging it later is not a new change. */
 function seenFiles(folder, panel, dir) {
@@ -403,6 +409,25 @@ async function wait(id, dir) {
     if (a) return console.log(tell(id, a, dir));
     await new Promise((r) => setTimeout(r, POLL_MS));
   }
+}
+
+/** Answers to slides from one terminal, for agents that can't wait in the background. */
+export function collectPanel(panel, dir = boardroomDir()) {
+  const told = [];
+  for (const id of slideIds(dir)) {
+    try {
+      if (!fs.existsSync(path.join(dir, id, "answer.json"))) continue;
+      const s = JSON.parse(fs.readFileSync(path.join(dir, id, "slide.json"), "utf8"));
+      if (s.panel !== panel) continue;
+      const alive = fs.statSync(path.join(dir, id, "alive"), { throwIfNoEntry: false });
+      if (alive && Date.now() - alive.mtimeMs < 5000) continue;
+      const a = claim(id, dir);
+      if (a) told.push(tell(id, a, dir));
+    } catch {
+      // withdrawn while being read
+    }
+  }
+  return told;
 }
 
 /** Deliver the kept answers of a project whose own agent is gone. */

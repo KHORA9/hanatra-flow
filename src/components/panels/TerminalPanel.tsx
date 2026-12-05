@@ -6,6 +6,7 @@ import { api, sessionTokenQuery, wsBase } from "@/lib/api";
 import { perfCount } from "@/lib/perf-probe";
 import { RadarTracker, stripAnsi } from "@/lib/agent-radar";
 import { useRadarStore } from "@/stores/radar-store";
+import { checkTerminal } from "@/lib/boardroom";
 import { useWindowInFront } from "@/lib/window-focus";
 
 const CWD_SETTING = "terminal-cwd";
@@ -148,7 +149,10 @@ export function TerminalPanelContent({
     // errors and finished runs. feed() is O(1); judging waits for quiet.
     const radar = panelId
       ? new RadarTracker((state, detail) => {
+          const was = useRadarStore.getState().entries[panelId]?.state;
           useRadarStore.getState().report(panelId, state, detail, seenRef.current);
+          // Came to rest after work: a tool without hooks may have left a change unpresented.
+          if (was === "working" && state !== "working") void checkTerminal(panelId);
         }, undefined, (then) => {
           // A ghost's backlog and a frame still waiting to paint belong on it too.
           drainGhostRef.current?.();
