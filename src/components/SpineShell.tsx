@@ -1,40 +1,218 @@
-import { motion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import { Wrench } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { useWorkspaceStore } from "@/stores/workspace-store";
+import { useBoardroomStore } from "@/stores/boardroom-store";
 import { getMotionPresets, prefersReducedMotion } from "@/lib/motion";
-import { Clock } from "@/components/Clock";
+import { projectKey, sinceLastHere, type ProjectNews } from "@/lib/boardroom";
+import { agentNames, agoLong, agoShort, compact, projectNext, shortName, useVitals, type Pulse, type Vitals } from "@/lib/vitals";
 
 const NAV = [
-  { key: "focus", label: "FOCUS" },
-  { key: "glance", label: "GLANCE" },
-  { key: "deep", label: "DEEP WORK" },
+  { key: "focus", label: "FOCUS", title: "Focus mode (Ctrl+Shift+F)" },
+  { key: "glance", label: "GLANCE", title: "Glance mode (Ctrl+G)" },
+  { key: "deep", label: "DEEP WORK", title: "Theater dim (Ctrl+Shift+T)" },
 ] as const;
 
 type NavKey = (typeof NAV)[number]["key"];
 
+/** Hovering this long opens the full bar, so passing the mouse over it doesn't. */
+const OPEN_DELAY_MS = 220;
+
+function useNow(everyMs: number) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), everyMs);
+    return () => clearInterval(t);
+  }, [everyMs]);
+  return now;
+}
+
+interface Row {
+  news: ProjectNews;
+  pulse?: Pulse;
+  next: string;
+}
+
+function useRows(v: Vitals | null): Row[] {
+  const slides = useBoardroomStore((s) => s.slides);
+  const projects = useBoardroomStore((s) => s.projects);
+  const since = useBoardroomStore((s) => s.since);
+  return sinceLastHere(slides, projects, since).map((news) => ({
+    news,
+    pulse: v?.projects.find((p) => projectKey(p.name) === projectKey(news.project.name)),
+    next: projectNext(news, slides),
+  }));
+}
+
 /**
- * SOVEREIGN spine — permanent 86px left rail (v5 anchor, P1).
- * Static presence: thread pulse / core-node animation arrive in Phase 2.
- * Sits at z-[5]: background chrome beneath the panel canvas (z-10 isolate),
- * so work surfaces always paint over it (readability sacred).
+ * SOVEREIGN spine: the permanent left bar. Slim, it shows the time, the three
+ * current projects and the computer's load; hovered, it opens to the full
+ * picture, with the view modes and the Director switch.
+ * Sits at z-[5], beneath the panel canvas; the opened bar floats above it.
  */
 export function SpineShell() {
+  const chrome = getMotionPresets(prefersReducedMotion()).chrome;
+  const setLeftRail = useWorkspaceStore((s) => s.setLeftRail);
+  const vitals = useVitals();
+  const rows = useRows(vitals);
+  const now = useNow(5000);
+  const [open, setOpen] = useState(false);
+  const timer = useRef<number | undefined>(undefined);
+  // The tools drawer has the left edge while it is out.
+  const toolsOut = () => useWorkspaceStore.getState().leftRailOpen;
+
+  const hoverIn = () => {
+    window.clearTimeout(timer.current);
+    if (toolsOut()) return;
+    timer.current = window.setTimeout(() => !toolsOut() && setOpen(true), OPEN_DELAY_MS);
+  };
+  const hoverOut = () => window.clearTimeout(timer.current);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  useEffect(() => {
+    if (!open) return;
+    const close = () => setOpen(false);
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && close();
+    window.addEventListener("blur", close);
+    window.addEventListener("keydown", onKey);
+    document.addEventListener("mouseleave", close);
+    return () => {
+      window.removeEventListener("blur", close);
+      window.removeEventListener("keydown", onKey);
+      document.removeEventListener("mouseleave", close);
+    };
+  }, [open]);
+
+  return (
+    <>
+      <motion.aside
+        initial={chrome.initial}
+        animate={chrome.animate}
+        exit={chrome.exit}
+        transition={chrome.transition}
+        aria-label="Flow spine"
+        className="spine-shell absolute inset-y-0 left-0 z-[5] flex flex-col items-center border-r border-[var(--edge)] pb-5 pt-12"
+        style={{ width: "var(--spine-w, 86px)" }}
+        onMouseEnter={hoverIn}
+        onMouseLeave={hoverOut}
+      >
+        <div className="spine-thread" aria-hidden />
+        <div className="spine-aperture" title="HANATRA Flow" />
+
+        <SlimClock now={now} />
+
+        <div className="mt-5 flex flex-col items-center gap-2.5">
+          {rows.map((r) => (
+            <SlimProject key={r.news.project.name} row={r} now={now} />
+          ))}
+        </div>
+
+        <div className="mt-auto flex flex-col items-center gap-2">
+          <SlimGauge label="CPU" value={vitals?.cpu} />
+          <SlimGauge label="GPU" value={vitals?.gpu} />
+          <div className="spine-node spine-gauge" title="AI work today (Claude Code)">
+            <span className="spine-gauge-label">AI</span>
+            <span className="spine-gauge-value">{vitals?.aiTokens != null ? compact(vitals.aiTokens) : "…"}</span>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setLeftRail(true)}
+          title="Tools & sessions"
+          className="mt-4 rounded-full border border-[var(--edge)] bg-[var(--bg-0)] p-2 text-[var(--lav-faint)] transition-colors hover:border-[var(--edge-hi)] hover:text-[var(--peach)]"
+        >
+          <Wrench size={13} strokeWidth={1.5} />
+        </button>
+
+        <div className="core-node mt-4" aria-hidden>
+          <div className="nring" />
+          <div className="nheart" />
+        </div>
+      </motion.aside>
+
+      <AnimatePresence>
+        {open && (
+          <FullBar
+            rows={rows}
+            vitals={vitals}
+            onLeave={() => setOpen(false)}
+            onTools={() => {
+              setOpen(false);
+              setLeftRail(true);
+            }}
+          />
+        )}
+      </AnimatePresence>
+    </>
+  );
+}
+
+function SlimClock({ now }: { now: number }) {
+  const d = new Date(now);
+  return (
+    <div className="spine-node mt-5 flex flex-col items-center" aria-label="Time">
+      <span className="spine-time">{d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
+      <span className="spine-date">
+        {d.toLocaleDateString([], { weekday: "short" })} {d.getDate()}
+      </span>
+    </div>
+  );
+}
+
+function SlimProject({ row, now }: { row: Row; now: number }) {
+  const { news, pulse } = row;
+  const busy = (pulse?.agents.length ?? 0) > 0;
+  return (
+    <div
+      className="spine-node spine-proj"
+      title={`${news.project.name}: changed ${agoLong(pulse?.lastChange ?? null, now)}`}
+    >
+      {news.waiting > 0 && <span className="spine-badge">{news.waiting}</span>}
+      <span className="spine-proj-name">{shortName(news.project.name)}</span>
+      <span className="spine-proj-meta">
+        <i className={busy ? "live" : ""} />
+        {agoShort(pulse?.lastChange ?? null, now)}
+      </span>
+    </div>
+  );
+}
+
+function SlimGauge({ label, value }: { label: string; value: number | null | undefined }) {
+  const pct = value == null ? null : Math.round(value);
+  return (
+    <div className="spine-node spine-gauge">
+      <span className="spine-gauge-label">{label}</span>
+      <span className="spine-gauge-value">{pct == null ? "–" : `${pct}%`}</span>
+      <span className="spine-bar">
+        <span style={{ width: `${pct ?? 0}%` }} className={pct != null && pct >= 85 ? "hot" : ""} />
+      </span>
+    </div>
+  );
+}
+
+function FullBar({
+  rows,
+  vitals,
+  onLeave,
+  onTools,
+}: {
+  rows: Row[];
+  vitals: Vitals | null;
+  onLeave: () => void;
+  onTools: () => void;
+}) {
+  const now = useNow(1000);
   const focusMode = useWorkspaceStore((s) => s.focusMode);
   const glanceMode = useWorkspaceStore((s) => s.glanceMode);
   const theaterMode = useWorkspaceStore((s) => s.theaterMode);
   const presenceState = useWorkspaceStore((s) => s.presenceState);
   const setPresenceState = useWorkspaceStore((s) => s.setPresenceState);
-  const setLeftRail = useWorkspaceStore((s) => s.setLeftRail);
-  const chrome = getMotionPresets(prefersReducedMotion()).chrome;
+  const panels = useWorkspaceStore((s) => s.panels);
+  const titles = Object.fromEntries(panels.map((p) => [p.id, p.title]));
+  const d = new Date(now);
+  const reduced = prefersReducedMotion();
 
-  const activeKey: NavKey | null = focusMode
-    ? "focus"
-    : glanceMode
-      ? "glance"
-      : theaterMode
-        ? "deep"
-        : null;
-
+  const activeKey: NavKey | null = focusMode ? "focus" : glanceMode ? "glance" : theaterMode ? "deep" : null;
   const onNav = (key: NavKey) => {
     const s = useWorkspaceStore.getState();
     if (key === "focus") s.toggleFocusMode();
@@ -44,74 +222,131 @@ export function SpineShell() {
 
   return (
     <motion.aside
-      initial={chrome.initial}
-      animate={chrome.animate}
-      exit={chrome.exit}
-      transition={chrome.transition}
-      aria-label="Flow spine"
-      className="spine-shell absolute inset-y-0 left-0 z-[5] flex flex-col items-center border-r border-[var(--edge)] pb-5 pt-12"
-      style={{ width: "var(--spine-w, 86px)" }}
+      initial={reduced ? { opacity: 0 } : { opacity: 0, x: -24 }}
+      animate={{ opacity: 1, x: 0 }}
+      exit={reduced ? { opacity: 0 } : { opacity: 0, x: -24 }}
+      transition={{ duration: 0.18, ease: "easeOut" }}
+      className="spine-full absolute inset-y-0 left-0 z-50 flex w-[320px] flex-col gap-4 overflow-y-auto px-5 pb-4 pt-10"
+      onMouseLeave={onLeave}
+      aria-label="Flow at a glance"
     >
-      <div className="spine-thread" aria-hidden />
-      <div className="spine-aperture" title="HANATRA Flow" />
+      <section>
+        <div className="spine-full-time">
+          {d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+          <small>{String(d.getSeconds()).padStart(2, "0")}</small>
+        </div>
+        <div className="spine-full-date">{d.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" })}</div>
+      </section>
 
-      <div className="mt-6">
-        <span className="spine-word">
-          HANA<em>TRA</em>&nbsp;FLOW
-        </span>
-      </div>
+      <section className="flex flex-col gap-2">
+        <h3 className="spine-h">Projects</h3>
+        {rows.length === 0 && <p className="spine-muted">No current projects set.</p>}
+        {rows.map(({ news, pulse, next }) => {
+          const agents = agentNames(pulse?.agents ?? [], titles);
+          return (
+            <button
+              key={news.project.name}
+              type="button"
+              className="spine-card"
+              onClick={() => useBoardroomStore.getState().open()}
+              title="Open the Boardroom"
+            >
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="spine-card-name">{news.project.name}</span>
+                {news.waiting > 0 && <span className="spine-pill">{news.waiting} waiting</span>}
+              </div>
+              <div className="spine-card-line" title={agents.join(", ")}>
+                <i className={agents.length ? "live" : ""} />
+                <span className="truncate">
+                  {agents.length === 0
+                    ? "No agents"
+                    : `${agents.length === 1 ? "1 agent" : `${agents.length} agents`}: ${agents.join(", ")}`}
+                  <span className="spine-muted"> · changed {agoLong(pulse?.lastChange ?? null, now)}</span>
+                </span>
+              </div>
+              {next && <div className="spine-card-next">Next: {next}</div>}
+            </button>
+          );
+        })}
+      </section>
 
-      <nav className="mb-5 mt-auto flex flex-col items-center gap-4">
-        {NAV.map((item) => (
-          <button
-            key={item.key}
-            type="button"
-            onClick={() => onNav(item.key)}
-            className={`spine-nav-item ${activeKey === item.key ? "on" : ""}`}
-            title={
-              item.key === "focus"
-                ? "Focus mode (Ctrl+Shift+F)"
-                : item.key === "glance"
-                  ? "Glance mode (Ctrl+G)"
-                  : "Theater dim (Ctrl+Shift+T)"
-            }
-          >
-            {item.label}
-          </button>
-        ))}
-      </nav>
+      <section className="grid grid-cols-2 gap-x-4 gap-y-2.5">
+        <h3 className="spine-h col-span-2">Computer</h3>
+        <Meter label="Processor" value={vitals?.cpu ?? null} text={vitals?.cpu != null ? `${Math.round(vitals.cpu)}%` : "–"} />
+        <Meter
+          label="Memory"
+          value={vitals && vitals.memTotalGb ? (100 * vitals.memUsedGb) / vitals.memTotalGb : null}
+          text={vitals ? `${vitals.memUsedGb.toFixed(0)}/${Math.round(vitals.memTotalGb)} GB` : "–"}
+        />
+        <Meter
+          label="Graphics"
+          value={vitals?.gpu ?? null}
+          text={vitals?.gpu != null ? `${Math.round(vitals.gpu)}%` : "–"}
+        />
+        <div
+          title={
+            vitals?.aiReplies != null
+              ? `${vitals.aiReplies.toLocaleString()} Claude Code replies since midnight. Tokens are how AI work is measured.`
+              : "Claude Code, since midnight"
+          }
+        >
+          <div className="spine-meter-head">
+            <span>AI today</span>
+            <b>{vitals?.aiTokens != null ? compact(vitals.aiTokens) : "…"}</b>
+          </div>
+          <div className="spine-muted text-[11px]">
+            {vitals?.aiReplies != null ? `${vitals.aiReplies.toLocaleString()} replies` : "reading…"}
+          </div>
+        </div>
+      </section>
 
-      <div className="flex flex-col items-center gap-3">
-        {/* Director — IDLE breathes cinema, WORKING calms the room */}
-        <div className="flex flex-col items-center gap-2" role="group" aria-label="Director">
+      <section className="mt-auto flex flex-col gap-2 border-t border-[var(--edge)] pt-3">
+        <div className="flex flex-wrap gap-1">
+          {NAV.map((item) => (
+            <button
+              key={item.key}
+              type="button"
+              onClick={() => onNav(item.key)}
+              className={`spine-chip ${activeKey === item.key ? "on" : ""}`}
+              title={item.title}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+        <div className="flex items-center gap-1" role="group" aria-label="Director">
           {(["idle", "working"] as const).map((state) => (
             <button
               key={state}
               type="button"
               onClick={() => setPresenceState(state)}
-              className={`spine-nav-item ${presenceState === state ? "on" : ""}`}
-              title={state === "idle" ? "Idle — cinema on" : "Working — calm room"}
+              className={`spine-chip ${presenceState === state ? "on" : ""}`}
+              title={state === "idle" ? "Idle: cinema on" : "Working: calm room"}
             >
               {state === "idle" ? "IDLE" : "WORKING"}
             </button>
           ))}
+          <button type="button" onClick={onTools} className="spine-chip ml-auto inline-flex items-center gap-1.5" title="Tools & sessions">
+            <Wrench size={11} strokeWidth={1.5} />
+            TOOLS
+          </button>
         </div>
-        <Clock />
-      </div>
-
-      <button
-        type="button"
-        onClick={() => setLeftRail(true)}
-        title="Tools & sessions"
-        className="mt-4 rounded-full border border-[var(--edge)] p-2 text-[var(--lav-faint)] transition-colors hover:border-[var(--edge-hi)] hover:text-[var(--peach)]"
-      >
-        <Wrench size={13} strokeWidth={1.5} />
-      </button>
-
-      <div className="core-node mt-4" aria-hidden>
-        <div className="nring" />
-        <div className="nheart" />
-      </div>
+      </section>
     </motion.aside>
+  );
+}
+
+function Meter({ label, value, text }: { label: string; value: number | null; text: string }) {
+  const pct = value == null ? 0 : Math.max(0, Math.min(100, value));
+  return (
+    <div>
+      <div className="spine-meter-head">
+        <span>{label}</span>
+        <b>{text}</b>
+      </div>
+      <span className="spine-bar wide">
+        <span style={{ width: `${pct}%` }} className={pct >= 85 ? "hot" : ""} />
+      </span>
+    </div>
   );
 }

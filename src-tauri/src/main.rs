@@ -9,6 +9,7 @@ mod models;
 mod pty;
 mod router;
 mod server;
+mod vitals;
 mod webview;
 
 use std::str::FromStr;
@@ -131,6 +132,7 @@ async fn main() {
         .manage(state)
         .setup(|app| {
             gate::install();
+            vitals::start();
             foreground::watch(app.handle());
             Ok(())
         })
@@ -160,6 +162,7 @@ async fn main() {
             boardroom::cmd_boardroom_projects,
             gate::cmd_boardroom_check,
             cmd_is_installed,
+            vitals::cmd_vitals,
             boardroom::cmd_boardroom_answer,
             boardroom::cmd_boardroom_undo,
             boardroom::cmd_boardroom_picture,

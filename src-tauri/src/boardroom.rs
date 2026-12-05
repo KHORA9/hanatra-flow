@@ -60,7 +60,7 @@ fn age(path: &Path) -> Option<Duration> {
 }
 
 /// "ZERO-MERIDIAN" and "Zero Meridian" are the same project. present.mjs does the same.
-fn project_key(name: &str) -> String {
+pub(crate) fn project_key(name: &str) -> String {
     name.chars().filter(char::is_ascii_alphanumeric).map(|c| c.to_ascii_lowercase()).collect()
 }
 
@@ -164,6 +164,14 @@ fn picture(root: &Path, id: &str, name: &str) -> Result<Vec<u8>, String> {
 }
 
 /// The current projects with their folders, for the opening slide.
+/// The current projects as (name, folder), three at most.
+pub(crate) fn project_list(root: &Path) -> Vec<(String, String)> {
+    projects(root)
+        .iter()
+        .filter_map(|p| Some((p["name"].as_str()?.to_owned(), p["folder"].as_str()?.to_owned())))
+        .collect()
+}
+
 fn projects(root: &Path) -> Vec<Value> {
     let list = read_json(&root.join("projects.json")).and_then(|v| v.as_array().cloned()).unwrap_or_default();
     list.into_iter()

@@ -26,11 +26,12 @@ export function WorkspaceCanvas() {
   return (
     // z-10 + isolate: trap panel.zIndex inside this layer so unbounded nextZ
     // can never climb above CommandPalette / Glance (siblings use higher z).
-    <div className="absolute inset-0 z-10 isolate">
+    // Its empty space lets the mouse through to the spine beneath; panels catch it.
+    <div className="pointer-events-none absolute inset-0 z-10 isolate [&>*:not(.canvas-pass)]:pointer-events-auto">
       {/* Empty state — brand-first calm center */}
       {visibleCount === 0 && !focusMode && (
         <motion.div
-          className="flex h-full items-center justify-center"
+          className="canvas-pass flex h-full items-center justify-center"
           initial={m.initial}
           animate={m.animate}
           transition={m.transition}
@@ -53,7 +54,7 @@ export function WorkspaceCanvas() {
       {snapPreview && (
         <motion.div
           aria-hidden
-          className="pointer-events-none absolute rounded-xl"
+          className="canvas-pass pointer-events-none absolute rounded-xl"
           initial={false}
           animate={{
             left: snapPreview.x,
