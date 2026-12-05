@@ -1,6 +1,6 @@
 [package]
 name = "hanatra-flow"
-version = "0.3.0"
+version = "0.3.1"
 description = "HANATRA Flow - Unified AI Workflow Application"
 authors = ["HANATRA"]
 edition = "2021"
