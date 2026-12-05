@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HANATRA Flow: a desk for directing AI agents</title>
+<meta name="description" content="HANATRA Flow is a desktop workspace where your AI coding agents present their work to you, one at a time, and you decide with one click.">
+<meta property="og:title" content="HANATRA Flow">
+<meta property="og:description" content="Your AI agents present their work. You decide.">
+<meta property="og:image" content="img/opening.jpg">
+<link rel="icon" href="img/mark.svg">
+<style>
+@font-face { font-family: "Outfit"; font-weight: 300 600; font-display: swap; src: url("fonts/outfit-500.ttf") format("truetype"); }
+@font-face { font-family: "Syne"; font-weight: 500 700; font-display: swap; src: url("fonts/syne-600.ttf") format("truetype"); }
+:root {
+  --peach: #ffc49b; --peach-hot: #ff9e6d; --burgundy: #4a0e24; --lav: #c7b8e8; --lav-mut: #a894be;
+  --ink: #f7f0ea; --bg: #0b030e; --edge: rgba(199, 184, 232, 0.16);
+  --display: "Syne", system-ui, sans-serif; --ui: "Outfit", system-ui, sans-serif;
+}
+* { box-sizing: border-box; margin: 0; }
+html { background: var(--bg); color: var(--ink); font-family: var(--ui); font-weight: 300; }
+body { background: radial-gradient(90% 60% at 20% 0%, #2a0a1f 0%, var(--bg) 60%) no-repeat; line-height: 1.55; }
+a { color: var(--peach); }
+.wrap { width: min(1240px, 92vw); margin: 0 auto; }
+header { padding: 28px 0; display: flex; align-items: center; gap: 14px; }
+header img { width: 34px; height: 34px; }
+header b { font-family: var(--display); letter-spacing: 0.22em; font-size: 15px; }
+header a { margin-left: auto; text-decoration: none; font-size: 15px; color: var(--lav); }
+header a:hover { color: var(--ink); }
+.hero { padding: 8vh 0 6vh; display: grid; gap: 22px; justify-items: start; }
+h1 { font-family: var(--display); font-weight: 700; font-size: clamp(40px, 6vw, 84px); line-height: 1.02; letter-spacing: -0.01em; max-width: 14ch; }
+h1 em { font-style: normal; background: linear-gradient(135deg, #ffd9bd, #ff9e6d); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.lede { font-size: clamp(18px, 1.6vw, 23px); color: var(--lav); max-width: 46ch; }
+.btn { display: inline-flex; align-items: center; min-height: 50px; padding: 0 30px; border-radius: 99px; background: var(--peach); color: #16040e; font-weight: 600; text-decoration: none; transition: background 0.2s; }
+.btn:hover { background: #ffd7ba; }
+.note { font-size: 15px; color: var(--lav-mut); }
+figure { margin: 0; }
+.shot { border-radius: 14px; overflow: hidden; border: 1px solid var(--edge); box-shadow: 0 40px 120px rgba(0, 0, 0, 0.65), 0 0 80px rgba(110, 24, 54, 0.35); }
+.shot img { display: block; width: 100%; height: auto; }
+.hero-shot { margin: 2vh 0 12vh; }
+section { padding: 9vh 0; display: grid; gap: 4vh; border-top: 1px solid var(--edge); }
+.say { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 4vw; align-items: end; }
+.say h2 { font-family: var(--display); font-weight: 700; font-size: clamp(28px, 3.2vw, 46px); line-height: 1.08; }
+.say p { font-size: clamp(16px, 1.25vw, 19px); color: var(--lav); }
+.kicker { font-family: var(--display); font-size: 13px; letter-spacing: 0.22em; color: var(--peach-hot); text-transform: uppercase; margin-bottom: 12px; display: block; }
+.tools { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+.tools div { padding: 22px; border-radius: 12px; border: 1px solid var(--edge); background: rgba(33, 10, 27, 0.7); }
+.tools b { font-family: var(--display); font-size: 18px; display: block; margin-bottom: 6px; }
+.tools span { color: var(--lav); font-size: 15px; }
+footer { padding: 8vh 0 10vh; border-top: 1px solid var(--edge); display: flex; flex-wrap: wrap; gap: 18px 40px; align-items: center; color: var(--lav-mut); font-size: 15px; }
+footer .btn { margin-left: auto; }
+@media (max-width: 800px) {
+  .say { grid-template-columns: 1fr; }
+  .tools { grid-template-columns: 1fr 1fr; }
+  footer .btn { margin-left: 0; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <img src="img/mark.svg" alt="">
+    <b>HANATRA FLOW</b>
+    <a href="https://github.com/KHORA9/hanatra-flow">Code on GitHub</a>
+  </header>
+
+  <div class="hero">
+    <h1>Your agents present. <em>You decide.</em></h1>
+    <p class="lede">A desktop workspace for directing AI coding agents. When one finishes, it steps up and shows you the result. You answer with one click, and it carries on.</p>
+    <a class="btn" href="https://github.com/KHORA9/hanatra-flow">See the code</a>
+    <p class="note">Free and open source, for Windows. Not packaged for download yet.</p>
+  </div>
+  <figure class="shot hero-shot"><img src="img/opening.jpg" alt="The Boardroom's opening slide: one card per project saying what happened and what is next" width="2200" height="919"></figure>
+
+  <section>
+    <div class="say">
+      <div><span class="kicker">The Boardroom</span><h2>Finished work, presented like a meeting</h2></div>
+      <p>Agents hand in a slide: a picture, the result in a few plain words, whether anyone checked it, and the biggest risk. No code, no file paths. You accept it, or send it back with one line, and the agent gets your answer in its own window.</p>
+    </div>
+    <figure class="shot"><img src="img/done-1.jpg" alt="A finished-work slide with a screenshot, the result, who checked it and the risk" width="2200" height="919" loading="lazy"></figure>
+  </section>
+
+  <section>
+    <div class="say">
+      <div><span class="kicker">Decisions</span><h2>Two or three options, one click</h2></div>
+      <p>When an agent needs a choice only you can make, it lays out the options side by side with its recommendation marked. You pick one, and it moves on. Nothing is approved, published or paid for without your click.</p>
+    </div>
+    <figure class="shot"><img src="img/decision.jpg" alt="A decision slide with three options and one marked as recommended" width="2200" height="919" loading="lazy"></figure>
+  </section>
+
+  <section>
+    <div class="say">
+      <div><span class="kicker">The desk</span><h2>It waits for you, quietly</h2></div>
+      <p>A small bubble at the bottom of the screen says how many are ready to present. The Boardroom never takes over the screen by itself: it opens when you click.</p>
+    </div>
+    <figure class="shot"><img src="img/desk-bubble.jpg" alt="Flow's desk with the bubble at the bottom saying 3 ready to present" width="2200" height="919" loading="lazy"></figure>
+  </section>
+
+  <section>
+    <div class="say">
+      <div><span class="kicker">No skipping</span><h2>Every agent presents</h2></div>
+      <p>Inside Flow, an agent that changed one of your current projects can't simply finish. Flow checks the project's files itself, so it doesn't rely on the agent's word. If an agent still stays quiet, Flow puts up a slide of its own.</p>
+    </div>
+    <div class="tools">
+      <div><b>Claude Code</b><span>Held to the rule; your answers come back into its session.</span></div>
+      <div><b>Antigravity</b><span>Held to the rule in Flow; noticed outside it.</span></div>
+      <div><b>opencode</b><span>Held to the rule; answers arrive as a message.</span></div>
+      <div><b>Freebuff</b><span>Watched: Flow speaks up for it a minute after it stops.</span></div>
+    </div>
+  </section>
+
+  <footer>
+    <span>HANATRA Flow · built with Tauri and React · runs on your own computer</span>
+    <a class="btn" href="https://github.com/KHORA9/hanatra-flow">See the code</a>
+  </footer>
+</div>
+</body>
+</html>
