@@ -73,7 +73,9 @@ jobs:
           cd src-tauri/target/release/bundle
           # Attach installers + their .sig signatures + the updater manifest
           FILES=()
-          for f in nsis/*-setup.exe msi/*.msi latest.json; do
+          # A copy under one fixed name: the website's download button always points at it.
+          cp nsis/*-setup.exe HANATRA-Flow-Setup.exe
+          for f in HANATRA-Flow-Setup.exe nsis/*-setup.exe msi/*.msi latest.json; do
             [ -f "$f" ] && FILES+=("$f")
             [ -f "$f.sig" ] && FILES+=("$f.sig")
           done

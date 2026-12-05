@@ -209,7 +209,7 @@ function AminaTab() {
       {error && (
         <div className="mb-2 flex items-center gap-2 rounded-lg bg-red-500/10 px-3 py-2 text-[11px] text-red-300/90">
           <Unplug size={11} />
-          <span className="truncate">Narrator not reachable on :8721 — start it with human-layer\start-narrator.ps1</span>
+          <span className="truncate">Amina's live feed isn't running on this computer.</span>
         </div>
       )}
 

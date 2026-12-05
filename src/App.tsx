@@ -1,4 +1,5 @@
 ﻿import { useEffect, useState, useRef } from "react";
+import { startAutoUpdate } from "@/lib/auto-update";
 import {
   useWorkspaceStore,
   type PanelType,
@@ -57,6 +58,11 @@ const MAX_VISIBLE_PILLS = 4;
 
 export default function App() {
   const { hydrated, restored } = useWorkspacePersistence();
+
+  // New versions arrive by themselves: downloaded quietly, installed on close.
+  useEffect(() => {
+    void startAutoUpdate();
+  }, []);
 
   // P1-5: pre-warm the palette settings cache once the boot layout hydrate
   // lands, so the first Ctrl+K is render-only (no async populate flash).

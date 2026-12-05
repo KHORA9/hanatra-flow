@@ -159,6 +159,7 @@ async fn main() {
             boardroom::cmd_boardroom_list,
             boardroom::cmd_boardroom_projects,
             gate::cmd_boardroom_check,
+            cmd_is_installed,
             boardroom::cmd_boardroom_answer,
             boardroom::cmd_boardroom_undo,
             boardroom::cmd_boardroom_picture,
@@ -182,6 +183,21 @@ async fn cmd_api_token(state: tauri::State<'_, Arc<AppState>>) -> Result<String,
 #[tauri::command]
 async fn cmd_api_port(state: tauri::State<'_, Arc<AppState>>) -> Result<u16, String> {
     Ok(state.api_port)
+}
+
+/// Only the installed app updates itself: it sits beside its installer's
+/// uninstaller, or where installers put programs. A copy run from source never does.
+#[tauri::command]
+fn cmd_is_installed() -> bool {
+    let Ok(exe) = std::env::current_exe() else { return false };
+    let Some(dir) = exe.parent() else { return false };
+    let under = |var: &str, sub: &str| {
+        std::env::var_os(var).is_some_and(|base| dir.starts_with(std::path::PathBuf::from(base).join(sub)))
+    };
+    dir.join("uninstall.exe").is_file()
+        || under("ProgramFiles", "")
+        || under("ProgramFiles(x86)", "")
+        || under("LOCALAPPDATA", "Programs")
 }
 
 /// Proxy a read-only GET to the Human-Layer narrator feed (127.0.0.1:8721).
