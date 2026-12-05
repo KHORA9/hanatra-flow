@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { antigravity, atStop, beforeTool, check, MAX_BLOCKS, onlyReads, OUTSIDE, QUIET_MS, sweep, watch } from "./gate.mjs";
+import { antigravity, atStop, beforeTool, check, MAX_BLOCKS, onlyReads, OUTSIDE, outside, QUIET_MS, sweep, watch } from "./gate.mjs";
 import { asClaude } from "./flow-opencode.js";
 import { claim, collectPanel, handIn, setProjects, UNDO_MS } from "./present.mjs";
 
@@ -226,3 +226,68 @@ describe("tools without hooks", () => {
     expect(collectPanel("panel-1", dir)).toEqual([]);
   });
 });
+
+describe("a studio window outside Flow", () => {
+  const studio = (hook_event_name, more = {}, panel = "studio-tenant") =>
+    outside({ hook_event_name, session_id: "st1", cwd: game, ...more }, panel, dir);
+  const shell = (command) => {
+    studio("PreToolUse", { tool_name: "Bash", tool_input: { command } });
+    return () => studio("PostToolUse", { tool_name: "Bash", tool_input: { command } });
+  };
+
+  it("its changes are its own: a watched Freebuff is not blamed for them", async () => {
+    studio("SessionStart");
+    watch("Freebuff", "panel-3", base, dir);
+    await tick();
+    const done = shell("python make.py");
+    write("made.txt", "by the studio\n");
+    done();
+    check("panel-3", dir);
+    expect(slides()).toEqual([]);
+    write("theirs.txt", "by Freebuff\n"); // still noticed: only the studio's files moved
+    check("panel-3", dir);
+    expect(slides()).toMatchObject([{ panel: "panel-3", points: [expect.stringMatching(/Freebuff/)] }]);
+  });
+
+  it("is never held back; what it leaves unpresented becomes a slide naming it, once; a hand-in clears it", async () => {
+    await tick();
+    studio("PreToolUse", { tool_name: "Edit", tool_input: { file_path: path.join(game, "a.txt") } });
+    write("a.txt", "studio edit\n");
+    expect(studio("Stop", { background_tasks: [{ id: "x", status: "running", command: "bash tools/evidence.sh" }] })).toBeNull();
+    expect(slides()).toEqual([]); // still waiting on its own long check
+    expect(studio("Stop")).toBeNull();
+    expect(slides()).toMatchObject([{ project: "TENANT", panel: "studio-tenant", points: [expect.stringMatching(/studio window/)] }]);
+    studio("Stop");
+    expect(slides()).toHaveLength(1);
+    await tick();
+    const done = shell("python more.py");
+    write("b.txt", "more\n");
+    done();
+    handIn({ project: "TENANT", kind: "done", title: "More", checked: { state: "no" } }, dir, "studio-tenant");
+    studio("Stop");
+    expect(slides()).toHaveLength(2); // its own hand-in, no new Flow slide
+  });
+
+  it("when it ends it answers only for its own files; Flow's start-up leaves a live one alone", async () => {
+    studio("SessionStart");
+    await tick();
+    write("other.txt", "someone else\n"); // not this window's
+    studio("PreToolUse", { tool_name: "Edit", tool_input: { file_path: path.join(game, "mine.txt") } });
+    write("mine.txt", "studio\n");
+    sweep(undefined, Date.now() + 1000, dir); // Flow starting up
+    expect(slides()).toEqual([]);
+    expect(fs.existsSync(path.join(dir, "gate", "st1.jsonl"))).toBe(true);
+    studio("SessionEnd");
+    const s = slides();
+    expect(s).toHaveLength(1);
+    expect(s[0].points[0]).toMatch(/studio window/);
+    expect(JSON.parse(fs.readFileSync(path.join(dir, fs.readdirSync(dir).find((d) => fs.existsSync(path.join(dir, d, "seen.json"))), "seen.json"), "utf8"))).not.toHaveProperty("other.txt");
+    expect(fs.existsSync(path.join(dir, "gate", "st1.jsonl"))).toBe(false);
+  });
+
+  it("Flow's own terminals keep their normal hooks", () => {
+    expect(outside({ hook_event_name: "SessionStart", session_id: "x", cwd: game }, "panel-1", dir)).toBeNull();
+    expect(fs.existsSync(path.join(dir, "gate", "x.jsonl"))).toBe(false);
+  });
+});
+

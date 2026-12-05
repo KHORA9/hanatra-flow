@@ -19,6 +19,8 @@
  *   node gate.mjs watch <tool>           a session without hooks starts in this terminal
  *   node gate.mjs check <panel>          it came to rest: report what it left unpresented
  *   node gate.mjs follow <session> <pid> started by watch: checks until the tool's terminal ends
+ *   node gate.mjs outside               hooks of a Claude session outside Flow that wants to be known
+ *                                        (FLOW_PANEL = its name): its changes are its own, never another's
  *
  * What counts as a change is read from git, not from what the agent says.
  * Notes (.md) and ignored files don't count. A slide covers everything up to
@@ -197,7 +199,8 @@ export function close(file, dir = boardroomDir()) {
   }
   const journal = readJournal(taken);
   const panel = journal.find((e) => e.panel)?.panel;
-  if (panel) report(owed(journal, panel, dir), panel, dir);
+  // A studio window works beside others in the same folders: only its own files are its debt.
+  if (panel) report(isStudio(panel) ? ownDebts(journal, panel, dir) : owed(journal, panel, dir), panel, dir, isStudio(panel) ? STUDIO_TOOL : "");
   fs.rmSync(taken, { force: true });
 }
 
@@ -206,8 +209,13 @@ export function sweep(panel, before = Date.now(), dir = boardroomDir()) {
   const failed = [];
   for (const j of journals(dir)) {
     const cutOff = Number(/\.(\d+)\.closing$/.exec(j.name)?.[1] ?? NaN);
+    // A studio window closes its own journal when it ends; a start-up sweep leaves a live one alone
+    // and clears one left behind by a window that crashed.
+    const lastT = Math.max(0, ...j.events.map((e) => e.t ?? 0));
     const due = j.name.endsWith(".jsonl")
-      ? (!panel || j.panel === panel) && !(j.events[0]?.t >= before)
+      ? isStudio(j.panel)
+        ? !panel && Date.now() - lastT > STUDIO_STALE_MS
+        : (!panel || j.panel === panel) && !(j.events[0]?.t >= before)
       : Date.now() - cutOff > CLOSING_MS;
     try {
       if (due) close(j.file, dir);
@@ -276,6 +284,69 @@ export function antigravity(d, panel, dir = boardroomDir()) {
   const tasks = d.fullyIdle === false ? [{ id: "antigravity-background", status: "running" }] : [];
   const reason = atStop({ session_id: d.conversationId, background_tasks: tasks }, panel, dir);
   return reason ? { decision: "continue", reason } : null;
+}
+
+/**
+ * A Claude Code session outside Flow that asked to be known (the director's studio windows, run by
+ * D:/HANATRA/studio-kit): its own hooks call `gate.mjs outside`, with FLOW_PANEL set to its own name.
+ * Flow notes what it changes, so those changes are its own and never blamed on another agent
+ * (a watched Freebuff, say). It presents with the same FLOW_PANEL, so its slides count. Like
+ * Antigravity outside Flow it is never held back; what it leaves unpresented becomes Flow's slide
+ * naming it. Shell commands are traced by what changed while they ran.
+ */
+export function outside(d, panel, dir = boardroomDir(), tool = STUDIO_TOOL) {
+  if (!isPanel(panel) || !isStudio(panel)) return null; // only studio windows; Flow's own terminals use the normal hooks
+  const event = d.hook_event_name;
+  const file = journalFile(d.session_id, dir);
+  if (event === "SessionStart") return note(d.session_id, { panel }, dir), null;
+  if (event === "PreToolUse") {
+    if (!fs.existsSync(file)) note(d.session_id, { panel }, dir); // started before Flow knew it
+    return beforeTool(d, panel, dir), null;
+  }
+  if (event === "PostToolUse" && SHELLS.has(d.tool_name)) {
+    const journal = readJournal(file);
+    const began = [...journal].reverse().find((e) => e.work && !e.file)?.t;
+    if (!began) return null;
+    const skip = othersFiles(panel, dir);
+    for (const p of projectList(dir)) {
+      const key = projectKey(p.name);
+      let files = [];
+      try {
+        files = changedSince(p.folder, began, [], skip);
+      } catch {
+        continue; // not a git folder
+      }
+      const top = files.length ? gitTop(p.folder) : "";
+      const known = new Set(journal.flatMap((e) => e.file ?? []));
+      for (const f of files) {
+        const full = norm(path.join(top, f));
+        if (!known.has(full)) note(d.session_id, { panel, about: [key], work: true, file: full }, dir);
+      }
+    }
+    return null;
+  }
+  if (event === "SessionEnd") return close(file, dir), null;
+  if (event !== "Stop") return null;
+  // Waiting on its own background work (a long check, say) is not finishing.
+  if ((d.background_tasks ?? []).some((t) => t.status === "running" && !/present\.mjs/.test(t.command ?? ""))) return null;
+  const debts = ownDebts(readJournal(file), panel, dir);
+  if (debts.length) report(debts, panel, dir, tool);
+  return null;
+}
+
+const STUDIO_TOOL = "A studio window, outside Flow,";
+/** A studio window quiet for this long has ended without saying so (crashed). */
+const STUDIO_STALE_MS = 12 * 3600_000;
+const isStudio = (panel) => /^studio-/.test(panel ?? "");
+
+/** What a session outside Flow left unpresented, counting only the files it changed itself. */
+function ownDebts(journal, panel, dir) {
+  const own = new Set(journal.flatMap((e) => (e.work && e.file ? [e.file] : [])));
+  return owed(journal, panel, dir).flatMap((x) => {
+    const top = gitTop(projectList(dir).find((p) => p.name === x.name).folder);
+    const files = x.files.filter((f) => own.has(norm(path.join(top, f))));
+    return files.length ? [{ ...x, files }] : [];
+  });
 }
 
 /** A tool without hooks starts in this terminal: from now on, its changes are watched. */
@@ -360,6 +431,15 @@ function main() {
       windowsHide: true,
     });
     child.unref();
+    return;
+  }
+  if (mode === "outside") {
+    // Never a refusal: it only notes, and reports what was left unpresented.
+    try {
+      outside(JSON.parse(fs.readFileSync(0, "utf8")), panel, dir);
+    } catch (e) {
+      console.error(`Boardroom check: ${e.message}`);
+    }
     return;
   }
   if (mode === "agy") {

@@ -167,7 +167,12 @@ function seenFiles(folder, panel, dir) {
   const top = path.resolve(git(folder, "rev-parse", "--show-toplevel")[0]);
   const starts = journals(dir).filter((j) => j.panel === panel && j.events.length).map((j) => j.events[0].t);
   if (!starts.length) return {};
-  const files = changedSince(folder, Math.min(...starts), [], othersFiles(panel, dir));
+  let files = changedSince(folder, Math.min(...starts), [], othersFiles(panel, dir));
+  // A studio window (outside Flow, beside other agents) covers only the files it changed itself.
+  if (/^studio-/.test(panel)) {
+    const own = new Set(journals(dir).filter((j) => j.panel === panel).flatMap((j) => j.events.flatMap((e) => e.file ?? [])));
+    files = files.filter((f) => own.has(norm(path.join(top, f))));
+  }
   return Object.fromEntries(files.map((f) => [f, print(path.join(top, f))]));
 }
 
