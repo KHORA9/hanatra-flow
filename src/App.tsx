@@ -1,5 +1,6 @@
 ﻿import { useEffect, useState, useRef } from "react";
-import { startAutoUpdate } from "@/lib/auto-update";
+import { noteIfUpdated, startAutoUpdate } from "@/lib/auto-update";
+import { UpdatingCard } from "@/components/UpdateIndicator";
 import {
   useWorkspaceStore,
   type PanelType,
@@ -61,6 +62,7 @@ export default function App() {
 
   // New versions arrive by themselves: downloaded quietly, installed on close.
   useEffect(() => {
+    void noteIfUpdated().catch(() => {});
     void startAutoUpdate();
   }, []);
 
@@ -268,6 +270,8 @@ export default function App() {
   }, [brandEmptyDock]);
 
   return (
+    <>
+    <UpdatingCard />
     <div
       // Safety net: the root must never scroll (overflow-hidden has no
       // scrollbar to undo it). Focusing an off-screen input — xterm's helper
@@ -378,6 +382,7 @@ export default function App() {
         )}
       </div>
     </div>
+    </>
   );
 }
 

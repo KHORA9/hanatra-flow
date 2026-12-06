@@ -3,6 +3,7 @@ import { getNarratorFeed, narratorFetch, type NarratorFeedLine } from "@/lib/nar
 import { useRadarStore, pendingAlerts, alertVerb, jumpToNextAlert } from "@/stores/radar-store";
 import { useWorkspaceStore } from "@/stores/workspace-store";
 import { RADAR_COLOR } from "@/components/RadarDot";
+import { UpdateChip } from "@/components/UpdateIndicator";
 import type { RadarState } from "@/lib/agent-radar";
 import { waitingSlides } from "@/lib/boardroom";
 import { unpreparedAlerts, useBoardroomStore } from "@/stores/boardroom-store";
@@ -175,6 +176,7 @@ export function PresenceCapsule() {
               : `${one.project} ${one.kind === "decision" ? "needs your decision" : "is ready to present"}`}
           </span>
         </div>
+        <UpdateChip />
       </div>
     );
   }
@@ -209,6 +211,7 @@ export function PresenceCapsule() {
             {alertDetail ? <span className="opacity-60"> — {alertDetail}</span> : null}
           </span>
         </div>
+        <UpdateChip />
       </div>
     );
   }
@@ -225,6 +228,7 @@ export function PresenceCapsule() {
           {line}
         </span>
       </div>
+      <UpdateChip />
     </div>
   );
 }
