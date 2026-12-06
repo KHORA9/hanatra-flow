@@ -45,7 +45,8 @@ jobs:
           # was produced by the Tauri bundler (createUpdaterArtifacts).
           SETUP=$(ls nsis/*-setup.exe)
           SIG="${SETUP}.sig"
-          URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/$(basename "${SETUP}")"
+          # GitHub stores "HANATRA Flow_x.y.z" as "HANATRA.Flow_x.y.z": the link must match.
+          URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/$(basename "${SETUP}" | tr ' ' '.')"
           SIGNATURE=$(cat "${SIG}")
           PUB_DATE=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
           cat > latest.json <<EOF
