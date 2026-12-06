@@ -477,6 +477,14 @@ async function main([first, second, ...rest]) {
     return console.log("Withdrawn.");
   }
   if (first === "answers") {
+    // Collecting takes the answers away: only a session in that project's own folder may do it.
+    const list = projectList(dir);
+    const own = list.find((p) => projectKey(p.name) === projectKey(second ?? ""));
+    if (list.length && !own) throw new Error(`${second} is not one of the director's current projects: no answers to collect.`);
+    const rel = own?.folder ? path.relative(path.resolve(own.folder), process.cwd()) : null;
+    if (own?.folder && (rel.startsWith("..") || path.isAbsolute(rel))) {
+      throw new Error(`Only a session working in ${own.folder} may collect ${own.name}'s answers: collecting takes them away from it.`);
+    }
     const { told, soon } = collect(second ?? "", dir);
     told.forEach((x) => console.log(x));
     if (soon) return console.log("An answer was given just now and can still be undone. Ask again in 10 seconds.");
