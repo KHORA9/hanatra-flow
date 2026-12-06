@@ -11,6 +11,8 @@ import { check } from "@tauri-apps/plugin-updater";
  * from source is a developer's, and would otherwise install Flow over the top.
  */
 const RECHECK_MS = 6 * 3600 * 1000;
+/** Closed mid-download: Flow is already off screen and finishes the download this long at most. */
+export const CLOSE_WAIT_MS = 10 * 60 * 1000;
 
 export interface Pending {
   download: () => Promise<void>;
@@ -23,6 +25,8 @@ export interface UpdateDeps {
   /** Called once with what to do when the window is asked to close. */
   onClose: (beforeClose: () => Promise<void>) => void;
   every: (ms: number, fn: () => void) => void;
+  /** Waits `ms`; replaceable in tests. */
+  wait?: (ms: number) => Promise<void>;
 }
 
 const realDeps: UpdateDeps = {
@@ -35,6 +39,8 @@ const realDeps: UpdateDeps = {
       if (busy) return;
       busy = true;
       event.preventDefault();
+      // Off screen at once: a download still finishing must not hold the window up.
+      await win.hide().catch(() => {});
       await beforeClose();
       // On Windows the installer has already ended this process; elsewhere, close now.
       await win.destroy();
@@ -51,18 +57,27 @@ export async function startAutoUpdate(deps: UpdateDeps = realDeps): Promise<"ski
     return "skipped";
   }
   let ready: Pending | null = null;
-  const look = async () => {
-    if (ready) return;
-    try {
-      const found = await deps.find();
-      if (!found) return;
-      await found.download();
-      ready = found;
-    } catch (err) {
-      console.warn("[flow] update check failed", err);
-    }
+  let inFlight: Promise<void> | null = null;
+  const look = () => {
+    if (ready) return Promise.resolve();
+    inFlight ??= (async () => {
+      try {
+        const found = await deps.find();
+        if (!found) return;
+        await found.download();
+        ready = found;
+      } catch (err) {
+        console.warn("[flow] update check failed", err);
+      } finally {
+        inFlight = null;
+      }
+    })();
+    return inFlight;
   };
+  const wait = deps.wait ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
   deps.onClose(async () => {
+    // Closed before the download finished (a slow connection): let it finish first.
+    if (!ready && inFlight) await Promise.race([inFlight, wait(CLOSE_WAIT_MS)]);
     if (!ready) return;
     try {
       await ready.install();

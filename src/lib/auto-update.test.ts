@@ -25,6 +25,30 @@ describe("automatic updates", () => {
     expect(pending.install).toHaveBeenCalledOnce();
   });
 
+  it("closed mid-download, finishes the download and then installs", async () => {
+    let finish: () => void = () => {};
+    const { d, pending, close } = deps(true, true);
+    pending.download.mockImplementation(() => new Promise<void>((r) => (finish = r)));
+    d.wait = () => new Promise(() => {}); // the time limit never runs out here
+    void startAutoUpdate(d);
+    await new Promise((r) => setTimeout(r, 0)); // the download has started
+    const closing = close();
+    expect(pending.install).not.toHaveBeenCalled();
+    finish();
+    await closing;
+    expect(pending.install).toHaveBeenCalledOnce();
+  });
+
+  it("gives up waiting for a download that never ends", async () => {
+    const { d, pending, close } = deps(true, true);
+    pending.download.mockImplementation(() => new Promise<void>(() => {}));
+    d.wait = async () => {};
+    void startAutoUpdate(d);
+    await new Promise((r) => setTimeout(r, 0)); // the download has started
+    await close();
+    expect(pending.install).not.toHaveBeenCalled();
+  });
+
   it("leaves a copy run from source alone, and closes normally without an update", async () => {
     const src = deps(false, true);
     expect(await startAutoUpdate(src.d)).toBe("skipped");
