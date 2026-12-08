@@ -1020,6 +1020,7 @@ mod tests {
     }
 
     #[tokio::test]
+    #[cfg_attr(not(windows), ignore = "head terminals run cmd.exe: Windows only")]
     async fn a_head_terminal_is_task_owned_and_runs_a_real_shell() {
         use futures::{SinkExt, StreamExt};
         use tokio_tungstenite::tungstenite::Message;

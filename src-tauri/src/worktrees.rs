@@ -780,6 +780,13 @@ fn valid_relative_path(file: &str) -> bool {
     if path.is_absolute() {
         return false;
     }
+    // A drive prefix ("C:/x", or drive-relative "C:x") is never inside the
+    // task, on any platform; Path::is_absolute misses both off Windows and
+    // the second one on Windows too.
+    let bytes = file.as_bytes();
+    if bytes.len() >= 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':' {
+        return false;
+    }
     !file
         .split(['/', '\\'])
         .any(|part| part == ".." || part.is_empty())
@@ -1179,6 +1186,7 @@ mod tests {
         assert!(!valid_relative_path("../secret.txt"));
         assert!(!valid_relative_path("src/../../secret.txt"));
         assert!(!valid_relative_path("C:/Windows/win.ini"));
+        assert!(!valid_relative_path("C:win.ini"));
         assert!(!valid_relative_path("/etc/passwd"));
         assert!(!valid_relative_path(""));
     }
@@ -1440,11 +1448,9 @@ mod tests {
             let between = || match race {
                 1 => {
                     let tip = test_git(&repo, &["rev-parse", &full_ref]).trim().to_string();
-                    let out = Command::new("git")
-                        .arg("-C").arg(&repo)
-                        .args(["commit-tree", &tree, "-p", &tip, "-m", "raced"])
-                        .output().unwrap();
-                    let next = String::from_utf8_lossy(&out.stdout).trim().to_string();
+                    let next = test_git(&repo, &["commit-tree", &tree, "-p", &tip, "-m", "raced"])
+                        .trim()
+                        .to_string();
                     test_git(&repo, &["update-ref", &full_ref, &next]);
                     *raced_oid.borrow_mut() = Some(next);
                 }
