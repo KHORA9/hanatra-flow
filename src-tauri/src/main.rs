@@ -433,6 +433,7 @@ async fn cmd_task_create(
     name: String,
     base: Option<String>,
     share_deps: Option<bool>,
+    brief: Option<String>,
 ) -> Result<worktrees::TaskWorktree, String> {
     worktrees::create(
         &state.db,
@@ -440,6 +441,7 @@ async fn cmd_task_create(
         &name,
         base.as_deref(),
         share_deps.unwrap_or(false),
+        brief.as_deref(),
     )
     .await
 }
@@ -474,8 +476,15 @@ async fn cmd_task_remove(
     state: tauri::State<'_, Arc<AppState>>,
     id: String,
     force: Option<bool>,
-) -> Result<String, String> {
-    worktrees::remove(&state.db, &id, force.unwrap_or(false)).await
+    delete_branch: Option<bool>,
+) -> Result<worktrees::RemoveResult, String> {
+    worktrees::remove(
+        &state.db,
+        &id,
+        force.unwrap_or(false),
+        delete_branch.unwrap_or(false),
+    )
+    .await
 }
 
 /// Review room (S2): notes pinned to a line of one task's diff.

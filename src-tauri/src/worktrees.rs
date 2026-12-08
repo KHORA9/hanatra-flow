@@ -6,8 +6,9 @@
 //!
 //! Safety: git is always spawned as a child process with argument vectors —
 //! never through a shell — and every call has a hard timeout. Removing a task
-//! keeps its branch (Orca does the same): the work is never silently thrown
-//! away because a folder was deleted.
+//! keeps its branch unless the caller asks for it to go too, and even then a
+//! branch is deleted only when it holds no work of its own (see
+//! `delete_branch_if_safe`): the work is never silently thrown away.
 
 use std::io::Read;
 use std::path::{Path, PathBuf};
@@ -30,6 +31,14 @@ const MAX_GIT_OUTPUT: u64 = 8 * 1024 * 1024;
 const MAX_GIT_STDERR: u64 = 64 * 1024;
 /// Most changed files listed per status refresh.
 const MAX_CHANGED_FILES: usize = 500;
+/// Longest task brief, in characters. A brief is a few sentences, not a spec.
+pub const MAX_BRIEF_CHARS: usize = 2000;
+
+/// The brief lives in the task's notes (settings key `task-notes:<id>`), so
+/// it is the same text the Task Space notes tab already shows and edits.
+pub fn notes_key(task_id: &str) -> String {
+    format!("task-notes:{task_id}")
+}
 
 #[derive(Debug, Clone, serde::Serialize, sqlx::FromRow)]
 pub struct TaskWorktree {
@@ -411,6 +420,7 @@ pub async fn create(
     name: &str,
     base: Option<&str>,
     share_deps: bool,
+    brief: Option<&str>,
 ) -> Result<TaskWorktree, String> {
     let name = name.trim();
     if name.is_empty() {
@@ -418,6 +428,12 @@ pub async fn create(
     }
     if name.chars().count() > 60 {
         return Err("Task name is too long (60 characters max)".to_string());
+    }
+    let brief = brief.map(str::trim).unwrap_or("");
+    if brief.chars().count() > MAX_BRIEF_CHARS {
+        return Err(format!(
+            "The task note is too long ({MAX_BRIEF_CHARS} characters max)"
+        ));
     }
     let slug = slugify(name)?;
     let base = base.map(str::trim).filter(|b| !b.is_empty()).unwrap_or("HEAD");
@@ -467,6 +483,8 @@ pub async fn create(
     let branch_for_git = branch.clone();
     let base_for_git = base.clone();
     let shared = tokio::task::spawn_blocking(move || {
+        // Never check a branch out while a removal is deciding whether to delete it.
+        let _held = BRANCH_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         create_worktree(
             &root_for_git,
             &path_for_git,
@@ -520,6 +538,18 @@ pub async fn create(
         })
         .await;
         return Err(format!("could not register the task: {e}"));
+    }
+
+    if !brief.is_empty() {
+        // The task exists either way; a lost note must not undo a real folder.
+        if let Err(e) = sqlx::query("INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)")
+            .bind(notes_key(&row.id))
+            .bind(brief)
+            .execute(pool)
+            .await
+        {
+            tracing::warn!("task {} created but its note was not saved: {e}", row.id);
+        }
     }
 
     Ok(row)
@@ -823,7 +853,144 @@ pub async fn diff(pool: &SqlitePool, id: &str, file: &str) -> Result<TaskDiff, S
         .map_err(|e| format!("diff crashed: {e}"))?
 }
 
-pub async fn remove(pool: &SqlitePool, id: &str, force: bool) -> Result<String, String> {
+/// What happened to a task's branch when the task was removed.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum BranchOutcome {
+    /// Deleted: it held no commits beyond the task's base.
+    Removed,
+    /// The caller did not ask for the branch to go.
+    KeptByChoice,
+    /// It has this many commits beyond the task's starting point; never deleted.
+    HasCommits { count: u32 },
+    /// No other branch or tag holds these commits; deleting would lose them.
+    OnlyCopy { count: u32 },
+    /// Another worktree has it checked out.
+    CheckedOutElsewhere,
+    /// It is the repository's current branch.
+    CurrentBranch,
+    /// There was no such branch.
+    NotFound,
+    /// It moved between the safety checks and the delete, so it was kept.
+    Moved,
+    /// A check could not run; kept to be safe.
+    CheckFailed { reason: String },
+}
+
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct RemoveResult {
+    pub folder_removed: bool,
+    pub branch: String,
+    pub branch_outcome: BranchOutcome,
+}
+
+/// One branch deletion at a time across the app: the safety checks and the
+/// delete must not interleave with another removal touching the same refs.
+static BRANCH_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+fn branch_checked_out(repo: &Path, full_ref: &str) -> Result<bool, String> {
+    let list = git(repo, &["worktree", "list", "--porcelain"], GIT_TIMEOUT)?;
+    Ok(list
+        .lines()
+        .any(|line| line.strip_prefix("branch ").is_some_and(|r| r.trim() == full_ref)))
+}
+
+/// Delete `branch` only if doing so cannot lose work. Every condition is
+/// checked, then the ref is deleted with its expected id, so a branch that
+/// moved after the checks is kept. `between` runs after the checks and before
+/// the delete; production passes a no-op, tests use it to race the delete.
+fn delete_branch_if_safe_with(
+    repo: &Path,
+    branch: &str,
+    base: &str,
+    between: &dyn Fn(),
+) -> BranchOutcome {
+    let _held = BRANCH_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let full_ref = format!("refs/heads/{branch}");
+    let fail = |reason: String| BranchOutcome::CheckFailed { reason };
+
+    let oid = match git_raw(repo, &["rev-parse", "--verify", "--quiet", &full_ref], GIT_TIMEOUT) {
+        Ok(out) if out.ok && !out.stdout.trim().is_empty() => out.stdout.trim().to_string(),
+        Ok(_) => return BranchOutcome::NotFound,
+        Err(e) => return fail(e),
+    };
+    match git_raw(repo, &["symbolic-ref", "-q", "HEAD"], GIT_TIMEOUT) {
+        Ok(out) if out.ok && out.stdout.trim() == full_ref => return BranchOutcome::CurrentBranch,
+        Ok(_) => {}
+        Err(e) => return fail(e),
+    }
+    match branch_checked_out(repo, &full_ref) {
+        Ok(true) => return BranchOutcome::CheckedOutElsewhere,
+        Ok(false) => {}
+        Err(e) => return fail(e),
+    }
+    let base_commit = format!("{base}^{{commit}}");
+    match git_raw(repo, &["rev-parse", "--verify", "--quiet", &base_commit], GIT_TIMEOUT) {
+        Ok(out) if out.ok => {}
+        Ok(_) => return fail("the task's starting point is no longer in the repository".into()),
+        Err(e) => return fail(e),
+    }
+    let range = format!("{base}..{oid}");
+    let count = match git(repo, &["rev-list", "--count", &range], GIT_TIMEOUT) {
+        Ok(text) => match text.trim().parse::<u32>() {
+            Ok(n) => n,
+            Err(_) => return fail(format!("unreadable commit count: {}", text.trim())),
+        },
+        Err(e) => return fail(e),
+    };
+    if count > 0 {
+        return BranchOutcome::HasCommits { count };
+    }
+    // Even with nothing beyond the base, the branch may be the last ref that
+    // keeps some commits alive (the base was reset away elsewhere).
+    let exclude = format!("--exclude={full_ref}");
+    let only_here = match git(
+        repo,
+        &["rev-list", "--count", &oid, "--not", &exclude, "--all"],
+        GIT_TIMEOUT,
+    ) {
+        Ok(text) => match text.trim().parse::<u32>() {
+            Ok(n) => n,
+            Err(_) => return fail(format!("unreadable commit count: {}", text.trim())),
+        },
+        Err(e) => return fail(e),
+    };
+    if only_here > 0 {
+        return BranchOutcome::OnlyCopy { count: only_here };
+    }
+
+    between();
+
+    // Re-check right before the delete: a worktree may have checked it out.
+    match branch_checked_out(repo, &full_ref) {
+        Ok(true) => return BranchOutcome::CheckedOutElsewhere,
+        Ok(false) => {}
+        Err(e) => return fail(e),
+    }
+    match git_raw(repo, &["update-ref", "-d", &full_ref, &oid], GIT_TIMEOUT) {
+        Ok(out) if out.ok => BranchOutcome::Removed,
+        Ok(_) => {
+            // update-ref refuses when the ref no longer holds `oid`.
+            match git_raw(repo, &["rev-parse", "--verify", "--quiet", &full_ref], GIT_TIMEOUT) {
+                Ok(now) if now.ok => BranchOutcome::Moved,
+                Ok(_) => BranchOutcome::NotFound,
+                Err(e) => fail(e),
+            }
+        }
+        Err(e) => fail(e),
+    }
+}
+
+pub fn delete_branch_if_safe(repo: &Path, branch: &str, base: &str) -> BranchOutcome {
+    delete_branch_if_safe_with(repo, branch, base, &|| {})
+}
+
+pub async fn remove(
+    pool: &SqlitePool,
+    id: &str,
+    force: bool,
+    delete_branch: bool,
+) -> Result<RemoveResult, String> {
     let row = get_task(pool, id).await?;
     // A live Claude chat holds the worktree as its cwd. Stop it and wait for
     // the child before Windows tries to delete the folder.
@@ -899,23 +1066,55 @@ pub async fn remove(pool: &SqlitePool, id: &str, force: bool) -> Result<String, 
         .execute(pool)
         .await
         .map_err(|e| e.to_string())?;
+    // The task is gone from here on. Leftover cleanup is best-effort: a
+    // failure is logged, never reported as "the task is still there".
     // A removed task must not leave review threads or chat transcripts behind.
-    sqlx::query("DELETE FROM review_notes WHERE task_id = ?")
+    if let Err(e) = sqlx::query("DELETE FROM review_notes WHERE task_id = ?")
         .bind(id)
         .execute(pool)
         .await
-        .map_err(|e| e.to_string())?;
-    crate::claude_chat::delete_transcript(pool, id).await?;
+    {
+        tracing::warn!("task {id} removed but its review notes were not: {e}");
+    }
+    if let Err(e) = crate::claude_chat::delete_transcript(pool, id).await {
+        tracing::warn!("task {id} removed but its chat transcript was not: {e}");
+    }
+    // Per-task settings (note, saved browser address) go with the task.
+    if let Err(e) = sqlx::query("DELETE FROM settings WHERE key IN (?, ?)")
+        .bind(notes_key(id))
+        .bind(format!("task-url:{id}"))
+        .execute(pool)
+        .await
+    {
+        tracing::warn!("task {id} removed but its note was not: {e}");
+    }
 
-    Ok(format!(
-        "Removed the task folder. Branch {} is kept.",
-        row.branch
-    ))
+    // The folder and registry are gone at this point whatever happens next;
+    // the branch step only reports, it never fails the removal.
+    let branch_outcome = if delete_branch {
+        let repo = PathBuf::from(&row.repo);
+        let branch = row.branch.clone();
+        let base = row.base.clone();
+        tokio::task::spawn_blocking(move || delete_branch_if_safe(&repo, &branch, &base))
+            .await
+            .unwrap_or_else(|e| BranchOutcome::CheckFailed {
+                reason: format!("branch check crashed: {e}"),
+            })
+    } else {
+        BranchOutcome::KeptByChoice
+    };
+
+    Ok(RemoveResult {
+        folder_removed: true,
+        branch: row.branch,
+        branch_outcome,
+    })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::collections::HashMap;
 
     #[test]
     fn slugs_are_safe_and_bounded() {
@@ -1023,7 +1222,7 @@ mod tests {
         crate::db::run_migrations(&pool).await.unwrap();
         let repo_text = display(&repo);
 
-        let task = create(&pool, &repo_text, "Round Trip", None, false)
+        let task = create(&pool, &repo_text, "Round Trip", None, false, None)
             .await
             .expect("task created");
         assert_eq!(task.branch, "flow/task/round-trip");
@@ -1081,8 +1280,10 @@ mod tests {
         .await
         .unwrap();
 
-        assert!(remove(&pool, &task.id, false).await.is_err());
-        remove(&pool, &task.id, true).await.expect("forced removal");
+        assert!(remove(&pool, &task.id, false, false).await.is_err());
+        let removed = remove(&pool, &task.id, true, false).await.expect("forced removal");
+        assert!(removed.folder_removed);
+        assert_eq!(removed.branch_outcome, BranchOutcome::KeptByChoice);
         assert!(!Path::new(&task.path).exists());
         assert!(list(&pool, &repo_text).await.unwrap().is_empty());
         let chats: (i64,) =
@@ -1105,15 +1306,230 @@ mod tests {
 
         // Removing a task keeps its branch; recreating the same name must reuse
         // it instead of burning the name forever.
-        let reused = create(&pool, &repo_text, "Round Trip", None, false)
+        let reused = create(&pool, &repo_text, "Round Trip", None, false, None)
             .await
             .expect("branch reused");
         assert_eq!(reused.branch, task.branch);
         assert!(Path::new(&reused.path).is_dir());
-        remove(&pool, &reused.id, true).await.unwrap();
+        remove(&pool, &reused.id, true, false).await.unwrap();
         assert!(list(&pool, &repo_text).await.unwrap().is_empty());
 
         let _ = std::fs::remove_dir_all(&base);
+    }
+
+    fn rev_set(repo: &Path) -> std::collections::HashSet<String> {
+        test_git(repo, &["rev-list", "--all"])
+            .lines()
+            .map(|l| l.trim().to_string())
+            .filter(|l| !l.is_empty())
+            .collect()
+    }
+
+    struct Rng(u64);
+    impl Rng {
+        fn next(&mut self) -> u64 {
+            self.0 ^= self.0 << 13;
+            self.0 ^= self.0 >> 7;
+            self.0 ^= self.0 << 17;
+            self.0
+        }
+        fn below(&mut self, n: u64) -> u64 {
+            self.next() % n
+        }
+        fn chance(&mut self, percent: u64) -> bool {
+            self.below(100) < percent
+        }
+    }
+
+    /// Generated check of the one promise branch cleanup makes: deleting a
+    /// task branch never loses a commit and never deletes a branch with work
+    /// beyond its base, one in use, or one that moved during the delete.
+    /// `FLOW_BRANCH_FUZZ_CASES` sets the count (default 120; the release proof
+    /// runs 1000). `FLOW_BRANCH_FUZZ_SEED` replays a run.
+    #[test]
+    fn branch_cleanup_never_loses_work_generated() {
+        let cases: u64 = std::env::var("FLOW_BRANCH_FUZZ_CASES")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(120);
+        let seed: u64 = std::env::var("FLOW_BRANCH_FUZZ_SEED")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(0x5EED_F10E_2026_1208);
+        let mut rng = Rng(seed | 1);
+
+        let base_dir = std::env::temp_dir().join(format!("flow-branch-fuzz-{}", Uuid::new_v4()));
+        let repo = base_dir.join("repo");
+        std::fs::create_dir_all(&repo).unwrap();
+        test_git(&repo, &["init", "-q", "-b", "main"]);
+        let mut main_commits = Vec::new();
+        for i in 0..4 {
+            std::fs::write(repo.join("file.txt"), format!("v{i}\n")).unwrap();
+            test_git(&repo, &["add", "."]);
+            test_git(&repo, &["commit", "-q", "-m", &format!("c{i}")]);
+            main_commits.push(test_git(&repo, &["rev-parse", "HEAD"]).trim().to_string());
+        }
+        let tree = test_git(&repo, &["rev-parse", "HEAD^{tree}"]).trim().to_string();
+        let mut serial = 0u64;
+        let mut make_commit = |parent: &str| -> String {
+            serial += 1;
+            test_git(&repo, &["commit-tree", &tree, "-p", parent, "-m", &format!("w{serial}")])
+                .trim()
+                .to_string()
+        };
+
+        let mut tally: HashMap<&'static str, u64> = HashMap::new();
+        for case in 0..cases {
+            let branch = format!("flow/task/case-{case}");
+            let full_ref = format!("refs/heads/{branch}");
+            let base_idx = rng.below(main_commits.len() as u64) as usize;
+            let mut base = main_commits[base_idx].clone();
+            let mut beyond = 0u32;
+            let shape = rng.below(5);
+            let exists = shape != 4;
+            match shape {
+                0 => test_git(&repo, &["update-ref", &full_ref, &base]),
+                1 => {
+                    let anc = main_commits[rng.below(base_idx as u64 + 1) as usize].clone();
+                    test_git(&repo, &["update-ref", &full_ref, &anc])
+                }
+                2 => {
+                    let mut tip = base.clone();
+                    beyond = 1 + rng.below(3) as u32;
+                    for _ in 0..beyond {
+                        tip = make_commit(&tip);
+                    }
+                    test_git(&repo, &["update-ref", &full_ref, &tip])
+                }
+                3 => {
+                    // The base itself exists only on this branch (reset away elsewhere).
+                    base = make_commit(&main_commits[3]);
+                    test_git(&repo, &["update-ref", &full_ref, &base])
+                }
+                _ => String::new(),
+            };
+
+            let checkout_dir = base_dir.join(format!("wt-{case}"));
+            let checked_out = exists && rng.chance(12);
+            if checked_out {
+                test_git(&repo, &["worktree", "add", "-q", &display(&checkout_dir), &branch]);
+            }
+            let current = exists && !checked_out && rng.chance(8);
+            if current {
+                test_git(&repo, &["symbolic-ref", "HEAD", &full_ref]);
+            }
+            // 0 none, 1 move forward, 2 delete, 3 check out elsewhere
+            let race = if exists && rng.chance(35) { 1 + rng.below(3) } else { 0 };
+            let race_dir = base_dir.join(format!("race-{case}"));
+
+            let before = rev_set(&repo);
+            let pre_oid = exists.then(|| test_git(&repo, &["rev-parse", &full_ref]).trim().to_string());
+            let only_copy = if exists {
+                test_git(
+                    &repo,
+                    &["rev-list", "--count", &full_ref, "--not", &format!("--exclude={full_ref}"), "--all"],
+                )
+                .trim()
+                .parse::<u32>()
+                .unwrap()
+            } else {
+                0
+            };
+
+            let raced_oid = std::cell::RefCell::new(None::<String>);
+            let between = || match race {
+                1 => {
+                    let tip = test_git(&repo, &["rev-parse", &full_ref]).trim().to_string();
+                    let out = Command::new("git")
+                        .arg("-C").arg(&repo)
+                        .args(["commit-tree", &tree, "-p", &tip, "-m", "raced"])
+                        .output().unwrap();
+                    let next = String::from_utf8_lossy(&out.stdout).trim().to_string();
+                    test_git(&repo, &["update-ref", &full_ref, &next]);
+                    *raced_oid.borrow_mut() = Some(next);
+                }
+                2 => {
+                    test_git(&repo, &["update-ref", "-d", &full_ref]);
+                }
+                3 => {
+                    test_git(&repo, &["worktree", "add", "-q", &display(&race_dir), &branch]);
+                }
+                _ => {}
+            };
+            let outcome = delete_branch_if_safe_with(&repo, &branch, &base, &between);
+            let after_exists = git_raw(&repo, &["rev-parse", "--verify", "--quiet", &full_ref], GIT_TIMEOUT)
+                .unwrap()
+                .ok;
+            let after = rev_set(&repo);
+            let ctx = format!(
+                "seed {seed} case {case}: shape {shape} checked_out {checked_out} current {current} race {race} beyond {beyond} only_copy {only_copy} -> {outcome:?}"
+            );
+
+            // The promise: no commit that existed before is gone afterwards,
+            // except ones the race itself made unreachable by deleting the ref.
+            if race != 2 {
+                let lost: Vec<_> = before.difference(&after).collect();
+                assert!(lost.is_empty(), "{ctx}: lost commits {lost:?}");
+            }
+            if let Some(raced) = raced_oid.borrow().as_ref() {
+                assert!(after.contains(raced), "{ctx}: raced commit lost");
+            }
+            match &outcome {
+                BranchOutcome::Removed => {
+                    assert!(exists && !after_exists, "{ctx}");
+                    assert!(!checked_out && !current && beyond == 0 && only_copy == 0, "{ctx}");
+                    assert!(race == 0, "{ctx}: removed despite a race");
+                }
+                BranchOutcome::NotFound => assert!(!exists || race == 2, "{ctx}"),
+                BranchOutcome::CheckFailed { reason } => panic!("{ctx}: check failed: {reason}"),
+                BranchOutcome::KeptByChoice => panic!("{ctx}: not a deletion path"),
+                _ => assert!(after_exists, "{ctx}: kept branch is gone"),
+            }
+            if exists && race == 0 {
+                let expected = if current {
+                    BranchOutcome::CurrentBranch
+                } else if checked_out {
+                    BranchOutcome::CheckedOutElsewhere
+                } else if beyond > 0 {
+                    BranchOutcome::HasCommits { count: beyond }
+                } else if only_copy > 0 {
+                    BranchOutcome::OnlyCopy { count: only_copy }
+                } else {
+                    BranchOutcome::Removed
+                };
+                assert_eq!(outcome, expected, "{ctx}");
+            }
+            let _ = pre_oid;
+            let key = match outcome {
+                BranchOutcome::Removed => "removed",
+                BranchOutcome::HasCommits { .. } => "has_commits",
+                BranchOutcome::OnlyCopy { .. } => "only_copy",
+                BranchOutcome::CheckedOutElsewhere => "checked_out",
+                BranchOutcome::CurrentBranch => "current",
+                BranchOutcome::NotFound => "not_found",
+                BranchOutcome::Moved => "moved",
+                _ => "other",
+            };
+            *tally.entry(key).or_default() += 1;
+
+            // Reset for the next case.
+            if current {
+                test_git(&repo, &["symbolic-ref", "HEAD", "refs/heads/main"]);
+            }
+            for dir in [&checkout_dir, &race_dir] {
+                if dir.exists() {
+                    test_git(&repo, &["worktree", "remove", "--force", &display(dir)]);
+                }
+            }
+            let _ = git_raw(&repo, &["update-ref", "-d", &full_ref], GIT_TIMEOUT);
+        }
+        eprintln!("branch fuzz: {cases} cases, seed {seed}, outcomes {tally:?}");
+        if cases >= 100 {
+            for key in ["removed", "has_commits", "only_copy", "checked_out", "current", "not_found", "moved"] {
+                assert!(tally.get(key).copied().unwrap_or(0) > 0, "outcome {key} never exercised: {tally:?}");
+            }
+        }
+        let _ = std::fs::remove_dir_all(&base_dir);
     }
 
     /// The real acceptance test for S1: two task folders, one commit each,

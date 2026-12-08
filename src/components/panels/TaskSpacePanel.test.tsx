@@ -25,11 +25,14 @@ vi.mock("@/stores/task-store", () => {
     creating: false,
     removing: null,
     error: null,
+    notice: null,
     init: vi.fn(async () => {}),
+    syncList: vi.fn(async () => {}),
+    clearNotice: vi.fn(),
     refresh: vi.fn(async () => {}),
     refreshStatus: vi.fn(async () => {}),
     create: vi.fn(async () => null),
-    remove: vi.fn(async () => false),
+    remove: vi.fn(async () => null),
     clearError: vi.fn(),
   };
   return { useTaskStore: (selector: (value: typeof state) => unknown) => selector(state) };
@@ -70,5 +73,6 @@ describe("task space empty state", () => {
     expect(screen.getByText(/head link/)).toBeInTheDocument();
     expect(screen.getByLabelText("Task name")).toHaveFocus();
     expect(screen.getByRole("button", { name: /Create/ })).toBeDisabled();
+    expect(screen.getByLabelText("Task note")).toHaveAttribute("maxLength", "2000");
   });
 });

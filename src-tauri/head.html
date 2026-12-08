@@ -30,7 +30,7 @@
       radial-gradient(900px 500px at -10% 110%, rgba(125, 211, 167, 0.035), transparent 60%),
       var(--bg);
   }
-  button, input, select { font: inherit; }
+  button, input, select, textarea { font: inherit; }
   .hidden { display: none !important; }
   .app { height: 100%; display: flex; flex-direction: column; }
   header {
@@ -89,6 +89,30 @@
   .task-empty p { color: var(--muted); font-size: 10px; line-height: 1.55; margin: 5px 0 7px; }
   .task-empty ol { margin: 0; padding-left: 15px; color: var(--muted); font-size: 10px; line-height: 1.75; }
   .task-empty b { color: var(--gold); font-weight: 600; }
+  .create {
+    margin: 0 0 16px; padding: 11px; border: 1px solid var(--edge); border-radius: 8px;
+    background: rgba(217, 199, 162, 0.035); display: flex; flex-direction: column; gap: 7px;
+  }
+  .create .eyebrow { margin: 0 0 2px; }
+  .create input, .create textarea {
+    width: 100%; background: rgba(0, 0, 0, 0.28); color: var(--fg);
+    border: 1px solid var(--edge-soft); border-radius: 6px; padding: 9px 10px;
+    font-size: 13px; outline: none; resize: none;
+  }
+  .create input:focus, .create textarea:focus { border-color: var(--edge); }
+  .create textarea { min-height: 58px; font-size: 12px; line-height: 1.45; }
+  .create button {
+    min-height: 40px; background: rgba(217, 199, 162, 0.14); color: var(--gold);
+    border: 1px solid var(--edge); border-radius: 6px; font: 600 10px/1 var(--mono);
+    letter-spacing: 0.14em; cursor: pointer;
+  }
+  .create button:disabled { opacity: 0.4; cursor: default; }
+  .create-msg { margin: 0; font-size: 10px; line-height: 1.5; color: var(--muted); }
+  .create-msg.error { color: var(--red); }
+  .brief {
+    margin: 0; color: var(--muted); font-size: 11px; line-height: 1.5;
+    white-space: pre-wrap; overflow-wrap: anywhere; max-height: 4.5em; overflow: auto;
+  }
   .task-error { color: var(--red) !important; font-size: 9px !important; line-height: 1.5 !important; margin: 9px 0 0 !important; }
   .room { min-width: 0; min-height: 0; display: flex; flex-direction: column; padding: 18px; gap: 12px; }
   .task-head { display: flex; align-items: flex-start; gap: 12px; min-height: 42px; }
@@ -142,6 +166,7 @@
     aside { max-height: 180px; border-right: 0; border-bottom: 1px solid var(--edge-soft); padding: 12px; }
     .task-list { flex-direction: row; overflow-x: auto; }
     .task { min-width: 170px; }
+    aside { max-height: none; }
     .room { padding: 12px; }
     .task-head { flex-wrap: wrap; }
   }
@@ -174,16 +199,19 @@
           <p class="eyebrow">TASK WORKSPACES</p>
           <button id="refresh-tasks" class="refresh" type="button" title="Refresh task list" aria-label="Refresh task list">REFRESH</button>
         </div>
+        <form id="create" class="create" autocomplete="off">
+          <p class="eyebrow">NEW TASK</p>
+          <input id="create-name" maxlength="60" placeholder="Task name (e.g. login-fix)" aria-label="Task name">
+          <textarea id="create-brief" maxlength="2000" rows="2" placeholder="Task note (optional): what is this task for?" aria-label="Task note"></textarea>
+          <button id="create-submit" type="submit" disabled>CREATE</button>
+          <p id="create-msg" class="create-msg">Starts from the code Flow's project is on now.</p>
+        </form>
         <div id="task-list" class="task-list"></div>
         <div id="task-empty" class="task-empty hidden">
           <div id="task-empty-online">
             <strong>No tasks yet</strong>
-            <p>Make one in Flow on your computer:</p>
-            <ol>
-              <li>Open Flow and click <b>NEW TASK</b> on the left.</li>
-              <li>Name it, then click <b>Create</b>.</li>
-              <li>Come back and press <b>Refresh</b>.</li>
-            </ol>
+            <p>Make one above: type a name, then press <b>Create</b>.</p>
+            <p>Or in Flow on your computer, click <b>NEW TASK</b> on the left, then press <b>Refresh</b> here.</p>
           </div>
           <div id="task-empty-offline" class="hidden">
             <strong>Can't reach Flow</strong>
@@ -198,6 +226,7 @@
           <div>
             <h1 id="task-title">Choose a task</h1>
             <p id="task-branch">The terminal opens in that task's folder.</p>
+            <p id="task-brief" class="brief hidden"></p>
           </div>
           <div class="spacer"></div>
           <div class="toolbar">
@@ -253,6 +282,13 @@
   const reconnect = $("#reconnect");
   const modeShell = $("#mode-shell");
   const modeClaude = $("#mode-claude");
+  const taskBrief = $("#task-brief");
+  const createForm = $("#create");
+  const createName = $("#create-name");
+  const createBrief = $("#create-brief");
+  const createSubmit = $("#create-submit");
+  const createMsg = $("#create-msg");
+  const CREATE_HINT = "Starts from the code Flow's project is on now.";
 
   let token = "";
   const hash = new URLSearchParams(location.hash.slice(1));
@@ -291,11 +327,15 @@
     app.classList.remove("hidden");
   }
 
-  async function api(path) {
-    const response = await fetch(path, {
-      headers: { Authorization: "Bearer " + token },
-      cache: "no-store",
-    });
+  async function api(path, body) {
+    const headers = { Authorization: "Bearer " + token };
+    const init = { headers, cache: "no-store" };
+    if (body !== undefined) {
+      init.method = "POST";
+      headers["Content-Type"] = "application/json";
+      init.body = JSON.stringify(body);
+    }
+    const response = await fetch(path, init);
     if (response.status === 401) {
       sessionStorage.removeItem(TOKEN_KEY);
       token = "";
@@ -427,11 +467,18 @@
     };
   }
 
+  function showBrief(task) {
+    const text = task && typeof task.brief === "string" ? task.brief.trim() : "";
+    taskBrief.textContent = text;
+    taskBrief.classList.toggle("hidden", !text);
+  }
+
   function selectTask(task) {
     if (!task) return;
     current = task;
     taskTitle.textContent = task.name || "Task";
     taskBranch.textContent = task.branch || "flow/task";
+    showBrief(task);
     renderTasks();
     connect();
   }
@@ -449,6 +496,38 @@
   reconnect.addEventListener("click", connect);
   refreshTasks.addEventListener("click", () => { void refresh(); });
 
+  let creating = false;
+  function syncCreate() {
+    createSubmit.disabled = creating || !createName.value.trim();
+  }
+  createName.addEventListener("input", syncCreate);
+  createForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const name = createName.value.trim();
+    if (!name || creating) return;
+    creating = true;
+    syncCreate();
+    createSubmit.textContent = "CREATING…";
+    createMsg.className = "create-msg";
+    createMsg.textContent = "Making the task folder on your computer…";
+    try {
+      const made = await api("/remote/api/tasks", { name, brief: createBrief.value });
+      createName.value = "";
+      createBrief.value = "";
+      createMsg.textContent = "Made “" + (made.name || name) + "”.";
+      await refresh();
+      const fresh = tasks.find((task) => task.id === made.id);
+      if (fresh) selectTask(fresh);
+    } catch (error) {
+      createMsg.className = "create-msg error";
+      createMsg.textContent = (error && error.message) || "Flow could not make the task.";
+    } finally {
+      creating = false;
+      createSubmit.textContent = "CREATE";
+      syncCreate();
+    }
+  });
+
   async function refresh() {
     if (!token) {
       showGate("Open a head link in Flow.", "Head mode never uses a public login. Flow gives you a private Tailscale link that expires after 12 hours.");
@@ -464,6 +543,7 @@
       tasks = Array.isArray(lastState.tasks) ? lastState.tasks : [];
       const hadCurrent = Boolean(current);
       if (current) current = tasks.find((task) => task.id === current.id) || null;
+      showBrief(current);
       if (hadCurrent && !current) {
         // The selected task vanished from Flow. Close its live terminal before
         // showing the picker, or a hidden socket keeps writing underneath it.

@@ -117,7 +117,7 @@ test("an empty task list explains how to make one and refreshes", async ({ page 
 
   const empty = page.locator("#task-empty");
   await expect(empty).toBeVisible();
-  await expect(empty).toContainText("Make one in Flow");
+  await expect(empty).toContainText("Make one above");
   await expect(empty).toContainText("NEW TASK");
   await expect(empty).toContainText("Create");
   await expect(page.locator("#start")).toBeVisible();
@@ -185,4 +185,68 @@ test("an ended or expired terminal reconnects", async ({ page }) => {
   await expect(page.locator("#status-text")).toHaveText("terminal live");
   await expect(page.locator(".xterm-rows")).toContainText("reconnected");
   expect(sockets).toBe(2);
+});
+
+test("a task made on the tablet opens with its note shown as plain text", async ({ page }) => {
+  const note = "<b>Fix</b> the redirect loop";
+  let tasks = [];
+  let posted = null;
+  let opened = false;
+  await page.route("**/remote/api/state", (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ tasks }) })
+  );
+  await page.route("**/remote/api/tasks", async (route) => {
+    const req = route.request();
+    posted = {
+      method: req.method(),
+      auth: req.headers()["authorization"],
+      type: req.headers()["content-type"],
+      body: JSON.parse(req.postData() || "{}"),
+    };
+    const made = { id: "tab-1", name: "From tablet", branch: "flow/task/from-tablet", brief: note };
+    tasks = [made];
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(made) });
+  });
+  await page.routeWebSocket("**/head/ws/terminal**", () => { opened = true; });
+  await page.goto(`${base}/head#t=test-token`);
+
+  const submit = page.getByRole("button", { name: "CREATE" });
+  await expect(submit).toBeDisabled();
+  await page.getByLabel("Task name").click();
+  await page.keyboard.type("From tablet");
+  await page.getByLabel("Task note").click();
+  await page.keyboard.type(note);
+  await expect(submit).toBeEnabled();
+  await submit.click();
+
+  await expect(page.locator("#task-title")).toHaveText("From tablet");
+  await expect(page.locator("#task-brief")).toHaveText(note);
+  await expect(page.locator("#task-brief b")).toHaveCount(0);
+  await expect(page.locator("#create-msg")).toContainText("Made");
+  await expect(page.getByLabel("Task name")).toHaveValue("");
+  await expect.poll(() => opened).toBe(true);
+  expect(posted).toEqual({
+    method: "POST",
+    auth: "Bearer test-token",
+    type: "application/json",
+    body: { name: "From tablet", brief: note },
+  });
+});
+
+test("a refused tablet create keeps the typing and says why", async ({ page }) => {
+  await openHead(page, { tasks: [] });
+  await page.route("**/remote/api/tasks", (route) =>
+    route.fulfill({
+      status: 400,
+      contentType: "text/plain",
+      body: "A task with that name is already registered — remove it first.",
+    })
+  );
+  await page.getByLabel("Task name").fill("Login fix");
+  await page.getByRole("button", { name: "CREATE" }).click();
+
+  await expect(page.locator("#create-msg")).toHaveClass(/error/);
+  await expect(page.locator("#create-msg")).toContainText("already registered");
+  await expect(page.getByLabel("Task name")).toHaveValue("Login fix");
+  await expect(page.getByRole("button", { name: "CREATE" })).toBeEnabled();
 });

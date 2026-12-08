@@ -9,7 +9,8 @@ const mocks = vi.hoisted(() => ({
   getSetting: vi.fn(),
 }));
 
-vi.mock("@/lib/tasks", () => ({
+vi.mock("@/lib/tasks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/tasks")>()),
   tasksApi: {
     list: mocks.list,
     create: mocks.create,
@@ -102,7 +103,7 @@ describe("task-store", () => {
     const created = await useTaskStore.getState().create("  Login fix ", "", false);
 
     expect(created?.id).toBe("t1");
-    expect(mocks.create).toHaveBeenCalledWith("D:/proj", "Login fix", "", false);
+    expect(mocks.create).toHaveBeenCalledWith("D:/proj", "Login fix", "", false, "");
     expect(useTaskStore.getState().tasks[0].id).toBe("t1");
     expect(useTaskStore.getState().statuses.t1).toBeDefined();
   });
@@ -120,12 +121,17 @@ describe("task-store", () => {
 
   it("removes a task only after the backend confirms", async () => {
     useTaskStore.setState({ repo: "D:/proj", tasks: [task], statuses: { t1: status } });
-    mocks.remove.mockResolvedValue("Removed");
+    mocks.remove.mockResolvedValue({
+      folder_removed: true,
+      branch: "flow/task/login-fix",
+      branch_outcome: { kind: "kept_by_choice" },
+    });
 
     const ok = await useTaskStore.getState().remove("t1");
 
-    expect(ok).toBe(true);
-    expect(mocks.remove).toHaveBeenCalledWith("t1", false);
+    expect(ok?.folder_removed).toBe(true);
+    expect(mocks.remove).toHaveBeenCalledWith("t1", false, false);
+    expect(useTaskStore.getState().notice).toBeNull();
     expect(useTaskStore.getState().tasks).toHaveLength(0);
     expect(useTaskStore.getState().statuses.t1).toBeUndefined();
   });
@@ -136,8 +142,61 @@ describe("task-store", () => {
 
     const ok = await useTaskStore.getState().remove("t1");
 
-    expect(ok).toBe(false);
+    expect(ok).toBeNull();
     expect(useTaskStore.getState().tasks).toHaveLength(1);
     expect(useTaskStore.getState().error).toContain("uncommitted");
+  });
+  it("says plainly why a branch was kept when removal was asked to take it", async () => {
+    useTaskStore.setState({ repo: "D:/proj", tasks: [task], statuses: { t1: status } });
+    mocks.remove.mockResolvedValue({
+      folder_removed: true,
+      branch: "flow/task/login-fix",
+      branch_outcome: { kind: "has_commits", count: 2 },
+    });
+
+    const result = await useTaskStore.getState().remove("t1", false, true);
+
+    expect(mocks.remove).toHaveBeenCalledWith("t1", false, true);
+    expect(result?.branch_outcome.kind).toBe("has_commits");
+    expect(useTaskStore.getState().notice).toBe(
+      "Task removed. Branch kept: it has 2 saved changes of its own."
+    );
+    expect(useTaskStore.getState().tasks).toHaveLength(0);
+  });
+
+  it("passes the task note through on create", async () => {
+    useTaskStore.setState({ repo: "D:/proj" });
+    mocks.create.mockResolvedValue(task);
+    mocks.status.mockResolvedValue(status);
+
+    await useTaskStore.getState().create("Login fix", "", false, "Fix the redirect loop");
+
+    expect(mocks.create).toHaveBeenCalledWith("D:/proj", "Login fix", "", false, "Fix the redirect loop");
+  });
+
+  it("never lets a slow list undo a create that finished meanwhile", async () => {
+    useTaskStore.setState({ repo: "D:/proj", tasks: [], statuses: {} });
+    let answer: (v: unknown) => void = () => {};
+    mocks.list.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
+    const pending = useTaskStore.getState().syncList();
+    useTaskStore.setState({ tasks: [task] }); // a create lands mid-flight
+    answer([]);
+    await pending;
+
+    expect(useTaskStore.getState().tasks.map((t) => t.id)).toEqual(["t1"]);
+  });
+
+  it("picks up a task made on the tablet without re-reading known statuses", async () => {
+    const other = { ...task, id: "t2", name: "From tablet" };
+    useTaskStore.setState({ repo: "D:/proj", tasks: [task], statuses: { t1: status } });
+    mocks.list.mockResolvedValue([other, task]);
+    mocks.status.mockResolvedValue({ ...status, id: "t2" });
+    mocks.status.mockClear();
+
+    await useTaskStore.getState().syncList();
+
+    expect(useTaskStore.getState().tasks.map((t) => t.id)).toEqual(["t2", "t1"]);
+    expect(mocks.status).toHaveBeenCalledTimes(1);
+    expect(mocks.status).toHaveBeenCalledWith("t2");
   });
 });

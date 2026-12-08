@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import clsx from "clsx";
 import { api } from "@/lib/api";
-import { changeLabel, type TaskStatus } from "@/lib/tasks";
+import { changeLabel, MAX_BRIEF_CHARS, type TaskStatus } from "@/lib/tasks";
 import { useTaskChanges } from "@/lib/use-task-changes";
 import { useTaskStore } from "@/stores/task-store";
 import { useWorkspaceStore } from "@/stores/workspace-store";
@@ -67,14 +67,19 @@ export function TaskSpacePanelContent({
   const create = useTaskStore((s) => s.create);
   const remove = useTaskStore((s) => s.remove);
   const clearError = useTaskStore((s) => s.clearError);
+  const notice = useTaskStore((s) => s.notice);
+  const clearNotice = useTaskStore((s) => s.clearNotice);
+  const syncList = useTaskStore((s) => s.syncList);
 
   const [selectedId, setSelectedId] = useState<string | null>(taskId ?? null);
   const [name, setName] = useState("");
   const nameRef = useRef<HTMLInputElement>(null);
   const [base, setBase] = useState("");
   const [shareDeps, setShareDeps] = useState(false);
+  const [brief, setBrief] = useState("");
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [forceRemove, setForceRemove] = useState(false);
+  const [removeBranch, setRemoveBranch] = useState(false);
   const [slots, setSlots] = useState<SlotCount>(DEFAULT_SLOTS);
   const [slotCmds, setSlotCmds] = useState<string[]>(["claude"]);
   const [focusSlot, setFocusSlot] = useState(0);
@@ -94,6 +99,19 @@ export function TaskSpacePanelContent({
   useEffect(() => {
     void init();
   }, [init]);
+
+  // A task made on the tablet shows up here without a manual refresh.
+  useEffect(() => {
+    const tick = () => {
+      if (document.visibilityState === "visible") void syncList();
+    };
+    const timer = setInterval(tick, 8000);
+    window.addEventListener("focus", tick);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("focus", tick);
+    };
+  }, [syncList]);
 
   const active = tasks.find((t) => t.id === selectedId) ?? null;
   const activeId = active?.id ?? null;
@@ -198,15 +216,18 @@ export function TaskSpacePanelContent({
   };
 
   const onCreate = async () => {
-    const task = await create(name, base, shareDeps);
+    const note = brief.trim();
+    const task = await create(name, base, shareDeps, note);
     if (!task) return;
     setName("");
     setBase("");
+    setBrief("");
     setShareDeps(false);
     setSelectedId(task.id);
     setReviewOpen(false);
     setChatOpen(false);
-    setTab("review");
+    // A task made with a note opens on it, so the reason is the first thing seen.
+    setTab(note ? "notes" : "review");
     // Bind this panel to the task so reopening from the spine focuses it.
     useWorkspaceStore.getState().patchPanelMeta(panelId, { taskId: task.id });
   };
@@ -249,8 +270,8 @@ export function TaskSpacePanelContent({
     // this task's areas, give the handles a moment, then remove.
     setTearingDown(true);
     await new Promise((resolve) => setTimeout(resolve, 450));
-    const ok = await remove(active.id, forceRemove);
-    if (!ok) {
+    const result = await remove(active.id, forceRemove, removeBranch);
+    if (!result) {
       setTearingDown(false);
       // Agent edited since the last status refresh: the backend refused and
       // now offer the explicit discard instead of a dead end.
@@ -262,8 +283,16 @@ export function TaskSpacePanelContent({
     setTearingDown(false);
     setConfirmRemove(false);
     setForceRemove(false);
+    const askedForBranch = removeBranch;
+    setRemoveBranch(false);
     setSelectedId(null);
-    if (taskId) useWorkspaceStore.getState().closePanel(panelId);
+    // When the branch was asked to go, stay open on the list so the answer
+    // (removed, or kept and why) is read, not lost with the panel.
+    if (askedForBranch) {
+      useWorkspaceStore.getState().patchPanelMeta(panelId, { taskId: "" });
+    } else if (taskId) {
+      useWorkspaceStore.getState().closePanel(panelId);
+    }
   };
 
   const newTaskPanel = () => {
@@ -375,6 +404,23 @@ export function TaskSpacePanelContent({
         </div>
       )}
 
+      {notice && (
+        <div
+          role="status"
+          className="flex shrink-0 items-start gap-2 border-b border-[var(--edge)] bg-white/[0.04] px-2.5 py-1.5 text-[10px] text-[var(--fg-muted)]"
+        >
+          <span className="min-w-0 flex-1">{notice}</span>
+          <button
+            type="button"
+            onClick={clearNotice}
+            aria-label="Dismiss"
+            className="shrink-0 text-[var(--fg-faint)]"
+          >
+            ×
+          </button>
+        </div>
+      )}
+
       {/* Task picker / create */}
       {!active && (
         <div className="flex-1 overflow-y-auto p-3">
@@ -421,6 +467,15 @@ export function TaskSpacePanelContent({
                 Create
               </button>
             </div>
+            <textarea
+              value={brief}
+              onChange={(e) => setBrief(e.target.value)}
+              maxLength={MAX_BRIEF_CHARS}
+              rows={2}
+              placeholder="Task note (optional): what is this task for?"
+              aria-label="Task note"
+              className="block w-full resize-none rounded bg-black/25 px-2 py-1.5 text-[10px] leading-4 outline-none ring-1 ring-[var(--edge)] placeholder:text-[var(--fg-faint)] focus:ring-[var(--edge-hi)]"
+            />
             <label className="flex items-center gap-1.5 text-[9px] text-[var(--fg-faint)]">
               <input
                 type="checkbox"
@@ -453,6 +508,7 @@ export function TaskSpacePanelContent({
                     onClick={() => {
                       setSelectedId(task.id);
                       setConfirmRemove(false);
+                      setRemoveBranch(false);
                       setReviewOpen(false);
                       setChatOpen(false);
                       useWorkspaceStore.getState().patchPanelMeta(panelId, { taskId: task.id });
@@ -504,7 +560,10 @@ export function TaskSpacePanelContent({
               ))}
               <button
                 type="button"
-                onClick={() => setConfirmRemove(true)}
+                onClick={() => {
+                  setRemoveBranch(false);
+                  setConfirmRemove(true);
+                }}
                 title="Remove this task workspace"
                 className="ml-auto rounded p-1 text-[var(--fg-faint)] hover:text-red-300"
               >
@@ -713,15 +772,28 @@ export function TaskSpacePanelContent({
               <div className="w-full max-w-[340px] rounded-lg border border-[var(--edge)] bg-[var(--bg-0)] p-3">
                 <p className="text-[11px] text-[var(--fg)]">Remove “{active.name}”?</p>
                 <p className="mt-1 text-[10px] text-[var(--fg-faint)]">
-                  The folder is removed; branch <span className="font-mono">{active.branch}</span> is
-                  kept. Uncommitted changes are only discarded if you choose “Remove anyway”.
+                  The folder is removed. Uncommitted changes are only discarded if you choose
+                  “Remove anyway”.
                 </p>
+                <label className="mt-2 flex items-start gap-1.5 text-[10px] text-[var(--fg-muted)]">
+                  <input
+                    type="checkbox"
+                    checked={removeBranch}
+                    onChange={(e) => setRemoveBranch(e.target.checked)}
+                    className="mt-0.5 accent-[var(--peach)]"
+                  />
+                  <span>
+                    Remove branch <span className="font-mono">{active.branch}</span> too. Flow keeps
+                    it anyway if it holds saved changes.
+                  </span>
+                </label>
                 <div className="mt-3 flex items-center justify-end gap-1.5">
                   <button
                     type="button"
                     onClick={() => {
                       setConfirmRemove(false);
                       setForceRemove(false);
+                      setRemoveBranch(false);
                     }}
                     className="rounded px-2 py-1 text-[10px] text-[var(--fg-muted)] hover:text-[var(--fg)]"
                   >

@@ -20,7 +20,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use axum::body::Body;
 use axum::extract::ws::WebSocketUpgrade;
-use axum::extract::{Path, Query, State};
+use axum::extract::{DefaultBodyLimit, Path, Query, State};
 use axum::http::{header, HeaderName, HeaderValue, Request, StatusCode};
 use axum::middleware::{self, Next};
 use axum::response::sse::{Event, Sse};
@@ -47,6 +47,11 @@ const XTERM_CSS: &str = include_str!("../head-assets/xterm.css");
 const FIT_JS: &str = include_str!("../head-assets/addon-fit.js");
 const MAX_REMOTE_TURNS: usize = 4;
 const MAX_ALERTS: usize = 8;
+/// A task name plus a note fits well inside this; anything bigger is refused.
+const MAX_CREATE_BODY: usize = 16 * 1024;
+/// The desktop's project folder; tasks are cut from it, never from a path the
+/// tablet names.
+const PROJECT_SETTING: &str = "terminal-cwd";
 
 /// A short, display-only copy of a Radar alert. The renderer sends these; the
 /// phone never sees a terminal buffer or a file path.
@@ -338,6 +343,10 @@ fn router(ctx: Ctx) -> Router {
         .route("/head/ws/terminal", get(head_terminal))
         .route("/remote/api/state", get(api_state))
         .route(
+            "/remote/api/tasks",
+            post(api_task_create).layer(DefaultBodyLimit::max(MAX_CREATE_BODY)),
+        )
+        .route(
             "/remote/api/tasks/:id/chat",
             get(api_chat_state).post(api_chat_send),
         )
@@ -492,14 +501,23 @@ fn bad(error: String) -> (StatusCode, String) {
 async fn api_state(State(ctx): State<Ctx>) -> Result<Json<Value>, (StatusCode, String)> {
     let cards = boardroom::list(ctx.root.as_path());
     let tasks = worktrees::list_all(&ctx.db).await.map_err(internal)?;
-    // The phone needs a label, not the folders on this computer.
+    let mut briefs: HashMap<String, String> =
+        sqlx::query_as::<_, (String, String)>("SELECT key, value FROM settings WHERE key LIKE 'task-notes:%'")
+            .fetch_all(&ctx.db)
+            .await
+            .map_err(|e| internal(e.to_string()))?
+            .into_iter()
+            .collect();
+    // The phone needs a label and the task's note, not the folders on this computer.
     let tasks: Vec<Value> = tasks
         .into_iter()
         .map(|task| {
+            let brief = briefs.remove(&worktrees::notes_key(&task.id)).unwrap_or_default();
             json!({
                 "id": task.id,
                 "name": task.name,
                 "branch": task.branch,
+                "brief": brief,
             })
         })
         .collect();
@@ -509,6 +527,77 @@ async fn api_state(State(ctx): State<Ctx>) -> Result<Json<Value>, (StatusCode, S
         "tasks": tasks,
         "alerts": alerts,
         "expires_at": epoch(ctx.expires),
+    })))
+}
+
+/// A browser on another site can't send the Bearer header without a preflight
+/// we never answer, but a create is a write: also refuse any cross-origin call.
+fn same_origin(headers: &axum::http::HeaderMap) -> bool {
+    let Some(origin) = headers.get(header::ORIGIN) else {
+        return true;
+    };
+    let host = headers.get(header::HOST).and_then(|h| h.to_str().ok());
+    let origin = origin.to_str().ok();
+    match (origin, host) {
+        (Some(origin), Some(host)) => {
+            origin.strip_prefix("http://").or_else(|| origin.strip_prefix("https://")) == Some(host)
+        }
+        _ => false,
+    }
+}
+
+/// The tablet sees why a create failed, never this computer's folders or git
+/// output: only messages about what it typed pass through as written.
+fn tablet_create_error(error: &str) -> String {
+    tracing::warn!("tablet task create refused: {error}");
+    let typed = [
+        "Give this task a name",
+        "Task name is too long",
+        "The task note is too long",
+        "A task with that name is already registered",
+    ];
+    if typed.iter().any(|prefix| error.starts_with(prefix)) {
+        return error.to_string();
+    }
+    if error.starts_with("Folder already exists") {
+        return "A folder for that task name already exists on the computer. Pick another name."
+            .to_string();
+    }
+    "Flow couldn't make that task. Check Flow on your computer.".to_string()
+}
+
+/// Make a task from the tablet: the same service as NEW TASK on the desktop,
+/// cut from the desktop's project at its current code. The tablet sends a name
+/// and an optional note, nothing else.
+async fn api_task_create(
+    State(ctx): State<Ctx>,
+    headers: axum::http::HeaderMap,
+    Json(body): Json<Value>,
+) -> Result<Json<Value>, (StatusCode, String)> {
+    if !same_origin(&headers) {
+        return Err((StatusCode::FORBIDDEN, "Make tasks from the head page itself.".to_string()));
+    }
+    let name = body["name"].as_str().unwrap_or("");
+    let brief = body["brief"].as_str();
+    let repo: Option<(String,)> = sqlx::query_as("SELECT value FROM settings WHERE key = ?")
+        .bind(PROJECT_SETTING)
+        .fetch_optional(&ctx.db)
+        .await
+        .map_err(|e| internal(e.to_string()))?;
+    let repo = repo.map(|(v,)| v.trim().to_string()).unwrap_or_default();
+    if repo.is_empty() {
+        return Err(bad(
+            "Flow has no project folder yet. Set one in Flow's Settings first.".to_string(),
+        ));
+    }
+    let task = worktrees::create(&ctx.db, &repo, name, None, false, brief)
+        .await
+        .map_err(|e| bad(tablet_create_error(&e)))?;
+    Ok(Json(json!({
+        "id": task.id,
+        "name": task.name,
+        "branch": task.branch,
+        "brief": brief.map(str::trim).unwrap_or(""),
     })))
 }
 
@@ -1079,6 +1168,165 @@ mod tests {
         assert!(second.url.unwrap().contains(&format!(":{port}/remote")));
         remote.disable().await;
         fs::remove_dir_all(root).unwrap();
+    }
+
+    fn git_in(dir: &std::path::Path, args: &[&str]) -> String {
+        let out = std::process::Command::new("git")
+            .arg("-C")
+            .arg(dir)
+            .args(args)
+            .env("GIT_AUTHOR_NAME", "Flow Test")
+            .env("GIT_AUTHOR_EMAIL", "flow@test.local")
+            .env("GIT_COMMITTER_NAME", "Flow Test")
+            .env("GIT_COMMITTER_EMAIL", "flow@test.local")
+            .output()
+            .unwrap();
+        assert!(out.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&out.stderr));
+        String::from_utf8_lossy(&out.stdout).into_owned()
+    }
+
+    /// The tablet makes a task through the same service as NEW TASK: cut from
+    /// the desktop's project at its current code, never from a path or base the
+    /// tablet sends, and only from the head page with the link token.
+    #[tokio::test]
+    async fn a_tablet_creates_a_task_from_the_desktop_project_only() {
+        let remote = Remote::default();
+        let root = temp_root();
+        let base_dir = temp_root();
+        let repo = base_dir.join("repo");
+        fs::create_dir_all(&repo).unwrap();
+        git_in(&repo, &["init", "-q", "-b", "main"]);
+        fs::write(repo.join("README.md"), "hello\n").unwrap();
+        git_in(&repo, &["add", "."]);
+        git_in(&repo, &["commit", "-q", "-m", "init"]);
+        git_in(&repo, &["branch", "other"]);
+        let head = git_in(&repo, &["rev-parse", "HEAD"]).trim().to_string();
+        let db = temp_db().await;
+        let repo_text = repo.display().to_string().replace('\\', "/");
+
+        let status = remote
+            .enable_on(db.clone(), root.clone(), 0, IpAddr::V4(std::net::Ipv4Addr::LOCALHOST))
+            .await
+            .expect("listener starts");
+        let url = status.head_url.expect("head link");
+        let token = url.split("#t=").nth(1).unwrap().to_string();
+        let port = reqwest::Url::parse(&url).unwrap().port().unwrap();
+        let base = format!("http://127.0.0.1:{port}");
+        let client = reqwest::Client::new();
+        let create = |body: Value| {
+            client
+                .post(format!("{base}/remote/api/tasks"))
+                .bearer_auth(&token)
+                .header(header::ORIGIN, base.clone())
+                .json(&body)
+        };
+
+        // No token: refused before anything else runs.
+        let no_token = client
+            .post(format!("{base}/remote/api/tasks"))
+            .json(&json!({ "name": "x" }))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(no_token.status(), StatusCode::UNAUTHORIZED);
+
+        // No project folder on the desktop yet: a plain message, nothing made.
+        let unset = create(json!({ "name": "Too early" })).send().await.unwrap();
+        assert_eq!(unset.status(), StatusCode::BAD_REQUEST);
+        assert!(unset.text().await.unwrap().contains("project folder"));
+
+        sqlx::query("INSERT INTO settings (key, value) VALUES ('terminal-cwd', ?)")
+            .bind(&repo_text)
+            .execute(&db)
+            .await
+            .unwrap();
+
+        // Another site, even holding the token, may not create.
+        let cross = client
+            .post(format!("{base}/remote/api/tasks"))
+            .bearer_auth(&token)
+            .header(header::ORIGIN, "http://evil.example")
+            .json(&json!({ "name": "Cross site" }))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(cross.status(), StatusCode::FORBIDDEN);
+
+        // Oversized bodies are refused outright.
+        let huge = create(json!({ "name": "Big", "brief": "x".repeat(20_000) }))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(huge.status(), StatusCode::PAYLOAD_TOO_LARGE);
+        let long_note = create(json!({ "name": "Long", "brief": "y".repeat(2001) }))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(long_note.status(), StatusCode::BAD_REQUEST);
+        let blank = create(json!({ "name": "   " })).send().await.unwrap();
+        assert_eq!(blank.status(), StatusCode::BAD_REQUEST);
+
+        // A repo path or base sent by the tablet is ignored.
+        let made = create(json!({
+            "name": "From tablet",
+            "brief": "<b>Fix</b> the redirect",
+            "repo": "C:/Windows",
+            "base": "other",
+            "path": "C:/elsewhere"
+        }))
+        .send()
+        .await
+        .unwrap();
+        assert_eq!(made.status(), StatusCode::OK);
+        let made: Value = made.json().await.unwrap();
+        let id = made["id"].as_str().unwrap().to_string();
+        let task = worktrees::get_task(&db, &id).await.unwrap();
+        assert_eq!(task.repo, repo_text);
+        assert_eq!(task.base, head);
+        assert_eq!(task.branch, "flow/task/from-tablet");
+        assert!(std::path::Path::new(&task.path).is_dir());
+
+        // A taken name says so without showing this computer's folders.
+        let again = create(json!({ "name": "From tablet" })).send().await.unwrap();
+        assert_eq!(again.status(), StatusCode::BAD_REQUEST);
+        let again = again.text().await.unwrap();
+        assert!(!again.contains(":/") && !again.contains(":\\"), "path leaked: {again}");
+        assert!(again.contains("already"), "{again}");
+
+        // The head page sees it with its note as plain data, and no folders.
+        let state: Value = client
+            .get(format!("{base}/remote/api/state"))
+            .bearer_auth(&token)
+            .send()
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        let listed = state["tasks"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|t| t["id"] == id.as_str())
+            .unwrap()
+            .clone();
+        assert_eq!(listed["brief"], "<b>Fix</b> the redirect");
+        assert!(listed.get("path").is_none() && listed.get("repo").is_none());
+
+        // Removing it with its branch leaves nothing behind.
+        let removed = worktrees::remove(&db, &id, true, true).await.unwrap();
+        assert_eq!(removed.branch_outcome, worktrees::BranchOutcome::Removed);
+        assert!(!std::path::Path::new(&task.path).exists());
+        let left: (i64,) = sqlx::query_as("SELECT COUNT(*) FROM settings WHERE key LIKE 'task-%'")
+            .fetch_one(&db)
+            .await
+            .unwrap();
+        assert_eq!(left.0, 0);
+        assert!(git_in(&repo, &["branch", "--list", "flow/task/*"]).trim().is_empty());
+
+        remote.disable().await;
+        let _ = fs::remove_dir_all(&base_dir);
+        let _ = fs::remove_dir_all(root);
     }
 
     #[tokio::test]
