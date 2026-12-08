@@ -1,6 +1,7 @@
 ﻿import { useEffect, useState, useRef } from "react";
 import { noteIfUpdated, startAutoUpdate } from "@/lib/auto-update";
 import { UpdatingCard } from "@/components/UpdateIndicator";
+import { RemoteAlertBridge } from "@/components/RemoteAlertBridge";
 import {
   useWorkspaceStore,
   type PanelType,
@@ -25,7 +26,7 @@ import { watchRadarAttention } from "@/lib/radar-attention";
 import { Boardroom } from "@/components/Boardroom";
 import { watchBoardroom } from "@/stores/boardroom-store";
 import { AnimatePresence, motion } from "framer-motion";
-import { Terminal, MessageSquare, Globe, BookOpen, Settings, Rocket, Radar } from "lucide-react";
+import { Terminal, MessageSquare, Globe, BookOpen, Settings, Rocket, Radar, PanelsTopLeft } from "lucide-react";
 import { getMotionPresets, prefersReducedMotion } from "@/lib/motion";
 import { DOCK_STRIP_H, spineWidthFor } from "@/lib/panel-arrange";
 import { api, cachedGetSetting } from "@/lib/api";
@@ -52,6 +53,7 @@ const PANEL_TYPE_ICON: Record<PanelType, typeof Terminal> = {
   settings: Settings,
   launcher: Rocket,
   mission: Radar,
+  task: PanelsTopLeft,
 };
 
 // Pills share the half-width right of the capsule; past 4 the titles are unreadable.
@@ -272,6 +274,7 @@ export default function App() {
   return (
     <>
     <UpdatingCard />
+    <RemoteAlertBridge />
     <div
       // Safety net: the root must never scroll (overflow-hidden has no
       // scrollbar to undo it). Focusing an off-screen input — xterm's helper

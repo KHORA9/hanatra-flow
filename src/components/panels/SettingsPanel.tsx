@@ -65,6 +65,7 @@ import {
 import { useWorkspaceStore } from "@/stores/workspace-store";
 import { RecipeManager } from "@/components/RecipeManager";
 import { AboutPanel } from "@/components/AboutPanel";
+import { PhoneAccessSection } from "@/components/panels/PhoneAccessSection";
 import { loadSettingsState, probeCliPaths } from "@/lib/settings-load";
 
 const PROVIDERS = [
@@ -1183,6 +1184,8 @@ export function SettingsPanelContent() {
           </div>
         )}
       </div>
+
+      <PhoneAccessSection />
 
       <div className="mt-4 rounded-lg bg-white/[0.06] p-3">
         <p className="text-[10px] leading-relaxed text-[var(--fg-faint)]">

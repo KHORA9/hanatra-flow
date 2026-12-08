@@ -1,8 +1,9 @@
 import { AnimatePresence, motion } from "framer-motion";
-import { Wrench } from "lucide-react";
+import { Plus, Wrench } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useWorkspaceStore } from "@/stores/workspace-store";
 import { useBoardroomStore } from "@/stores/boardroom-store";
+import { useTaskStore } from "@/stores/task-store";
 import { getMotionPresets, prefersReducedMotion } from "@/lib/motion";
 import { projectKey, sinceLastHere, type ProjectNews } from "@/lib/boardroom";
 import { agentNames, agoLong, agoShort, compact, projectNext, shortName, useVitals, type Pulse, type Vitals } from "@/lib/vitals";
@@ -58,6 +59,11 @@ export function SpineShell() {
   const now = useNow(5000);
   const [open, setOpen] = useState(false);
   const timer = useRef<number | undefined>(undefined);
+  const initTasks = useTaskStore((s) => s.init);
+  // Task workspaces are cut from the project folder; resolve that once at boot.
+  useEffect(() => {
+    void initTasks();
+  }, [initTasks]);
   // The tools drawer has the left edge while it is out.
   const toolsOut = () => useWorkspaceStore.getState().leftRailOpen;
 
@@ -177,6 +183,51 @@ function SlimProject({ row, now }: { row: Row; now: number }) {
   );
 }
 
+function TaskSpaces() {
+  const tasks = useTaskStore((s) => s.tasks);
+  const statuses = useTaskStore((s) => s.statuses);
+  const openPanel = useWorkspaceStore((s) => s.openPanel);
+  return (
+    <section className="flex flex-col gap-2">
+      <div className="flex items-center justify-between">
+        <h3 className="spine-h">Task spaces</h3>
+        <button
+          type="button"
+          onClick={() => openPanel("task", { title: "Task Space" })}
+          title="New task workspace"
+          className="rounded p-1 text-[var(--lav-mut)] hover:text-[var(--peach)]"
+        >
+          <Plus size={12} />
+        </button>
+      </div>
+      {tasks.length === 0 && <p className="spine-muted">No task copies yet.</p>}
+      {tasks.slice(0, 5).map((task) => {
+        const status = statuses[task.id];
+        return (
+          <button
+            key={task.id}
+            type="button"
+            className="spine-card"
+            onClick={() => openPanel("task", { taskId: task.id, title: task.name })}
+            title={task.path}
+          >
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="spine-card-name">{task.name}</span>
+              {status?.dirty ? (
+                <span className="spine-pill">{status.changed.length} changed</span>
+              ) : null}
+            </div>
+            <div className="spine-card-line">
+              <i className={status?.dirty ? "live" : ""} />
+              <span className="truncate font-mono">{task.branch}</span>
+            </div>
+          </button>
+        );
+      })}
+    </section>
+  );
+}
+
 function SlimGauge({ label, value }: { label: string; value: number | null | undefined }) {
   const pct = value == null ? null : Math.round(value);
   return (
@@ -269,6 +320,8 @@ function FullBar({
           );
         })}
       </section>
+
+      <TaskSpaces />
 
       <section className="grid grid-cols-2 gap-x-4 gap-y-2.5">
         <h3 className="spine-h col-span-2">Computer</h3>

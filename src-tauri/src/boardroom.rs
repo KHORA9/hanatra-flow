@@ -70,7 +70,7 @@ fn active_projects(root: &Path) -> Option<Vec<String>> {
     Some(list.as_array()?.iter().take(MAX_PROJECTS).filter_map(|p| p["name"].as_str().map(project_key)).collect())
 }
 
-fn list(root: &Path) -> Vec<Value> {
+pub(crate) fn list(root: &Path) -> Vec<Value> {
     let active = active_projects(root);
     let mut ids: Vec<String> = fs::read_dir(root)
         .map(|d| d.flatten().filter_map(|e| e.file_name().into_string().ok()).filter(|n| valid_id(n)).collect())
@@ -119,7 +119,7 @@ pub enum Verdict {
     Choose,
 }
 
-fn answer(root: &Path, id: &str, verdict: Verdict, text: &str) -> Result<(), String> {
+pub(crate) fn answer(root: &Path, id: &str, verdict: Verdict, text: &str) -> Result<(), String> {
     let dir = slide_dir(root, id)?;
     if dir.join("answer.json").exists() || dir.join("received.json").exists() {
         return Err("This slide already has an answer.".into());
@@ -152,7 +152,7 @@ fn undo(root: &Path, id: &str) -> Result<bool, String> {
     Ok(fs::rename(dir.join("answer.json"), dir.join("undone.json")).is_ok())
 }
 
-fn picture(root: &Path, id: &str, name: &str) -> Result<Vec<u8>, String> {
+pub(crate) fn picture(root: &Path, id: &str, name: &str) -> Result<Vec<u8>, String> {
     if !valid_picture(name) {
         return Err("not a slide picture".into());
     }

@@ -41,6 +41,90 @@ pub async fn run_migrations(pool: &SqlitePool) -> Result<(), sqlx::Error> {
     .execute(pool)
     .await?;
 
+    // S1 task work areas: one real git worktree per task. `repo` is the
+    // repository root so a task created from a subfolder still lists.
+    sqlx::query(
+        "CREATE TABLE IF NOT EXISTS task_worktrees (
+            id TEXT PRIMARY KEY,
+            repo TEXT NOT NULL,
+            name TEXT NOT NULL,
+            slug TEXT NOT NULL,
+            path TEXT NOT NULL,
+            branch TEXT NOT NULL,
+            base TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            shared_deps INTEGER NOT NULL DEFAULT 0
+        )",
+    )
+    .execute(pool)
+    .await?;
+
+    sqlx::query(
+        "CREATE UNIQUE INDEX IF NOT EXISTS task_worktrees_repo_slug
+         ON task_worktrees (repo, slug)",
+    )
+    .execute(pool)
+    .await?;
+
+    // S2 review room: line-anchored notes per task. The anchor is nearby text
+    // so a note can follow its line when a later edit shifts the diff.
+    sqlx::query(
+        "CREATE TABLE IF NOT EXISTS review_notes (
+            id TEXT PRIMARY KEY,
+            task_id TEXT NOT NULL,
+            file TEXT NOT NULL,
+            side TEXT NOT NULL DEFAULT 'new',
+            line INTEGER NOT NULL,
+            end_line INTEGER,
+            text TEXT NOT NULL,
+            anchor TEXT NOT NULL DEFAULT '',
+            resolved INTEGER NOT NULL DEFAULT 0,
+            created_at TEXT NOT NULL
+        )",
+    )
+    .execute(pool)
+    .await?;
+
+    sqlx::query(
+        "CREATE INDEX IF NOT EXISTS review_notes_task
+         ON review_notes (task_id, resolved)",
+    )
+    .execute(pool)
+    .await?;
+
+    // S3 chat <-> terminal: one Claude Code session and its local transcript
+    // per task. The session id is what lets a chat resume after restart, and
+    // what a terminal copy is forked from.
+    sqlx::query(
+        "CREATE TABLE IF NOT EXISTS task_claude_sessions (
+            task_id TEXT PRIMARY KEY,
+            session_id TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        )",
+    )
+    .execute(pool)
+    .await?;
+
+    sqlx::query(
+        "CREATE TABLE IF NOT EXISTS task_chat_messages (
+            id TEXT PRIMARY KEY,
+            task_id TEXT NOT NULL,
+            role TEXT NOT NULL,
+            content TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        )",
+    )
+    .execute(pool)
+    .await?;
+
+    sqlx::query(
+        "CREATE INDEX IF NOT EXISTS task_chat_messages_task
+         ON task_chat_messages (task_id, created_at)",
+    )
+    .execute(pool)
+    .await?;
+
     // Enable WAL mode for better concurrency
     sqlx::query("PRAGMA journal_mode=WAL")
         .execute(pool)

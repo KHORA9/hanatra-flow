@@ -34,6 +34,8 @@ import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { SiphonTabStrip } from "@/components/SiphonTabStrip";
 import { RadarDot } from "@/components/RadarDot";
 import { MissionControlPanelContent } from "@/components/panels/MissionControlPanel";
+import { TaskSpacePanelContent } from "@/components/panels/TaskSpacePanel";
+import { PanelActiveContext } from "@/components/panel-active-context";
 import {
   getMotionPresets,
   prefersReducedMotion,
@@ -489,6 +491,7 @@ function FloatingPanelImpl({ panel }: { panel: PanelState }) {
             : undefined
         }
       >
+        <PanelActiveContext.Provider value={isActive && !boardroomOpen}>
         <ErrorBoundary label={panel.title || panel.type}>
         {panel.type === "terminal" && (
           <TerminalPanelContent
@@ -514,7 +517,11 @@ function FloatingPanelImpl({ panel }: { panel: PanelState }) {
         {panel.type === "settings" && <SettingsPanelContent />}
         {panel.type === "launcher" && <LauncherPanelContent />}
         {panel.type === "mission" && <MissionControlPanelContent />}
+        {panel.type === "task" && (
+          <TaskSpacePanelContent taskId={panel.meta?.taskId} panelId={panel.id} />
+        )}
         </ErrorBoundary>
+        </PanelActiveContext.Provider>
       </div>
 
       {/* Resize handles — invisible padded targets (>=20px hit area). Eight

@@ -8,6 +8,7 @@ import { RadarTracker, stripAnsi } from "@/lib/agent-radar";
 import { useRadarStore } from "@/stores/radar-store";
 import { checkTerminal } from "@/lib/boardroom";
 import { useWindowInFront } from "@/lib/window-focus";
+import { registerTerminalInput } from "@/lib/terminal-input";
 
 const CWD_SETTING = "terminal-cwd";
 /** A single flush this large means output is flooding, not interactive. */
@@ -42,6 +43,7 @@ export function TerminalPanelContent({
   cmd,
   cwd: folder,
   panelId,
+  inputId,
   seen = true,
   ghosted = false,
   stdinMuted = false,
@@ -51,6 +53,8 @@ export function TerminalPanelContent({
   cwd?: string;
   /** Agent Radar key. Without it the terminal is not tracked. */
   panelId?: string;
+  /** Review-room target id (separate from the Radar panel key). */
+  inputId?: string;
   /** Operator is looking at this terminal right now (live + focused + visible). */
   seen?: boolean;
   /** Siphon Quartet ghost — hide paint, keep PTY/ws alive. */
@@ -145,6 +149,7 @@ export function TerminalPanelContent({
 
     let disposed = false;
     let ws: WebSocket | null = null;
+    let unregisterInput: (() => void) | null = null;
     // Agent Radar: watches the raw stream (live AND ghosted) for questions,
     // errors and finished runs. feed() is O(1); judging waits for quiet.
     const radar = panelId
@@ -235,6 +240,14 @@ export function TerminalPanelContent({
 
       socket.onopen = () => {
         sendSize();
+        // Review-room batch target: accepts text without submitting it.
+        if (inputId) {
+          unregisterInput = registerTerminalInput(inputId, (text) => {
+            if (socket.readyState !== WebSocket.OPEN) return false;
+            socket.send(text);
+            return true;
+          });
+        }
         // Immediate feedback: slow-starting CLI TUIs (opencode, hermes, cmdc…)
         // render a blank screen for seconds — say what's launching so the
         // terminal never reads as broken.
@@ -399,6 +412,7 @@ export function TerminalPanelContent({
       radar?.dispose();
       if (panelId) useRadarStore.getState().remove(panelId);
       resizeObserver?.disconnect();
+      unregisterInput?.();
       ws?.close();
       termInstanceRef.current = null;
       fitAddonRef.current = null;
@@ -406,7 +420,7 @@ export function TerminalPanelContent({
       term.dispose();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cmd]);
+  }, [cmd, inputId]);
 
   // Looking at the terminal answers its alert; leaving a question unanswered
   // raises it again.

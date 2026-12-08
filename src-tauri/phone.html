@@ -1,0 +1,754 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0a0d11" />
+  <title>HANATRA FLOW · Remote</title>
+  <style>
+    :root {
+      --bg: #0a0d11;
+      --panel: #121820;
+      --panel-2: #171f29;
+      --edge: rgba(236, 226, 208, 0.10);
+      --edge-strong: rgba(236, 226, 208, 0.20);
+      --fg: #ece2d0;
+      --muted: #9b968c;
+      --faint: #6e6b64;
+      --accent: #d8a657;
+      --accent-soft: rgba(216, 166, 87, 0.14);
+      --ok: #79b88a;
+      --danger: #d17a6e;
+      --radius: 14px;
+      --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+    }
+    * { box-sizing: border-box; }
+    html { background: var(--bg); }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background:
+        radial-gradient(1200px 600px at 80% -15%, rgba(216, 166, 87, 0.10), transparent 60%),
+        radial-gradient(900px 500px at -10% 110%, rgba(87, 122, 148, 0.08), transparent 60%),
+        var(--bg);
+      color: var(--fg);
+      font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+      -webkit-font-smoothing: antialiased;
+      padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    }
+    button, textarea { font: inherit; }
+    button { -webkit-tap-highlight-color: transparent; }
+    .wrap { max-width: 760px; margin: 0 auto; padding: 18px 16px 40px; }
+
+    header.top {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 10px 2px 18px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .mark {
+      width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center;
+      border: 1px solid rgba(216, 166, 87, 0.38);
+      background: linear-gradient(160deg, rgba(216, 166, 87, 0.16), rgba(216, 166, 87, 0.03));
+      color: var(--accent); font: 600 15px/1 var(--mono); letter-spacing: -1px;
+    }
+    .brand strong { display: block; font-size: 12px; letter-spacing: 0.16em; font-weight: 650; }
+    .brand small { display: block; margin-top: 2px; font-size: 9px; letter-spacing: 0.18em; color: var(--faint); }
+    .status {
+      display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+      border: 1px solid var(--edge); border-radius: 999px; padding: 6px 9px;
+      font-size: 10px; color: var(--muted); background: rgba(18, 24, 32, 0.7);
+    }
+    .status::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--faint); }
+    .status.ok::before { background: var(--ok); box-shadow: 0 0 0 3px rgba(121, 184, 138, 0.12); }
+    .status.warn::before { background: var(--danger); }
+
+    .hero { padding: 2px 2px 18px; }
+    .eyebrow { margin: 0 0 8px; color: var(--accent); font-size: 10px; letter-spacing: 0.18em; text-transform: uppercase; }
+    h1 { margin: 0; font-size: clamp(26px, 7vw, 34px); line-height: 1.06; letter-spacing: -0.035em; font-weight: 620; }
+    .sub { margin: 9px 0 0; max-width: 52ch; color: var(--muted); font-size: 12px; }
+
+    .tabs {
+      display: flex; gap: 6px; padding: 5px; margin: 4px 0 16px;
+      border: 1px solid var(--edge); border-radius: 12px; background: rgba(18, 24, 32, 0.72);
+    }
+    .tab {
+      flex: 1; border: 0; border-radius: 8px; background: transparent; color: var(--muted);
+      padding: 9px 10px; cursor: pointer; font-size: 12px; display: flex; align-items: center;
+      justify-content: center; gap: 7px;
+    }
+    .tab[aria-selected="true"] { background: var(--accent-soft); color: var(--fg); }
+    .count { min-width: 18px; border-radius: 99px; padding: 1px 5px; background: rgba(236, 226, 208, 0.10); font-size: 9px; color: var(--muted); }
+
+    .gate {
+      margin: 10px 0 18px; border: 1px solid rgba(216, 166, 87, 0.26); border-radius: var(--radius);
+      padding: 18px; background: linear-gradient(160deg, rgba(216, 166, 87, 0.08), rgba(18, 24, 32, 0.9));
+    }
+    .gate h2 { margin: 0 0 6px; font-size: 15px; font-weight: 600; }
+    .gate p { margin: 0; color: var(--muted); font-size: 12px; max-width: 48ch; }
+    .gate code { color: var(--accent); font: 11px var(--mono); }
+
+    .list { display: grid; gap: 10px; }
+    .card {
+      border: 1px solid var(--edge); border-radius: var(--radius); background: rgba(18, 24, 32, 0.86);
+      overflow: hidden;
+    }
+    .card-body { padding: 15px; }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .meta { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; color: var(--faint); font-size: 9px; letter-spacing: 0.12em; text-transform: uppercase; }
+    .tag { border: 1px solid var(--edge); border-radius: 99px; padding: 2px 7px; color: var(--muted); letter-spacing: 0.08em; }
+    .live { color: var(--ok); display: inline-flex; align-items: center; gap: 4px; letter-spacing: 0.06em; }
+    .live::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+    h2.card-title { margin: 9px 0 0; font-size: 17px; line-height: 1.25; font-weight: 590; letter-spacing: -0.015em; }
+    .points { margin: 10px 0 0; padding: 0; list-style: none; display: grid; gap: 5px; }
+    .points li { position: relative; padding-left: 12px; color: var(--muted); font-size: 12px; }
+    .points li::before { content: ""; position: absolute; left: 0; top: 7px; width: 3px; height: 3px; border-radius: 50%; background: var(--accent); }
+    .note { margin: 10px 0 0; color: var(--muted); font-size: 11px; }
+    .note strong { color: var(--fg); font-weight: 560; }
+    .card-pic { display: block; width: 100%; max-height: 220px; object-fit: cover; border-top: 1px solid var(--edge); background: #0d1117; }
+    .actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 13px; }
+    .btn {
+      border: 1px solid var(--edge-strong); border-radius: 9px; background: rgba(236, 226, 208, 0.04);
+      color: var(--fg); padding: 9px 12px; cursor: pointer; font-size: 12px; min-height: 38px;
+    }
+    .btn:hover { border-color: rgba(216, 166, 87, 0.42); }
+    .btn.primary { background: var(--accent); border-color: var(--accent); color: #17120a; font-weight: 650; }
+    .btn.ghost { color: var(--muted); }
+    .btn:disabled { opacity: 0.45; cursor: default; }
+    .options { display: grid; gap: 8px; margin-top: 13px; }
+    .option {
+      text-align: left; width: 100%; border: 1px solid var(--edge); border-radius: 11px;
+      background: rgba(236, 226, 208, 0.035); color: var(--fg); padding: 11px 12px; cursor: pointer;
+    }
+    .option strong { display: block; font-size: 13px; font-weight: 600; }
+    .option small { display: block; margin-top: 3px; color: var(--muted); font-size: 11px; }
+    .recommended { color: var(--accent); font-size: 9px; letter-spacing: 0.1em; text-transform: uppercase; margin-left: 5px; }
+    .answered {
+      margin-top: 12px; padding: 10px 11px; border-radius: 10px; background: rgba(121, 184, 138, 0.08);
+      border: 1px solid rgba(121, 184, 138, 0.18); color: #b9d9c2; font-size: 11px;
+    }
+    .answered b { text-transform: capitalize; }
+    details.rework { margin-top: 10px; border-top: 1px solid var(--edge); padding-top: 9px; }
+    details.rework summary { color: var(--faint); font-size: 10px; cursor: pointer; }
+    .rework-box { display: grid; gap: 7px; margin-top: 8px; }
+    textarea {
+      width: 100%; resize: vertical; min-height: 40px; max-height: 140px; padding: 9px 10px;
+      border: 1px solid var(--edge); border-radius: 9px; background: rgba(6, 9, 12, 0.7);
+      color: var(--fg); font-size: 12px; outline: none;
+    }
+    textarea:focus { border-color: rgba(216, 166, 87, 0.45); }
+    .empty { border: 1px dashed var(--edge); border-radius: var(--radius); padding: 22px 16px; color: var(--faint); font-size: 12px; text-align: center; }
+
+    .alert {
+      border: 1px solid var(--edge); border-left: 2px solid var(--faint);
+      border-radius: 12px; padding: 12px 13px; background: rgba(18, 24, 32, 0.86);
+    }
+    .alert.needs-you { border-left-color: var(--accent); }
+    .alert.error { border-left-color: var(--danger); }
+    .alert.done { border-left-color: var(--ok); }
+    .alert h2 { margin: 5px 0 0; font-size: 14px; font-weight: 590; }
+    .alert p { margin: 4px 0 0; color: var(--muted); font-size: 11px; overflow-wrap: anywhere; }
+    .alert-meta { color: var(--faint); font-size: 9px; letter-spacing: 0.1em; text-transform: uppercase; }
+    .task {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%;
+      border: 1px solid var(--edge); border-radius: 12px; padding: 12px 13px;
+      background: rgba(18, 24, 32, 0.86); color: var(--fg); text-align: left; cursor: pointer;
+    }
+    .task strong { display: block; font-size: 13px; font-weight: 580; }
+    .task small { display: block; margin-top: 3px; color: var(--faint); font-size: 10px; }
+    .task .chev { color: var(--faint); }
+    .task-detail { margin-top: 12px; border: 1px solid var(--edge); border-radius: var(--radius); background: rgba(18, 24, 32, 0.9); overflow: hidden; }
+    .task-head { padding: 13px 14px; border-bottom: 1px solid var(--edge); display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .task-head h2 { margin: 0; font-size: 14px; font-weight: 600; }
+    .task-head small { display: block; color: var(--faint); font-size: 10px; margin-top: 2px; }
+    .transcript { padding: 10px 14px; display: grid; gap: 8px; max-height: 46vh; overflow: auto; }
+    .msg { border-left: 2px solid var(--edge); padding: 1px 0 1px 9px; }
+    .msg.user { border-color: rgba(216, 166, 87, 0.45); }
+    .msg.assistant { border-color: rgba(121, 184, 138, 0.28); }
+    .msg header { color: var(--faint); font-size: 9px; letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 3px; }
+    .msg p { margin: 0; color: var(--muted); font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .composer { padding: 10px 12px 12px; border-top: 1px solid var(--edge); display: grid; gap: 7px; }
+    .composer-row { display: flex; align-items: flex-end; gap: 7px; }
+    .composer textarea { flex: 1; min-height: 42px; }
+    .composer .send { min-height: 42px; min-width: 66px; }
+    .hint { color: var(--faint); font-size: 9px; }
+    .stop { display: none; }
+    .stop.show { display: inline-block; }
+
+    .toast {
+      position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+      max-width: calc(100vw - 32px); border: 1px solid var(--edge-strong); border-radius: 10px;
+      background: #1d2630; color: var(--fg); padding: 9px 13px; font-size: 12px;
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45); opacity: 0; pointer-events: none; transition: opacity 0.18s;
+    }
+    .toast.show { opacity: 1; }
+    footer { margin-top: 26px; padding-top: 12px; border-top: 1px solid var(--edge); color: var(--faint); font-size: 9px; display: flex; justify-content: space-between; gap: 10px; }
+    .hidden { display: none !important; }
+    @media (min-width: 640px) {
+      .wrap { padding: 28px 26px 48px; }
+      .list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .list .card { display: flex; flex-direction: column; }
+      .list .card-body { flex: 1; }
+      .tasks-wrap .list { grid-template-columns: 1fr; }
+    }
+    @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="top">
+      <div class="brand">
+        <span class="mark">H</span>
+        <div><strong>HANATRA FLOW</strong><small>PRIVATE PHONE</small></div>
+      </div>
+      <span id="status" class="status warn">checking link</span>
+    </header>
+
+    <div class="hero">
+      <p class="eyebrow">Remote attention</p>
+      <h1>What needs you,<br />in your pocket.</h1>
+      <p class="sub">Answer the Boardroom or send a follow-up into a task. The work stays on your computer; this page is only the window.</p>
+    </div>
+
+    <div id="gate" class="gate hidden">
+      <h2>Open the private link from Flow</h2>
+      <p>In Flow, open <strong>Settings → Phone access</strong>, enable it, then open its link on this phone. Links expire after 12 hours. Nothing is sent to a cloud service.</p>
+    </div>
+
+    <div id="app" class="hidden">
+      <div class="tabs" role="tablist">
+        <button id="tab-cards" class="tab" role="tab" aria-selected="true" data-tab="cards">Cards <span id="count-cards" class="count">0</span></button>
+        <button id="tab-alerts" class="tab" role="tab" aria-selected="false" data-tab="alerts">Alerts <span id="count-alerts" class="count">0</span></button>
+        <button id="tab-tasks" class="tab" role="tab" aria-selected="false" data-tab="tasks">Tasks <span id="count-tasks" class="count">0</span></button>
+      </div>
+
+      <section id="panel-cards" role="tabpanel">
+        <div id="card-list" class="list"></div>
+      </section>
+
+      <section id="panel-alerts" class="hidden" role="tabpanel">
+        <div id="alert-list" class="list"></div>
+      </section>
+
+      <section id="panel-tasks" class="tasks-wrap hidden" role="tabpanel">
+        <div id="task-list" class="list"></div>
+        <div id="task-detail" class="task-detail hidden"></div>
+      </section>
+    </div>
+
+    <footer>
+      <span>No cloud. Served by your computer.</span>
+      <button id="refresh" class="btn ghost" type="button" style="padding:2px 0;min-height:0;border:0;background:none;font-size:9px;">refresh</button>
+    </footer>
+  </div>
+  <div id="toast" class="toast" role="status"></div>
+
+  <script>
+    (() => {
+      "use strict";
+      const TOKEN_KEY = "hanatra.phone.token";
+      const incoming = new URLSearchParams(location.hash.replace(/^#/, "")).get("t");
+      if (incoming) {
+        sessionStorage.setItem(TOKEN_KEY, incoming);
+        history.replaceState(null, "", location.pathname);
+      }
+      let token = sessionStorage.getItem(TOKEN_KEY) || "";
+      let state = { cards: [], tasks: [], expires_at: null };
+      let activeTask = null;
+      let streaming = false;
+      let taskRenderSeq = 0;
+      let toastTimer = 0;
+
+      const $ = (selector, root = document) => root.querySelector(selector);
+      const make = (tag, className, text) => {
+        const node = document.createElement(tag);
+        if (className) node.className = className;
+        if (text !== undefined) node.textContent = text;
+        return node;
+      };
+      const status = $("#status");
+      const gate = $("#gate");
+      const app = $("#app");
+      const cardList = $("#card-list");
+      const alertList = $("#alert-list");
+      const taskList = $("#task-list");
+      const taskDetail = $("#task-detail");
+
+      function setStatus(text, kind) {
+        status.textContent = text;
+        status.className = "status " + (kind || "");
+      }
+      function showToast(text) {
+        const toast = $("#toast");
+        toast.textContent = text;
+        toast.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toast.classList.remove("show"), 2600);
+      }
+      function showGate() {
+        app.classList.add("hidden");
+        gate.classList.remove("hidden");
+        setStatus("link needed", "warn");
+      }
+      async function api(path, options = {}) {
+        const headers = Object.assign({ Authorization: "Bearer " + token }, options.headers || {});
+        const response = await fetch(path, Object.assign({}, options, { headers }));
+        if (response.status === 401) {
+          token = "";
+          sessionStorage.removeItem(TOKEN_KEY);
+          showGate();
+          throw new Error("This link expired. Open a new one in Flow.");
+        }
+        if (!response.ok) {
+          const text = (await response.text()).trim();
+          throw new Error(text || "Request failed.");
+        }
+        return response.status === 204 ? null : response.json();
+      }
+      function pictureName(value) {
+        if (typeof value !== "string") return null;
+        const base = value.split(/[\\/]/).pop();
+        return /^(picture|before|option-[0-2])\.(png|jpe?g|webp)$/.test(base) ? base : null;
+      }
+      function pictureUrl(card, name) {
+        return "/remote/api/cards/" + encodeURIComponent(card.id) + "/picture/" +
+          encodeURIComponent(name) + "?token=" + encodeURIComponent(token);
+      }
+      function addPicture(parent, card, name) {
+        const safe = pictureName(name);
+        if (!safe) return;
+        const img = make("img", "card-pic");
+        img.alt = "Card picture";
+        img.loading = "lazy";
+        img.src = pictureUrl(card, safe);
+        img.addEventListener("error", () => img.remove());
+        parent.appendChild(img);
+      }
+      function labelFor(answer) {
+        if (!answer) return "";
+        if (answer.verdict === "choose") return "Chosen: " + (answer.text || "");
+        if (answer.verdict === "rework") return "Rework: " + (answer.text || "");
+        return "Accepted";
+      }
+      async function answerCard(card, verdict, text, button) {
+        const question = verdict === "accept"
+          ? "Accept this work?"
+          : verdict === "choose"
+            ? "Choose " + text + "?"
+            : "Send this direction?";
+        if (!window.confirm(question)) return;
+        if (button) button.disabled = true;
+        try {
+          await api("/remote/api/cards/" + encodeURIComponent(card.id) + "/answer", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ verdict, text: text || "" }),
+          });
+          showToast("Answer sent.");
+          await refresh();
+        } catch (error) {
+          showToast(error.message || "Could not answer.");
+          if (button) button.disabled = false;
+        }
+      }
+      function renderCards() {
+        cardList.replaceChildren();
+        const cards = state.cards || [];
+        $("#count-cards").textContent = cards.length;
+        if (!cards.length) {
+          cardList.appendChild(make("div", "empty", "No cards waiting. The Boardroom is quiet."));
+          return;
+        }
+        cards.forEach((card) => cardList.appendChild(cardNode(card)));
+      }
+      function cardNode(card) {
+        const slide = card.slide || {};
+        const node = make("article", "card");
+        const body = make("div", "card-body");
+        const meta = make("div", "meta");
+        meta.appendChild(make("span", "tag", slide.project || "PROJECT"));
+        meta.appendChild(make("span", "", slide.kind === "decision" ? "DECISION" : "FINISHED WORK"));
+        if (card.listening) meta.appendChild(make("span", "live", "LIVE"));
+        const row = make("div", "row");
+        row.appendChild(meta);
+        body.appendChild(row);
+        body.appendChild(make("h2", "card-title", slide.title || "Untitled card"));
+        if (Array.isArray(slide.points)) {
+          const points = make("ul", "points");
+          slide.points.forEach((point) => points.appendChild(make("li", "", String(point))));
+          body.appendChild(points);
+        }
+        if (slide.risk) {
+          const risk = make("p", "note");
+          risk.appendChild(make("strong", "", "Risk: "));
+          risk.appendChild(document.createTextNode(String(slide.risk)));
+          body.appendChild(risk);
+        }
+        if (slide.next) {
+          const next = make("p", "note");
+          next.appendChild(make("strong", "", "Next: "));
+          next.appendChild(document.createTextNode(String(slide.next)));
+          body.appendChild(next);
+        }
+        if (slide.checked) {
+          const checked = slide.checked;
+          const line = make("p", "note");
+          line.appendChild(make("strong", "", "Checked: "));
+          line.appendChild(document.createTextNode(String(checked.state || "partly")));
+          if (checked.by) line.appendChild(document.createTextNode(" by " + checked.by));
+          if (checked.note) line.appendChild(document.createTextNode(" — " + checked.note));
+          body.appendChild(line);
+        }
+
+        if (!card.received && !card.answer) {
+          if (slide.kind === "decision" && Array.isArray(slide.options)) {
+            const options = make("div", "options");
+            slide.options.forEach((option) => {
+              const button = make("button", "option");
+              const title = make("strong", "", String(option.name || "Option"));
+              if (option.recommended) title.appendChild(make("span", "recommended", "recommended"));
+              button.appendChild(title);
+              if (option.detail) button.appendChild(make("small", "", String(option.detail)));
+              addPicture(button, card, option.picture);
+              button.type = "button";
+              button.addEventListener("click", () => answerCard(card, "choose", String(option.name || ""), button));
+              options.appendChild(button);
+            });
+            body.appendChild(options);
+            const rework = make("details", "rework");
+            rework.appendChild(make("summary", "", "Something else"));
+            const box = make("div", "rework-box");
+            const input = make("textarea");
+            input.placeholder = "Tell the agent what to do instead";
+            input.maxLength = 400;
+            const send = make("button", "btn", "Send direction");
+            send.type = "button";
+            send.addEventListener("click", () => {
+              const text = input.value.trim();
+              if (text) answerCard(card, "rework", text, send);
+            });
+            box.appendChild(input);
+            box.appendChild(send);
+            rework.appendChild(box);
+            body.appendChild(rework);
+          } else {
+            const actions = make("div", "actions");
+            const accept = make("button", "btn primary", "Accept");
+            accept.type = "button";
+            accept.addEventListener("click", () => answerCard(card, "accept", "", accept));
+            actions.appendChild(accept);
+            body.appendChild(actions);
+            const rework = make("details", "rework");
+            rework.appendChild(make("summary", "", "Ask for a change"));
+            const box = make("div", "rework-box");
+            const input = make("textarea");
+            input.placeholder = "One line of direction";
+            input.maxLength = 400;
+            const send = make("button", "btn", "Send rework");
+            send.type = "button";
+            send.addEventListener("click", () => {
+              const text = input.value.trim();
+              if (text) answerCard(card, "rework", text, send);
+            });
+            box.appendChild(input);
+            box.appendChild(send);
+            rework.appendChild(box);
+            body.appendChild(rework);
+          }
+        }
+        if (card.answer) {
+          body.appendChild(make("div", "answered", labelFor(card.answer)));
+        } else if (card.received) {
+          body.appendChild(make("div", "answered", "Delivered to the agent."));
+        }
+        addPicture(node, card, slide.picture);
+        if (slide.before) addPicture(node, card, slide.before);
+        node.appendChild(body);
+        return node;
+      }
+      function alertLabel(state) {
+        if (state === "needs-you") return "Needs you";
+        if (state === "error") return "Hit an error";
+        if (state === "done") return "Finished";
+        return "Working";
+      }
+      function renderAlerts() {
+        alertList.replaceChildren();
+        const alerts = state.alerts || [];
+        $("#count-alerts").textContent = alerts.length;
+        if (!alerts.length) {
+          alertList.appendChild(make("div", "empty", "No terminal needs you right now."));
+          return;
+        }
+        alerts.forEach((alert) => {
+          const node = make("article", "alert " + (alert.state || "working"));
+          node.appendChild(make("div", "alert-meta", alertLabel(alert.state)));
+          node.appendChild(make("h2", "", alert.title || "Terminal"));
+          if (alert.detail) node.appendChild(make("p", "", String(alert.detail)));
+          alertList.appendChild(node);
+        });
+      }
+      function renderTasks() {
+        taskList.replaceChildren();
+        const tasks = state.tasks || [];
+        $("#count-tasks").textContent = tasks.length;
+        if (!tasks.length) {
+          taskList.appendChild(make("div", "empty", "No task workspaces yet. Make one in Flow first."));
+          return;
+        }
+        tasks.forEach((task) => {
+          const button = make("button", "task");
+          button.type = "button";
+          const left = make("span");
+          left.appendChild(make("strong", "", task.name || "Untitled task"));
+          left.appendChild(make("small", "", task.branch || ""));
+          button.appendChild(left);
+          button.appendChild(make("span", "chev", "›"));
+          button.addEventListener("click", () => openTask(task));
+          taskList.appendChild(button);
+        });
+        if (activeTask && !tasks.some((task) => task.id === activeTask.id)) {
+          activeTask = null;
+          taskDetail.classList.add("hidden");
+        }
+      }
+      async function openTask(task) {
+        if (streaming) {
+          showToast("Wait for Claude's reply first.");
+          return;
+        }
+        activeTask = task;
+        await renderTaskDetail(task);
+      }
+      async function renderTaskDetail(task) {
+        const seq = ++taskRenderSeq;
+        taskDetail.classList.remove("hidden");
+        taskDetail.replaceChildren();
+        const head = make("div", "task-head");
+        const title = make("div");
+        title.appendChild(make("h2", "", task.name || "Task"));
+        title.appendChild(make("small", "", task.branch || ""));
+        head.appendChild(title);
+        const close = make("button", "btn ghost", "Close");
+        close.type = "button";
+        close.addEventListener("click", () => {
+          if (streaming) {
+            showToast("Wait for Claude's reply first.");
+            return;
+          }
+          activeTask = null;
+          taskDetail.classList.add("hidden");
+        });
+        head.appendChild(close);
+        taskDetail.appendChild(head);
+        const transcript = make("div", "transcript");
+        transcript.appendChild(make("p", "hint", "Loading transcript…"));
+        taskDetail.appendChild(transcript);
+        try {
+          const chat = await api("/remote/api/tasks/" + encodeURIComponent(task.id) + "/chat");
+          if (seq !== taskRenderSeq || !activeTask || activeTask.id !== task.id) return;
+          transcript.replaceChildren();
+          const messages = (chat.messages || []).slice(-12);
+          if (!messages.length) {
+            transcript.appendChild(make("p", "hint", "No messages yet. Start below."));
+          } else {
+            messages.forEach((message) => {
+              const block = make("div", "msg " + (message.role === "user" ? "user" : "assistant"));
+              block.appendChild(make("header", "", message.role === "user" ? "You" : "Claude"));
+              block.appendChild(make("p", "", message.content || "…"));
+              transcript.appendChild(block);
+            });
+          }
+        } catch (error) {
+          if (seq !== taskRenderSeq) return;
+          transcript.replaceChildren();
+          transcript.appendChild(make("p", "hint", error.message || "Could not load this task."));
+        }
+        if (seq !== taskRenderSeq || !activeTask || activeTask.id !== task.id) return;
+        taskDetail.appendChild(composer(task));
+        transcript.scrollTop = transcript.scrollHeight;
+      }
+      function composer(task) {
+        const box = make("div", "composer");
+        const row = make("div", "composer-row");
+        const input = make("textarea");
+        input.placeholder = "Follow up with Claude in this task…";
+        input.maxLength = 20000;
+        const send = make("button", "btn primary send", "Send");
+        send.type = "button";
+        const stop = make("button", "btn stop", "Stop");
+        stop.type = "button";
+        const hint = make("div", "hint", "Read-only chat. Edits happen in Flow's terminal.");
+        const actions = make("div", "actions");
+        actions.appendChild(send);
+        actions.appendChild(stop);
+        row.appendChild(input);
+        row.appendChild(actions);
+        box.appendChild(row);
+        box.appendChild(hint);
+        send.addEventListener("click", () => {
+          const text = input.value.trim();
+          if (text) sendFollowUp(task, text, input, send, stop, box);
+        });
+        input.addEventListener("keydown", (event) => {
+          if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
+            event.preventDefault();
+            send.click();
+          }
+        });
+        stop.addEventListener("click", async () => {
+          stop.disabled = true;
+          try {
+            const result = await api("/remote/api/tasks/" + encodeURIComponent(task.id) + "/chat/stop", { method: "POST" });
+            if (result.stopped) {
+              showToast("Claude stopped.");
+            } else {
+              showToast("Claude is still stopping — wait a moment.");
+              stop.disabled = false;
+            }
+          } catch (error) {
+            showToast(error.message || "Could not stop.");
+            stop.disabled = false;
+          }
+        });
+        return box;
+      }
+      async function sendFollowUp(task, text, input, send, stop, box) {
+        if (streaming) return;
+        streaming = true;
+        send.disabled = true;
+        input.disabled = true;
+        stop.classList.add("show");
+        stop.disabled = false;
+        let current = null;
+        const seq = taskRenderSeq;
+        const transcript = $(".transcript", taskDetail);
+        const user = make("div", "msg user");
+        user.appendChild(make("header", "", "You"));
+        user.appendChild(make("p", "", text));
+        transcript.appendChild(user);
+        const reply = make("div", "msg assistant");
+        reply.appendChild(make("header", "", "Claude"));
+        const replyText = make("p", "", "…");
+        reply.appendChild(replyText);
+        transcript.appendChild(reply);
+        transcript.scrollTop = transcript.scrollHeight;
+        try {
+          const response = await fetch("/remote/api/tasks/" + encodeURIComponent(task.id) + "/chat", {
+            method: "POST",
+            headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+            body: JSON.stringify({ content: text }),
+          });
+          if (response.status === 401) {
+            token = "";
+            sessionStorage.removeItem(TOKEN_KEY);
+            showGate();
+            throw new Error("This link expired. Open a new one in Flow.");
+          }
+          if (!response.ok) throw new Error((await response.text()).trim() || "Claude did not start.");
+          input.value = "";
+          const reader = response.body.getReader();
+          const decoder = new TextDecoder();
+          let buffer = "";
+          while (true) {
+            const chunk = await reader.read();
+            if (chunk.done) break;
+            buffer += decoder.decode(chunk.value, { stream: true });
+            const parts = buffer.split("\n\n");
+            buffer = parts.pop();
+            parts.forEach((part) => {
+              const line = part.split("\n").find((value) => value.startsWith("data:"));
+              if (!line) return;
+              if (!activeTask || activeTask.id !== task.id || seq !== taskRenderSeq) return;
+              let event;
+              try { event = JSON.parse(line.slice(5).trim()); } catch { return; }
+              if (event.text) {
+                current = (current || "") + event.text;
+                replyText.textContent = current;
+              }
+              if (event.error) {
+                replyText.textContent = event.error;
+                reply.classList.add("user");
+              }
+              if (event.done) streaming = false;
+              transcript.scrollTop = transcript.scrollHeight;
+            });
+          }
+          if (!current) replyText.textContent = "No reply.";
+        } catch (error) {
+          replyText.textContent = error.message || "Claude did not answer.";
+        } finally {
+          streaming = false;
+          send.disabled = false;
+          input.disabled = false;
+          stop.classList.remove("show");
+          stop.disabled = false;
+          if (activeTask && activeTask.id === task.id) input.focus();
+          if (activeTask && activeTask.id === task.id && seq === taskRenderSeq) {
+            // Keep the visible transcript while refreshing the task list.
+            api("/remote/api/tasks/" + encodeURIComponent(task.id) + "/chat")
+              .then((chat) => {
+                if (!activeTask || activeTask.id !== task.id || seq !== taskRenderSeq) return;
+                const messages = (chat.messages || []).slice(-12);
+                transcript.replaceChildren();
+                messages.forEach((message) => {
+                  const block = make("div", "msg " + (message.role === "user" ? "user" : "assistant"));
+                  block.appendChild(make("header", "", message.role === "user" ? "You" : "Claude"));
+                  block.appendChild(make("p", "", message.content || "…"));
+                  transcript.appendChild(block);
+                });
+                transcript.scrollTop = transcript.scrollHeight;
+              })
+              .catch(() => {});
+          }
+        }
+      }
+      function switchTab(name) {
+        document.querySelectorAll(".tab").forEach((tab) => {
+          tab.setAttribute("aria-selected", tab.dataset.tab === name ? "true" : "false");
+        });
+        $("#panel-cards").classList.toggle("hidden", name !== "cards");
+        $("#panel-alerts").classList.toggle("hidden", name !== "alerts");
+        $("#panel-tasks").classList.toggle("hidden", name !== "tasks");
+        if (name === "cards" || name === "alerts") refreshCardsOnly();
+      }
+      async function refreshCardsOnly() {
+        if (!token) return;
+        try {
+          const next = await api("/remote/api/state");
+          state.cards = next.cards || [];
+          state.alerts = next.alerts || [];
+          renderCards();
+          renderAlerts();
+        } catch { /* gate already shown */ }
+      }
+      async function refresh() {
+        if (!token) return showGate();
+        setStatus("connecting", "");
+        try {
+          const next = await api("/remote/api/state");
+          state = next;
+          app.classList.remove("hidden");
+          gate.classList.add("hidden");
+          setStatus("connected", "ok");
+          renderCards();
+          renderAlerts();
+          renderTasks();
+        } catch (error) {
+          if (token) {
+            setStatus("offline", "warn");
+            showToast(error.message || "Flow is not reachable.");
+          }
+        }
+      }
+      document.querySelectorAll(".tab").forEach((tab) => {
+        tab.addEventListener("click", () => switchTab(tab.dataset.tab));
+      });
+      $("#refresh").addEventListener("click", refresh);
+      setInterval(() => {
+        if (token && !streaming && !document.hidden) refreshCardsOnly();
+      }, 20000);
+      if (!token) showGate(); else refresh();
+    })();
+  </script>
+</body>
+</html>

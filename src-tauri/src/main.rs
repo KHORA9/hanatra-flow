@@ -1,16 +1,20 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod boardroom;
+mod claude_chat;
 mod foreground;
 mod gate;
 mod db;
 mod media;
 mod models;
 mod pty;
+mod remote;
+mod review;
 mod router;
 mod server;
 mod vitals;
 mod webview;
+mod worktrees;
 
 use std::str::FromStr;
 use std::sync::Arc;
@@ -26,6 +30,8 @@ pub struct AppState {
     /// Shared reqwest client with timeouts â€” one connection pool instead of a
     /// fresh Client per chat request (audit).
     pub http: reqwest::Client,
+    /// The optional private phone listener (off until the operator enables it).
+    pub remote: Arc<remote::Remote>,
 }
 
 /// 32 random bytes as lowercase hex (64 chars). Two UUID v4s without dashes.
@@ -114,6 +120,7 @@ async fn main() {
         session_token,
         api_port: API_PORT,
         http,
+        remote: Arc::new(remote::Remote::default()),
     });
 
     // Spawn the Axum API server
@@ -125,7 +132,7 @@ async fn main() {
     // P3-B: no `.expect` panic even on Builder::run failure (GPU-less VM,
     // WebView2 missing, transparent-window backend failure). Degrade with a
     // message instead of a hard crash.
-    let result = tauri::Builder::default()
+    let app = tauri::Builder::default()
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
@@ -139,6 +146,10 @@ async fn main() {
         .invoke_handler(tauri::generate_handler![
             cmd_api_token,
             cmd_api_port,
+            cmd_remote_status,
+            cmd_remote_enable,
+            cmd_remote_disable,
+            cmd_remote_report_alerts,
             cmd_narrator_fetch,
             cmd_narrator_post_note,
             cmd_get_conversations,
@@ -149,6 +160,16 @@ async fn main() {
             cmd_get_models,
             cmd_save_settings,
             cmd_load_settings,
+            cmd_task_list,
+            cmd_task_create,
+            cmd_task_status,
+            cmd_task_changes,
+            cmd_task_diff,
+            cmd_task_remove,
+            cmd_review_list,
+            cmd_review_add,
+            cmd_review_resolve,
+            cmd_review_delete,
             webview::cmd_webview_open,
             webview::cmd_webview_set_bounds,
             webview::cmd_webview_navigate,
@@ -167,7 +188,19 @@ async fn main() {
             boardroom::cmd_boardroom_undo,
             boardroom::cmd_boardroom_picture,
         ])
-        .run(tauri::generate_context!());
+        .build(tauri::generate_context!());
+    let result = match app {
+        Ok(app) => {
+            app.run(|_handle, event| match event {
+                tauri::RunEvent::ExitRequested { .. } | tauri::RunEvent::Exit => {
+                    claude_chat::stop_all();
+                }
+                _ => {}
+            });
+            Ok(())
+        }
+        Err(e) => Err(e),
+    };
     if let Err(e) = result {
         eprintln!("[flow] FATAL: tauri run failed: {}", e);
         std::process::exit(1);
@@ -186,6 +219,42 @@ async fn cmd_api_token(state: tauri::State<'_, Arc<AppState>>) -> Result<String,
 #[tauri::command]
 async fn cmd_api_port(state: tauri::State<'_, Arc<AppState>>) -> Result<u16, String> {
     Ok(state.api_port)
+}
+
+/// Phone access is opt-in: off at startup, one short-lived link per enable.
+#[tauri::command]
+async fn cmd_remote_status(state: tauri::State<'_, Arc<AppState>>) -> Result<remote::Status, String> {
+    Ok(state.remote.status().await)
+}
+
+#[tauri::command]
+async fn cmd_remote_enable(
+    state: tauri::State<'_, Arc<AppState>>,
+) -> Result<remote::Status, String> {
+    state
+        .remote
+        .enable(
+            state.db.clone(),
+            boardroom::root(),
+            remote::DEFAULT_PORT,
+        )
+        .await
+}
+
+#[tauri::command]
+async fn cmd_remote_disable(state: tauri::State<'_, Arc<AppState>>) -> Result<remote::Status, String> {
+    Ok(state.remote.disable().await)
+}
+
+/// The renderer owns Radar; the phone only receives this bounded, text-only
+/// copy. Called on alert changes, not on a timer.
+#[tauri::command]
+async fn cmd_remote_report_alerts(
+    state: tauri::State<'_, Arc<AppState>>,
+    alerts: Vec<remote::Alert>,
+) -> Result<(), String> {
+    state.remote.set_alerts(alerts);
+    Ok(())
 }
 
 /// Only the installed app updates itself: it sits beside its installer's
@@ -346,6 +415,118 @@ async fn cmd_save_settings(
     db::save_setting(&state.db, &key, &value)
         .await
         .map_err(|e| e.to_string())
+}
+
+/// Task work areas (S1): each task is a real git worktree with its own branch.
+#[tauri::command]
+async fn cmd_task_list(
+    state: tauri::State<'_, Arc<AppState>>,
+    repo: String,
+) -> Result<Vec<worktrees::TaskWorktree>, String> {
+    worktrees::list(&state.db, &repo).await
+}
+
+#[tauri::command]
+async fn cmd_task_create(
+    state: tauri::State<'_, Arc<AppState>>,
+    repo: String,
+    name: String,
+    base: Option<String>,
+    share_deps: Option<bool>,
+) -> Result<worktrees::TaskWorktree, String> {
+    worktrees::create(
+        &state.db,
+        &repo,
+        &name,
+        base.as_deref(),
+        share_deps.unwrap_or(false),
+    )
+    .await
+}
+
+#[tauri::command]
+async fn cmd_task_status(
+    state: tauri::State<'_, Arc<AppState>>,
+    id: String,
+) -> Result<worktrees::TaskStatus, String> {
+    worktrees::status(&state.db, &id).await
+}
+
+#[tauri::command]
+async fn cmd_task_changes(
+    state: tauri::State<'_, Arc<AppState>>,
+    id: String,
+) -> Result<worktrees::TaskChanges, String> {
+    worktrees::changes(&state.db, &id).await
+}
+
+#[tauri::command]
+async fn cmd_task_diff(
+    state: tauri::State<'_, Arc<AppState>>,
+    id: String,
+    file: String,
+) -> Result<worktrees::TaskDiff, String> {
+    worktrees::diff(&state.db, &id, &file).await
+}
+
+#[tauri::command]
+async fn cmd_task_remove(
+    state: tauri::State<'_, Arc<AppState>>,
+    id: String,
+    force: Option<bool>,
+) -> Result<String, String> {
+    worktrees::remove(&state.db, &id, force.unwrap_or(false)).await
+}
+
+/// Review room (S2): notes pinned to a line of one task's diff.
+#[tauri::command]
+async fn cmd_review_list(
+    state: tauri::State<'_, Arc<AppState>>,
+    task_id: String,
+) -> Result<Vec<review::ReviewNote>, String> {
+    review::list(&state.db, &task_id).await
+}
+
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+async fn cmd_review_add(
+    state: tauri::State<'_, Arc<AppState>>,
+    task_id: String,
+    file: String,
+    side: String,
+    line: i64,
+    end_line: Option<i64>,
+    text: String,
+    anchor: String,
+) -> Result<review::ReviewNote, String> {
+    review::add(
+        &state.db,
+        &task_id,
+        &file,
+        &side,
+        line,
+        end_line,
+        &text,
+        &anchor,
+    )
+    .await
+}
+
+#[tauri::command]
+async fn cmd_review_resolve(
+    state: tauri::State<'_, Arc<AppState>>,
+    id: String,
+    resolved: bool,
+) -> Result<(), String> {
+    review::set_resolved(&state.db, &id, resolved).await
+}
+
+#[tauri::command]
+async fn cmd_review_delete(
+    state: tauri::State<'_, Arc<AppState>>,
+    id: String,
+) -> Result<(), String> {
+    review::delete(&state.db, &id).await
 }
 
 /// Credentials are write-only from the UI's point of view: the backend reads them

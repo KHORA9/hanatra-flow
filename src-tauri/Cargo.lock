@@ -1575,6 +1575,7 @@ dependencies = [
  "tauri-plugin-updater",
  "tokio",
  "tokio-stream",
+ "tokio-tungstenite",
  "tower-http 0.5.2",
  "tracing",
  "tracing-subscriber",

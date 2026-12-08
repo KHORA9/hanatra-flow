@@ -12,7 +12,7 @@ import {
   spineWidthFor,
 } from "@/lib/panel-arrange";
 
-export type PanelType = "terminal" | "chat" | "webview" | "research" | "settings" | "launcher" | "mission";
+export type PanelType = "terminal" | "chat" | "webview" | "research" | "settings" | "launcher" | "mission" | "task";
 
 export interface PanelState {
   id: string;
@@ -60,6 +60,7 @@ const PANEL_TYPES: ReadonlySet<string> = new Set([
   "research",
   "settings",
   "launcher",
+  "task",
 ]);
 
 interface WorkspaceState {
@@ -186,6 +187,7 @@ const FALLBACK_SIZE: Record<PanelType, { w: number; h: number }> = {
   settings: { w: 520, h: 480 },
   launcher: { w: 560, h: 560 },
   mission: { w: 460, h: 620 },
+  task: { w: 1180, h: 620 },
 };
 
 function liveViewport(override?: ViewportSize): ViewportSize {
@@ -217,6 +219,7 @@ function defaultSizeFor(type: PanelType): { w: number; h: number } {
     settings: { w: Math.min(520, maxW), h: Math.min(Math.max(Math.round(vh * 0.6), 480), maxH) },
     launcher: { w: Math.min(560, maxW), h: Math.min(560, maxH) },
     mission: { w: Math.min(460, maxW), h: Math.min(Math.max(Math.round(vh * 0.7), 560), maxH) },
+    task: { w: Math.min(Math.max(Math.round(vw * 0.82), 900), maxW), h: Math.min(Math.max(Math.round(vh * 0.82), 560), maxH) },
   };
   return target[type];
 }
@@ -229,6 +232,7 @@ const defaultTitle: Record<PanelType, string> = {
     settings: "Settings",
     launcher: "Command Deck",
     mission: "Mission Control",
+    task: "Task Space",
   };
 
 const MIN_W = 280;
@@ -560,6 +564,17 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
             get().setPanelGeometry(existing.id, usable, vp);
           }
         }
+        return;
+      }
+    }
+    // One panel per task workspace — reopening a task focuses its existing panel.
+    if (type === "task" && meta?.taskId) {
+      const existing = panels.find(
+        (p) => p.type === "task" && p.meta?.taskId === meta.taskId
+      );
+      if (existing) {
+        get().focusPanel(existing.id);
+        if (existing.minimized) get().restorePanel(existing.id);
         return;
       }
     }

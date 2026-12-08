@@ -9,12 +9,12 @@ use axum::{
     routing::{get, delete, post},
     Json, Router,
 };
-use futures::stream::Stream;
+use futures::{stream::Stream, StreamExt};
 use serde_json::json;
 use tower_http::cors::CorsLayer;
 
 use crate::AppState;
-use crate::{db, router, pty};
+use crate::{claude_chat, db, router, pty};
 
 /// Plain Arc — AppState holds only Send+Sync immutable data (SqlitePool is
 /// internally pooled; the token/port are write-once). The old `Arc<Mutex<..>>`
@@ -148,6 +148,12 @@ pub async fn start_server(state: SharedState, port: u16) {
         .route("/api/v1/search", get(search_messages))
         .route("/api/v1/settings", post(save_setting))
         .route("/api/v1/settings/:key", get(load_setting))
+        .route(
+            "/api/v1/tasks/:id/chat",
+            get(task_chat_state).post(task_chat_send),
+        )
+        .route("/api/v1/tasks/:id/chat/reset", post(task_chat_reset))
+        .route("/api/v1/tasks/:id/chat/stop", post(task_chat_stop))
         .route("/ws/terminal", get(pty::ws_terminal))
         .layer(middleware::from_fn_with_state(
             state.clone(),
@@ -422,6 +428,57 @@ async fn stream_chat(
     };
 
     Sse::new(stream)
+}
+
+/// GET /api/v1/tasks/:id/chat — persisted transcript + Claude session state.
+async fn task_chat_state(
+    State(state): State<SharedState>,
+    axum::extract::Path(id): axum::extract::Path<String>,
+) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
+    claude_chat::state(&state.db, &id)
+        .await
+        .map(|chat| Json(json!(chat)))
+        .map_err(map_chat_error)
+}
+
+/// POST /api/v1/tasks/:id/chat { content } — one streamed, read-only turn.
+async fn task_chat_send(
+    State(state): State<SharedState>,
+    axum::extract::Path(id): axum::extract::Path<String>,
+    Json(body): Json<serde_json::Value>,
+) -> Sse<impl Stream<Item = Result<Event, Infallible>>> {
+    let content = body["content"].as_str().unwrap_or("").to_string();
+    let stream = claude_chat::stream_turn(state.db.clone(), id, content)
+        .map(|value| Ok(Event::default().data(value.to_string())));
+    Sse::new(stream)
+}
+
+/// POST /api/v1/tasks/:id/chat/stop — end the live turn and wait for its child.
+async fn task_chat_stop(axum::extract::Path(id): axum::extract::Path<String>) -> Json<serde_json::Value> {
+    let stopped = claude_chat::stop_task(&id).await;
+    Json(json!({ "stopped": stopped }))
+}
+
+/// POST /api/v1/tasks/:id/chat/reset — start a clean conversation.
+async fn task_chat_reset(
+    State(state): State<SharedState>,
+    axum::extract::Path(id): axum::extract::Path<String>,
+) -> Result<Json<serde_json::Value>, (StatusCode, String)> {
+    claude_chat::reset(&state.db, &id)
+        .await
+        .map(|_| Json(json!({ "ok": true })))
+        .map_err(map_chat_error)
+}
+
+fn map_chat_error(error: String) -> (StatusCode, String) {
+    let status = if error.contains("no longer exists") || error.contains("folder is missing") {
+        StatusCode::NOT_FOUND
+    } else if error.contains("still running") {
+        StatusCode::CONFLICT
+    } else {
+        StatusCode::INTERNAL_SERVER_ERROR
+    };
+    (status, error)
 }
 
 // `POST /api/v1/exec` (unauthenticated `cmd /C` with a caller-chosen cwd) was
