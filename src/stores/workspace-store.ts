@@ -12,7 +12,7 @@ import {
   spineWidthFor,
 } from "@/lib/panel-arrange";
 
-export type PanelType = "terminal" | "chat" | "webview" | "research" | "settings" | "launcher" | "mission" | "task";
+export type PanelType = "terminal" | "chat" | "webview" | "research" | "settings" | "launcher" | "mission" | "task" | "tonight";
 
 export interface PanelState {
   id: string;
@@ -188,6 +188,7 @@ const FALLBACK_SIZE: Record<PanelType, { w: number; h: number }> = {
   launcher: { w: 560, h: 560 },
   mission: { w: 460, h: 620 },
   task: { w: 1180, h: 620 },
+  tonight: { w: 560, h: 640 },
 };
 
 function liveViewport(override?: ViewportSize): ViewportSize {
@@ -220,6 +221,7 @@ function defaultSizeFor(type: PanelType): { w: number; h: number } {
     launcher: { w: Math.min(560, maxW), h: Math.min(560, maxH) },
     mission: { w: Math.min(460, maxW), h: Math.min(Math.max(Math.round(vh * 0.7), 560), maxH) },
     task: { w: Math.min(Math.max(Math.round(vw * 0.82), 900), maxW), h: Math.min(Math.max(Math.round(vh * 0.82), 560), maxH) },
+    tonight: { w: Math.min(560, maxW), h: Math.min(Math.max(Math.round(vh * 0.75), 600), maxH) },
   };
   return target[type];
 }
@@ -233,6 +235,7 @@ const defaultTitle: Record<PanelType, string> = {
     launcher: "Command Deck",
     mission: "Mission Control",
     task: "Task Space",
+    tonight: "Tonight",
   };
 
 const MIN_W = 280;
@@ -551,7 +554,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
     const { panels, nextZ } = get();
     // Singleton: Command Deck + Settings + Research — reopen focuses/restores instead of stacking.
     // Chat stays multi-open (cold-start / parallel threads may want more than one).
-    if (type === "launcher" || type === "settings" || type === "research" || type === "mission") {
+    if (type === "launcher" || type === "settings" || type === "research" || type === "mission" || type === "tonight") {
       const existing = panels.find((p) => p.type === type);
       if (existing) {
         get().focusPanel(existing.id);

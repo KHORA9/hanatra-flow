@@ -141,6 +141,9 @@ pub async fn run_migrations(pool: &SqlitePool) -> Result<(), sqlx::Error> {
     .execute(pool)
     .await?;
 
+
+    // The night shift's Tonight list (night.rs).
+    crate::night::init(pool).await?;
     Ok(())
 }
 

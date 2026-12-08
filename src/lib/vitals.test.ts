@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { agentNames, agoLong, agoShort, compact, projectNext, shortName } from "./vitals";
+import { agentNames, hoursText, workPerMinute, agoLong, agoShort, compact, projectNext, shortName } from "./vitals";
 import type { ProjectNews, Slide } from "./boardroom";
 
 describe("left bar wording", () => {
@@ -51,5 +51,21 @@ describe("what's next for a project", () => {
     expect(projectNext(news(), slides)).toBe("Sound pass");
     expect(projectNext(news(2), slides)).toBe("your answers (2)");
     expect(projectNext(news(), [])).toBe("");
+  });
+});
+
+describe("night-shift measure", () => {
+  const week = { agentHours: 100, activeMinutes: 600, todayAgentHours: 4, todayActiveMinutes: 90, measuringSince: "2026-12-08" };
+  it("is agent minutes per active minute", () => {
+    expect(workPerMinute(week)).toBe(10);
+  });
+  it("stays blank until there is an hour of active time", () => {
+    expect(workPerMinute({ ...week, activeMinutes: 59 })).toBeNull();
+    expect(workPerMinute(null)).toBeNull();
+  });
+  it("writes hours plainly", () => {
+    expect(hoursText(0.5)).toBe("30 min");
+    expect(hoursText(3.25)).toBe("3.3 h");
+    expect(hoursText(103.9)).toBe("104 h");
   });
 });

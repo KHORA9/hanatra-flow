@@ -1,7 +1,7 @@
 import { motion } from "framer-motion";
 import { useEffect, useState } from "react";
 import { useWorkspaceStore } from "@/stores/workspace-store";
-import { Terminal, MessageSquare, Globe, BookOpen, Settings, LayoutGrid, Rocket, Radar, PanelsTopLeft } from "lucide-react";
+import { Terminal, MessageSquare, Globe, BookOpen, Settings, LayoutGrid, Rocket, Radar, PanelsTopLeft, Moon } from "lucide-react";
 import type { PanelType } from "@/stores/workspace-store";
 import { getMotionPresets, prefersReducedMotion } from "@/lib/motion";
 import { atmosphereVideoActive } from "@/lib/workspace-atmosphere";
@@ -15,6 +15,7 @@ const typeIcon: Record<PanelType, React.ReactNode> = {
   launcher: <Rocket size={16} strokeWidth={1.5} />,
   mission: <Radar size={16} strokeWidth={1.5} />,
   task: <PanelsTopLeft size={16} strokeWidth={1.5} />,
+  tonight: <Moon size={16} strokeWidth={1.5} />,
 };
 
 export function GlanceMode() {

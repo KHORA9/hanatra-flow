@@ -33,6 +33,9 @@ pub struct Vitals {
     ai_tokens: Option<u64>,
     ai_replies: Option<u64>,
     projects: Vec<Pulse>,
+    /// The night-shift measure: agent hours against a person's active minutes.
+    /// None until the logs have been read once.
+    week: Option<crate::measure::Week>,
 }
 
 #[derive(Clone, Default, Serialize, PartialEq, Debug)]
@@ -65,8 +68,23 @@ fn run() {
     let mut load = load::Sampler::new();
     let mut ai = AiUsage::default();
     let mut projects = Vec::new();
+    let mut attention = crate::measure::Attention::load(crate::measure::attention_file(&crate::boardroom::root()));
+    // A week of logs takes seconds to read: its own thread, so the bar never stalls.
+    let agent: std::sync::Arc<Mutex<Option<std::collections::BTreeMap<String, f64>>>> = Default::default();
+    let reader = agent.clone();
+    let _ = std::thread::Builder::new().name("measure".into()).spawn(move || loop {
+        let read = crate::measure::agent_seconds_by_day(&claude_dirs(), crate::measure::week_start(now_ms()));
+        *reader.lock().unwrap_or_else(|e| e.into_inner()) = Some(read);
+        std::thread::sleep(Duration::from_secs(600));
+    });
     let mut tick = 0u32;
     loop {
+        if let Some(idle) = crate::measure::idle() {
+            attention.tick(idle, TICK, now_ms());
+        }
+        if tick % SLOW_EVERY == 0 {
+            attention.save();
+        }
         // Tick 0 publishes the load at once; the slow first read of the logs follows.
         if tick % SLOW_EVERY == 1 {
             ai.refresh(&claude_dirs(), today_start_ms());
@@ -85,6 +103,7 @@ fn run() {
             ai_tokens: (ai.day != 0).then_some(ai.tokens),
             ai_replies: (ai.day != 0).then_some(ai.replies),
             projects: projects.clone(),
+            week: agent.lock().unwrap_or_else(|e| e.into_inner()).as_ref().map(|a| crate::measure::week(a, &attention, now_ms())),
         };
         if let Ok(mut slot) = LATEST.lock() {
             *slot = Some(v);
@@ -505,6 +524,19 @@ mod tests {
     }
 
     /// `cargo test live_vitals -- --ignored --nocapture`: real numbers from this computer.
+    #[test]
+    #[ignore] // reads this computer's real Claude Code logs
+    fn live_week_measure() {
+        let now = now_ms();
+        let agent = crate::measure::agent_seconds_by_day(&claude_dirs(), crate::measure::week_start(now));
+        for (day, s) in &agent {
+            println!("{day}: {:.1} agent hours", s / 3600.0);
+        }
+        let w = crate::measure::week(&agent, &crate::measure::Attention::default(), now);
+        println!("week: {:.1} agent hours", w.agent_hours);
+        assert!(w.agent_hours > 0.0);
+    }
+
     #[test]
     #[ignore]
     fn live_vitals() {

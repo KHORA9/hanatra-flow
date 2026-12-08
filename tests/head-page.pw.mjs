@@ -250,3 +250,45 @@ test("a refused tablet create keeps the typing and says why", async ({ page }) =
   await expect(page.getByLabel("Task name")).toHaveValue("Login fix");
   await expect(page.getByRole("button", { name: "CREATE" })).toBeEnabled();
 });
+
+test("a night job added on the tablet joins Tonight and shows its state", async ({ page }) => {
+  let jobs = [];
+  let posted = null;
+  const tonight = () => ({ jobs, projects: ["HANATRA FLOW", "TENANT"], maxJobs: 3, startHour: 1 });
+  await page.route("**/remote/api/state", (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ tasks: [], tonight: tonight() }) })
+  );
+  await page.route("**/remote/api/night", async (route) => {
+    posted = JSON.parse(route.request().postData() || "{}");
+    const made = { id: "n1", project: posted.project, task: posted.task, status: "waiting" };
+    jobs = [made];
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(made) });
+  });
+  await page.goto(`${base}/head#t=test-token`);
+
+  const add = page.getByRole("button", { name: "ADD TO TONIGHT" });
+  await expect(add).toBeDisabled();
+  await page.getByLabel("Project").selectOption("TENANT");
+  await page.getByLabel("Night job").fill("Add a test for the save button.");
+  await page.getByLabel("What done looks like").fill("The test passes.");
+  await add.click();
+
+  await expect(page.locator("#night-list")).toContainText("Add a test for the save button.");
+  await expect(page.locator("#night-list")).toContainText("Waiting for tonight");
+  await expect(page.getByLabel("Night job")).toHaveValue("");
+  expect(posted).toEqual({ project: "TENANT", task: "Add a test for the save button.", done: "The test passes." });
+});
+
+test("a full night says so and won't take a fourth job", async ({ page }) => {
+  const jobs = [1, 2, 3].map((i) => ({ id: `n${i}`, project: "TENANT", task: `job ${i}`, status: "waiting" }));
+  await page.route("**/remote/api/state", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ tasks: [], tonight: { jobs, projects: ["TENANT"], maxJobs: 3, startHour: 1 } }),
+    })
+  );
+  await page.goto(`${base}/head#t=test-token`);
+  await page.getByLabel("Night job").fill("one more");
+  await expect(page.getByRole("button", { name: "TONIGHT IS FULL" })).toBeDisabled();
+});

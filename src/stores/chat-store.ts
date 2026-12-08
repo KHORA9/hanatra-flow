@@ -40,7 +40,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
   activeConversationId: null,
   messages: [],
   models: [],
-  selectedModelId: "gpt-4o-mini",
+  selectedModelId: "local-model",
   isLoading: false,
   isSending: false,
   error: null,

@@ -6,7 +6,8 @@ import { useBoardroomStore } from "@/stores/boardroom-store";
 import { useTaskStore } from "@/stores/task-store";
 import { getMotionPresets, prefersReducedMotion } from "@/lib/motion";
 import { projectKey, sinceLastHere, type ProjectNews } from "@/lib/boardroom";
-import { agentNames, agoLong, agoShort, compact, projectNext, shortName, useVitals, type Pulse, type Vitals } from "@/lib/vitals";
+import { agentNames, agoLong, agoShort, compact, hoursText, projectNext, shortName, useVitals, workPerMinute, type Pulse, type Vitals, type Week } from "@/lib/vitals";
+import { openJobs, startTime, tonight } from "@/lib/night";
 
 const NAV = [
   { key: "focus", label: "FOCUS", title: "Focus mode (Ctrl+Shift+F)" },
@@ -358,6 +359,8 @@ function FullBar({
 
       <TaskSpaces />
 
+      <TonightCard />
+
       <section className="grid grid-cols-2 gap-x-4 gap-y-2.5">
         <h3 className="spine-h col-span-2">Computer</h3>
         <Meter label="Processor" value={vitals?.cpu ?? null} text={vitals?.cpu != null ? `${Math.round(vitals.cpu)}%` : "–"} />
@@ -387,6 +390,8 @@ function FullBar({
           </div>
         </div>
       </section>
+
+      <WeekMeasure week={vitals?.week ?? null} />
 
       <section className="mt-auto flex flex-col gap-2 border-t border-[var(--edge)] pt-3">
         <div className="flex flex-wrap gap-1">
@@ -436,5 +441,71 @@ function Meter({ label, value, text }: { label: string; value: number | null; te
         <span style={{ width: `${pct}%` }} className={pct >= 85 ? "hot" : ""} />
       </span>
     </div>
+  );
+}
+
+/** Step 1 of the night shift: agent work per minute of hands-on time, this week. */
+function WeekMeasure({ week }: { week: Week | null }) {
+  const ratio = workPerMinute(week);
+  return (
+    <section
+      className="flex flex-col gap-1"
+      title="Agent hours: Claude Code agents actually working, all accounts, last 7 days (other agents not counted yet). Hands-on time: minutes with a key press or mouse move, in any program, so games and videos count and reading without touching nothing does. The night shift should make the top number grow."
+      data-testid="week-measure"
+    >
+      <h3 className="spine-h">This week</h3>
+      {!week ? (
+        <span className="spine-muted text-[11px]">reading…</span>
+      ) : (
+        <>
+          <div className="spine-meter-head">
+            <span>Agent work per hands-on minute</span>
+            <b>{ratio != null ? `${ratio < 10 ? ratio.toFixed(1) : Math.round(ratio)} min` : "–"}</b>
+          </div>
+          <div className="spine-muted text-[11px]">
+            Agents {hoursText(week.agentHours)} · you hands-on {hoursText(week.activeMinutes / 60)}
+            {ratio == null && week.measuringSince ? ` · measuring since ${week.measuringSince}` : ""}
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
+/** The night shift in the bar: how many jobs tonight, one click to the list. */
+function TonightCard() {
+  const openPanel = useWorkspaceStore((s) => s.openPanel);
+  const [line, setLine] = useState<string>("…");
+  useEffect(() => {
+    let alive = true;
+    const pull = () => {
+      if (document.hidden) return;
+      tonight()
+        .then((t) => {
+          if (!alive) return;
+          const open = openJobs(t.jobs);
+          const ready = t.jobs.filter((j) => j.status === "ready").length;
+          setLine(ready ? `${ready} ready for you` : open ? `${open} of ${t.maxJobs} jobs · starts ${startTime(t.startHour)}` : "No jobs yet");
+        })
+        .catch(() => alive && setLine("–"));
+    };
+    pull();
+    const timer = setInterval(pull, 10_000);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+    };
+  }, []);
+  return (
+    <section className="flex flex-col gap-2">
+      <h3 className="spine-h">Tonight</h3>
+      <button type="button" className="spine-card" onClick={() => openPanel("tonight")} title="Jobs for the night shift">
+        <span className="spine-card-name">Night shift</span>
+        <span className="spine-card-line">
+          <i />
+          {line}
+        </span>
+      </button>
+    </section>
   );
 }

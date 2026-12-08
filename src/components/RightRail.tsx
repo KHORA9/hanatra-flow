@@ -1,7 +1,7 @@
 ﻿import { useState, useEffect, useRef, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useWorkspaceStore } from "@/stores/workspace-store";
-import { Bookmark, StickyNote, Layers, Clipboard, Terminal, MessageSquare, Globe, BookOpen, Settings, Rocket, Radar, PanelsTopLeft } from "lucide-react";
+import { Bookmark, StickyNote, Layers, Clipboard, Terminal, MessageSquare, Globe, BookOpen, Settings, Rocket, Radar, PanelsTopLeft, Moon } from "lucide-react";
 import { api } from "@/lib/api";
 import type { PanelType } from "@/stores/workspace-store";
 
@@ -18,6 +18,7 @@ const typeIcon: Record<PanelType, typeof Terminal> = {
   launcher: Rocket,
   mission: Radar,
   task: PanelsTopLeft,
+  tonight: Moon,
 };
 
 type SectionId = "research" | "notes" | "context" | "clipboard";

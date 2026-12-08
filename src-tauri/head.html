@@ -206,6 +206,15 @@
           <button id="create-submit" type="submit" disabled>CREATE</button>
           <p id="create-msg" class="create-msg">Starts from the code Flow's project is on now.</p>
         </form>
+        <form id="night" class="create" autocomplete="off">
+          <p class="eyebrow">TONIGHT</p>
+          <select id="night-project" aria-label="Project"></select>
+          <textarea id="night-task" maxlength="500" rows="2" placeholder="What should be done tonight? One sentence." aria-label="Night job"></textarea>
+          <input id="night-done" maxlength="300" placeholder="What does done look like? (optional)" aria-label="What done looks like">
+          <button id="night-submit" type="submit" disabled>ADD TO TONIGHT</button>
+          <p id="night-msg" class="create-msg">Up to 3 jobs. The night shift starts at 01:00; results come as Boardroom cards.</p>
+          <div id="night-list" class="task-list"></div>
+        </form>
         <div id="task-list" class="task-list"></div>
         <div id="task-empty" class="task-empty hidden">
           <div id="task-empty-online">
@@ -528,6 +537,78 @@
     }
   });
 
+  // Tonight: the night shift's list, same as the Tonight panel in Flow.
+  const nightForm = $("#night");
+  const nightProject = $("#night-project");
+  const nightTask = $("#night-task");
+  const nightDone = $("#night-done");
+  const nightSubmit = $("#night-submit");
+  const nightMsg = $("#night-msg");
+  const nightList = $("#night-list");
+  const NIGHT_WORDS = {
+    waiting: "⏳ Waiting for tonight",
+    queued: "🌙 Handed to the night shift",
+    running: "🌙 Working on it",
+    ready: "✅ Ready for you: see the Boardroom",
+    failed: "⚠️ Didn't get done",
+    kept: "📦 Kept",
+    discarded: "🗑️ Thrown away",
+  };
+  let nightBusy = false;
+  let nightFull = false;
+  function syncNight() {
+    nightSubmit.disabled = nightBusy || nightFull || !nightTask.value.trim() || !nightProject.value;
+    nightSubmit.textContent = nightBusy ? "ADDING…" : nightFull ? "TONIGHT IS FULL" : "ADD TO TONIGHT";
+  }
+  function renderNight(t) {
+    if (!t) return;
+    const chosen = nightProject.value;
+    nightProject.replaceChildren();
+    for (const name of t.projects || []) {
+      const o = document.createElement("option");
+      o.value = name;
+      o.textContent = name;
+      nightProject.appendChild(o);
+    }
+    if ((t.projects || []).includes(chosen)) nightProject.value = chosen;
+    const jobs = Array.isArray(t.jobs) ? t.jobs : [];
+    nightFull = jobs.filter((j) => ["waiting", "queued", "running"].includes(j.status)).length >= (t.maxJobs || 3);
+    nightList.replaceChildren();
+    for (const job of jobs.slice(0, 6)) {
+      const row = document.createElement("div");
+      row.className = "task";
+      const name = document.createElement("strong");
+      name.textContent = job.task;
+      const line = document.createElement("small");
+      line.textContent = (NIGHT_WORDS[job.status] || job.status) + " · " + job.project;
+      row.append(name, line);
+      nightList.appendChild(row);
+    }
+    syncNight();
+  }
+  nightTask.addEventListener("input", syncNight);
+  nightProject.addEventListener("change", syncNight);
+  nightForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (nightBusy) return;
+    nightBusy = true;
+    syncNight();
+    nightMsg.className = "create-msg";
+    try {
+      await api("/remote/api/night", { project: nightProject.value, task: nightTask.value, done: nightDone.value });
+      nightTask.value = "";
+      nightDone.value = "";
+      nightMsg.textContent = "Added. It runs tonight.";
+      await refresh();
+    } catch (error) {
+      nightMsg.className = "create-msg error";
+      nightMsg.textContent = (error && error.message) || "Flow could not add the job.";
+    } finally {
+      nightBusy = false;
+      syncNight();
+    }
+  });
+
   async function refresh() {
     if (!token) {
       showGate("Open a head link in Flow.", "Head mode never uses a public login. Flow gives you a private Tailscale link that expires after 12 hours.");
@@ -540,6 +621,7 @@
     try {
       lastState = await api("/remote/api/state");
       showApp();
+      renderNight(lastState.tonight);
       tasks = Array.isArray(lastState.tasks) ? lastState.tasks : [];
       const hadCurrent = Boolean(current);
       if (current) current = tasks.find((task) => task.id === current.id) || null;

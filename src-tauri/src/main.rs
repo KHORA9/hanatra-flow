@@ -5,8 +5,10 @@ mod claude_chat;
 mod foreground;
 mod gate;
 mod db;
+mod measure;
 mod media;
 mod models;
+mod night;
 mod pty;
 mod remote;
 mod review;
@@ -123,6 +125,8 @@ async fn main() {
         remote: Arc::new(remote::Remote::default()),
     });
 
+    night::start(state.db.clone());
+
     // Spawn the Axum API server
     let server_state = state.clone();
     tokio::spawn(async move {
@@ -184,6 +188,10 @@ async fn main() {
             gate::cmd_boardroom_check,
             cmd_is_installed,
             vitals::cmd_vitals,
+            cmd_night_tonight,
+            cmd_night_add,
+            cmd_night_remove,
+            cmd_night_start_now,
             boardroom::cmd_boardroom_answer,
             boardroom::cmd_boardroom_undo,
             boardroom::cmd_boardroom_picture,
@@ -415,6 +423,33 @@ async fn cmd_save_settings(
     db::save_setting(&state.db, &key, &value)
         .await
         .map_err(|e| e.to_string())
+}
+
+/// The night shift's Tonight list (docs/NIGHT-SHIFT-PLAN.md, step 3).
+#[tauri::command]
+async fn cmd_night_tonight(state: tauri::State<'_, Arc<AppState>>) -> Result<night::Tonight, String> {
+    night::tonight(&state.db, &boardroom::root()).await
+}
+
+#[tauri::command]
+async fn cmd_night_add(
+    state: tauri::State<'_, Arc<AppState>>,
+    project: String,
+    task: String,
+    done: String,
+) -> Result<night::NightJob, String> {
+    night::add(&state.db, &boardroom::root(), &project, &task, &done).await
+}
+
+#[tauri::command]
+async fn cmd_night_remove(state: tauri::State<'_, Arc<AppState>>, id: String) -> Result<(), String> {
+    night::remove(&state.db, &id).await
+}
+
+#[tauri::command]
+async fn cmd_night_start_now() -> Result<(), String> {
+    night::start_now();
+    Ok(())
 }
 
 /// Task work areas (S1): each task is a real git worktree with its own branch.

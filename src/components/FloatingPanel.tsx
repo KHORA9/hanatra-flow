@@ -35,6 +35,7 @@ import { SiphonTabStrip } from "@/components/SiphonTabStrip";
 import { RadarDot } from "@/components/RadarDot";
 import { MissionControlPanelContent } from "@/components/panels/MissionControlPanel";
 import { TaskSpacePanelContent } from "@/components/panels/TaskSpacePanel";
+import { TonightPanelContent } from "@/components/panels/TonightPanel";
 import { PanelActiveContext } from "@/components/panel-active-context";
 import {
   getMotionPresets,
@@ -517,6 +518,7 @@ function FloatingPanelImpl({ panel }: { panel: PanelState }) {
         {panel.type === "settings" && <SettingsPanelContent />}
         {panel.type === "launcher" && <LauncherPanelContent />}
         {panel.type === "mission" && <MissionControlPanelContent />}
+        {panel.type === "tonight" && <TonightPanelContent />}
         {panel.type === "task" && (
           <TaskSpacePanelContent taskId={panel.meta?.taskId} panelId={panel.id} />
         )}

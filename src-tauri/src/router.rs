@@ -3,8 +3,35 @@ use futures::Stream;
 use serde_json::{json, Value};
 use std::pin::Pin;
 
-/// Get the list of available models across all configured providers
+/// Pay-per-use AI services. The director's rule (2026-12-08): Flow uses AI only
+/// through subscriptions he already pays for and models on his own computer, never
+/// a service billed per use. These stay in the table so old conversations still
+/// name their model, but they are never listed and never called.
+const PAID_PROVIDERS: [&str; 3] = ["openai", "anthropic", "deepseek"];
+
+/// True for a provider billed per use, which Flow must never call.
+pub fn is_paid_provider(provider_id: &str) -> bool {
+    PAID_PROVIDERS.contains(&provider_id)
+}
+
+/// What a person sees when an old conversation names a paid model.
+fn paid_refusal(model_id: &str) -> String {
+    format!(
+        "{} is a pay-per-use AI service, and Flow no longer uses those: it works only through your subscriptions and the model on this computer. Pick \"Local model\" instead.",
+        model_id
+    )
+}
+
+/// Get the list of models Flow may use: everything not billed per use.
 pub fn get_available_models() -> Vec<ModelInfo> {
+    all_models()
+        .into_iter()
+        .filter(|m| !is_paid_provider(&m.provider))
+        .collect()
+}
+
+/// Every model Flow knows by name, including the paid ones it refuses to call.
+fn all_models() -> Vec<ModelInfo> {
     vec![
         // OpenAI
         ModelInfo {
@@ -83,8 +110,43 @@ pub fn provider_for_model(model_id: &str) -> Option<&'static str> {
 /// Resolve provider config from model_id.
 /// `key_override` (e.g. loaded from the settings table) takes precedence over the
 /// environment variable fallback.
+const LOCAL_DEFAULT: &str = "http://127.0.0.1:1234/v1";
+
+/// The local model's address. "Local" must mean this computer: an address pointing
+/// anywhere else (which could be a paid service) is ignored for the default.
+fn local_base(configured: Option<String>) -> String {
+    match configured {
+        Some(url) if is_this_computer(&url) => url,
+        _ => LOCAL_DEFAULT.to_string(),
+    }
+}
+
+fn is_this_computer(url: &str) -> bool {
+    let rest = url.strip_prefix("http://").or_else(|| url.strip_prefix("https://")).unwrap_or("");
+    let authority = rest.split('/').next().unwrap_or("");
+    let host = if let Some(v6) = authority.strip_prefix('[') {
+        v6.split(']').next().unwrap_or("")
+    } else {
+        authority.split(':').next().unwrap_or("")
+    };
+    // A real address, parsed: "127.0.0.1.evil.com" starts like one but isn't.
+    host.eq_ignore_ascii_case("localhost")
+        || host.parse::<std::net::IpAddr>().map(|ip| ip.is_loopback()).unwrap_or(false)
+}
+
+/// Why a model can't be used: refused as paid, or simply unknown.
+fn unavailable(model_id: &str) -> String {
+    match provider_for_model(model_id) {
+        Some(p) if is_paid_provider(p) => paid_refusal(model_id),
+        _ => format!("Unknown model: {}", model_id),
+    }
+}
+
 fn resolve_provider(model_id: &str, key_override: Option<&str>) -> Option<ProviderConfig> {
     let provider_id = provider_for_model(model_id)?;
+    if is_paid_provider(provider_id) {
+        return None;
+    }
 
     // Prefer a caller-supplied key (settings table); otherwise fall back to env vars.
     let api_key = match key_override {
@@ -102,7 +164,7 @@ fn resolve_provider(model_id: &str, key_override: Option<&str>) -> Option<Provid
         "openai" => "https://api.openai.com/v1",
         "anthropic" => "https://api.anthropic.com/v1",
         "deepseek" => "https://api.deepseek.com/v1",
-        "local" => &std::env::var("LOCAL_LLM_BASE_URL").unwrap_or_else(|_| "http://127.0.0.1:1234/v1".to_string()),
+        "local" => &local_base(std::env::var("LOCAL_LLM_BASE_URL").ok()),
         _ => "",
     };
 
@@ -126,7 +188,7 @@ pub async fn send_to_provider(
     api_key_override: Option<String>,
 ) -> Result<String, Box<dyn std::error::Error + Send + Sync>> {
     let provider = resolve_provider(model_id, api_key_override.as_deref())
-        .ok_or_else(|| format!("Unknown model: {}", model_id))?;
+        .ok_or_else(|| unavailable(model_id))?;
 
     if provider.api_key.is_empty() && provider.id != "local" {
         return Err(format!(
@@ -268,7 +330,7 @@ pub async fn stream_from_provider(
     api_key_override: Option<String>,
 ) -> Result<Pin<Box<dyn Stream<Item = Result<String, Box<dyn std::error::Error + Send + Sync>>> + Send>>, Box<dyn std::error::Error + Send + Sync>> {
     let provider = resolve_provider(model_id, api_key_override.as_deref())
-        .ok_or_else(|| format!("Unknown model: {}", model_id))?;
+        .ok_or_else(|| unavailable(model_id))?;
 
     if provider.api_key.is_empty() && provider.id != "local" {
         return Err(format!(
@@ -423,5 +485,29 @@ mod tests {
         assert_eq!(cfg.api_base, "http://127.0.0.1:1234/v1");
         // Local must not demand a key — the empty-key gate skips it.
         assert!(cfg.api_key.is_empty());
+    }
+
+    #[test]
+    fn paid_services_are_never_listed_or_called() {
+        let listed = get_available_models();
+        assert!(!listed.is_empty());
+        assert!(listed.iter().all(|m| !is_paid_provider(&m.provider)));
+        for model in all_models().iter().filter(|m| is_paid_provider(&m.provider)) {
+            // Even with a key supplied, a paid model must not resolve to a provider.
+            assert!(resolve_provider(&model.id, Some("sk-test")).is_none(), "{} resolved", model.id);
+            assert!(unavailable(&model.id).contains("pay-per-use"));
+        }
+        assert!(unavailable("nope").starts_with("Unknown model"));
+    }
+
+    #[test]
+    fn local_address_must_be_this_computer() {
+        assert_eq!(local_base(None), LOCAL_DEFAULT);
+        for ok in ["http://127.0.0.1:11434/v1", "http://localhost:1234/v1", "http://[::1]:1234/v1"] {
+            assert_eq!(local_base(Some(ok.to_string())), ok);
+        }
+        for bad in ["https://api.openai.com/v1", "http://127.0.0.1.evil.com/v1", "http://192.168.1.5:1234/v1", "ftp://127.0.0.1/"] {
+            assert_eq!(local_base(Some(bad.to_string())), LOCAL_DEFAULT, "{bad}");
+        }
     }
 }

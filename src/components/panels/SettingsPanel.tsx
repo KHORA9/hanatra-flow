@@ -68,11 +68,9 @@ import { AboutPanel } from "@/components/AboutPanel";
 import { PhoneAccessSection } from "@/components/panels/PhoneAccessSection";
 import { loadSettingsState, probeCliPaths } from "@/lib/settings-load";
 
-const PROVIDERS = [
-  { id: "openai", name: "OpenAI", env: "OPENAI_API_KEY", models: "GPT-4o, GPT-4o Mini" },
-  { id: "anthropic", name: "Anthropic", env: "ANTHROPIC_API_KEY", models: "Claude Sonnet 4, Haiku" },
-  { id: "deepseek", name: "DeepSeek", env: "DEEPSEEK_API_KEY", models: "DeepSeek V3, R1" },
-];
+// Pay-per-use AI services are switched off (director's rule, 2026-12-08): Flow uses AI
+// only through his subscriptions and the model on this computer, so no key is asked for.
+const PROVIDERS: { id: string; name: string; env: string; models: string }[] = [];
 
 type Status = "empty" | "saved" | "saving";
 type KeyState = { draft: string; isSet: boolean; status: Status };
@@ -564,10 +562,10 @@ export function SettingsPanelContent() {
   return (
     <div className="flex h-full flex-col overflow-y-auto scrollbar-ghost p-4">
       <div className="mb-4">
-        <h3 className="text-[13px] font-medium text-[var(--fg)]">API Keys</h3>
+        <h3 className="text-[13px] font-medium text-[var(--fg)]">AI services</h3>
         <p className="mt-0.5 text-[11px] text-[var(--fg-faint)]">
-          Stored on this machine and used by the chat panel to route messages.
-          Write-only — a saved key is never displayed again, only replaced.
+          Flow uses AI only through your subscriptions and the model on this computer.
+          Pay-per-use services are switched off, so there are no keys to enter.
         </p>
       </div>
 
@@ -1190,9 +1188,8 @@ export function SettingsPanelContent() {
       <div className="mt-4 rounded-lg bg-white/[0.06] p-3">
         <p className="text-[10px] leading-relaxed text-[var(--fg-faint)]">
       <AboutPanel />
-          Keys are persisted in the local database and never leave your machine except to call
-          the provider you configured. Environment variables (e.g. {PROVIDERS.map((p) => p.env).join(", ")})
-          are used as a fallback when no key is set here.
+          The chat panel talks to the model on this computer (LM Studio, llama.cpp or Ollama)
+          at the address in LOCAL_LLM_BASE_URL, or 127.0.0.1:1234 when that is not set.
         </p>
       </div>
     </div>

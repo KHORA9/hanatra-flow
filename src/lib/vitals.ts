@@ -21,6 +21,36 @@ export interface Vitals {
   aiTokens: number | null;
   aiReplies: number | null;
   projects: Pulse[];
+  /** The night-shift measure (src-tauri/src/measure.rs). Null until read once. */
+  week: Week | null;
+}
+
+/** Last 7 days: Claude Code agent hours against a person's active minutes at this computer. */
+export interface Week {
+  agentHours: number;
+  activeMinutes: number;
+  todayAgentHours: number;
+  todayActiveMinutes: number;
+  /** First day with active time on record, e.g. "2026-12-08". */
+  measuringSince: string | null;
+}
+
+/** Below this much active time the ratio would be noise. */
+const MIN_ACTIVE_MINUTES = 60;
+
+/** Hours as the bar shows them: "104 h", "3.5 h", "25 min". */
+export function hoursText(h: number): string {
+  if (h < 1) return `${Math.round(h * 60)} min`;
+  return h < 10 ? `${h.toFixed(1)} h` : `${Math.round(h)} h`;
+}
+
+/**
+ * The one number the night shift must raise: minutes of agent work per minute
+ * of the person's active time. Null until there is enough active time to mean something.
+ */
+export function workPerMinute(w: Week | null): number | null {
+  if (!w || w.activeMinutes < MIN_ACTIVE_MINUTES) return null;
+  return (w.agentHours * 60) / w.activeMinutes;
 }
 
 const POLL_MS = 2000;

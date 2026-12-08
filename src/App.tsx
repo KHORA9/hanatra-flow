@@ -26,7 +26,7 @@ import { watchRadarAttention } from "@/lib/radar-attention";
 import { Boardroom } from "@/components/Boardroom";
 import { watchBoardroom } from "@/stores/boardroom-store";
 import { AnimatePresence, motion } from "framer-motion";
-import { Terminal, MessageSquare, Globe, BookOpen, Settings, Rocket, Radar, PanelsTopLeft } from "lucide-react";
+import { Terminal, MessageSquare, Globe, BookOpen, Settings, Rocket, Radar, PanelsTopLeft, Moon } from "lucide-react";
 import { getMotionPresets, prefersReducedMotion } from "@/lib/motion";
 import { DOCK_STRIP_H, spineWidthFor } from "@/lib/panel-arrange";
 import { api, cachedGetSetting } from "@/lib/api";
@@ -54,6 +54,7 @@ const PANEL_TYPE_ICON: Record<PanelType, typeof Terminal> = {
   launcher: Rocket,
   mission: Radar,
   task: PanelsTopLeft,
+  tonight: Moon,
 };
 
 // Pills share the half-width right of the capsule; past 4 the titles are unreadable.

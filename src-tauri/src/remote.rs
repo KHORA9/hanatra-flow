@@ -351,6 +351,7 @@ fn router(ctx: Ctx) -> Router {
             get(api_chat_state).post(api_chat_send),
         )
         .route("/remote/api/tasks/:id/chat/stop", post(api_chat_stop))
+        .route("/remote/api/night", post(api_night_add).layer(DefaultBodyLimit::max(MAX_CREATE_BODY)))
         .route("/remote/api/cards/:id/answer", post(api_answer))
         .route("/remote/api/cards/:id/picture/:name", get(api_picture))
         .route_layer(middleware::from_fn_with_state(ctx.clone(), require_token))
@@ -522,9 +523,17 @@ async fn api_state(State(ctx): State<Ctx>) -> Result<Json<Value>, (StatusCode, S
         })
         .collect();
     let alerts = ctx.alerts.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    // The tablet needs the jobs and project names, not the folders on this computer.
+    // A Tonight hiccup must not take the cards and tasks down with it.
+    let night = crate::night::tonight(&ctx.db, ctx.root.as_path()).await.ok();
+    let night_jobs: Vec<Value> = night
+        .as_ref()
+        .map(|n| n.jobs.iter().map(|j| json!({ "id": j.id, "project": j.project, "task": j.task, "status": j.status, "slideId": j.slide_id })).collect())
+        .unwrap_or_default();
     Ok(Json(json!({
         "cards": cards,
         "tasks": tasks,
+        "tonight": night.as_ref().map(|n| json!({ "jobs": night_jobs, "projects": n.projects, "maxJobs": n.max_jobs, "startHour": n.start_hour })),
         "alerts": alerts,
         "expires_at": epoch(ctx.expires),
     })))
@@ -599,6 +608,27 @@ async fn api_task_create(
         "branch": task.branch,
         "brief": brief.map(str::trim).unwrap_or(""),
     })))
+}
+
+/// The tablet adds a job to the night shift's Tonight list.
+async fn api_night_add(
+    State(ctx): State<Ctx>,
+    headers: axum::http::HeaderMap,
+    Json(body): Json<Value>,
+) -> Result<Json<Value>, (StatusCode, String)> {
+    if !same_origin(&headers) {
+        return Err((StatusCode::FORBIDDEN, "Add night jobs from the head page itself.".to_string()));
+    }
+    let job = crate::night::add(
+        &ctx.db,
+        ctx.root.as_path(),
+        body["project"].as_str().unwrap_or(""),
+        body["task"].as_str().unwrap_or(""),
+        body["done"].as_str().unwrap_or(""),
+    )
+    .await
+    .map_err(bad)?;
+    Ok(Json(json!({ "id": job.id, "project": job.project, "task": job.task, "status": job.status })))
 }
 
 async fn api_chat_state(
