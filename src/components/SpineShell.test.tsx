@@ -4,6 +4,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 const h = vi.hoisted(() => ({
   openPanel: vi.fn(),
   initTasks: vi.fn(async () => {}),
+  syncList: vi.fn(async () => {}),
 }));
 
 vi.mock("@/stores/workspace-store", () => ({
@@ -12,8 +13,9 @@ vi.mock("@/stores/workspace-store", () => ({
 }));
 
 vi.mock("@/stores/task-store", () => ({
-  useTaskStore: (selector: (value: { init: typeof h.initTasks }) => unknown) =>
-    selector({ init: h.initTasks }),
+  useTaskStore: (
+    selector: (value: { init: typeof h.initTasks; syncList: typeof h.syncList }) => unknown
+  ) => selector({ init: h.initTasks, syncList: h.syncList }),
 }));
 
 vi.mock("@/stores/boardroom-store", () => ({
@@ -39,5 +41,22 @@ describe("flow spine", () => {
     tasks.click();
 
     expect(h.openPanel).toHaveBeenCalledWith("task", { title: "Task Space" });
+  });
+
+  it("keeps the task list fresh with no Task Space window open", () => {
+    vi.useFakeTimers();
+    try {
+      h.syncList.mockClear();
+      render(<SpineShell />);
+      expect(h.syncList).not.toHaveBeenCalled();
+
+      vi.advanceTimersByTime(8000);
+      expect(h.syncList).toHaveBeenCalledTimes(1);
+
+      window.dispatchEvent(new Event("focus"));
+      expect(h.syncList).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

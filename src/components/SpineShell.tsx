@@ -65,6 +65,24 @@ export function SpineShell() {
   useEffect(() => {
     void initTasks();
   }, [initTasks]);
+  // The spine is always on screen, so it is what keeps the task list fresh:
+  // a task made on the tablet appears within seconds, with or without a
+  // Task Space window open.
+  const syncTasks = useTaskStore((s) => s.syncList);
+  useEffect(() => {
+    const tick = () => {
+      if (document.visibilityState === "visible") void syncTasks();
+    };
+    const timer = window.setInterval(tick, 8000);
+    window.addEventListener("focus", tick);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", tick);
+    };
+  }, [syncTasks]);
+  useEffect(() => {
+    if (open) void syncTasks();
+  }, [open, syncTasks]);
   // The tools drawer has the left edge while it is out.
   const toolsOut = () => useWorkspaceStore.getState().leftRailOpen;
 

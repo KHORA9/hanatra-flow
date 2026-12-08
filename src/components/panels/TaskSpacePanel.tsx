@@ -69,7 +69,6 @@ export function TaskSpacePanelContent({
   const clearError = useTaskStore((s) => s.clearError);
   const notice = useTaskStore((s) => s.notice);
   const clearNotice = useTaskStore((s) => s.clearNotice);
-  const syncList = useTaskStore((s) => s.syncList);
 
   const [selectedId, setSelectedId] = useState<string | null>(taskId ?? null);
   const [name, setName] = useState("");
@@ -100,18 +99,6 @@ export function TaskSpacePanelContent({
     void init();
   }, [init]);
 
-  // A task made on the tablet shows up here without a manual refresh.
-  useEffect(() => {
-    const tick = () => {
-      if (document.visibilityState === "visible") void syncList();
-    };
-    const timer = setInterval(tick, 8000);
-    window.addEventListener("focus", tick);
-    return () => {
-      clearInterval(timer);
-      window.removeEventListener("focus", tick);
-    };
-  }, [syncList]);
 
   const active = tasks.find((t) => t.id === selectedId) ?? null;
   const activeId = active?.id ?? null;

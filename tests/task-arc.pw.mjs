@@ -32,7 +32,7 @@ test.beforeEach(async ({ page }) => {
         if (cmd === "cmd_api_token") return "test-token";
         if (cmd === "cmd_api_port") return 19474;
         if (cmd === "cmd_vitals") return { cpu: 1, memUsedGb: 1, memTotalGb: 2, gpu: 0, vramGb: 0, aiTokens: 0, aiReplies: 0, projects: [] };
-        if (cmd === "cmd_task_list") return tasks;
+        if (cmd === "cmd_task_list") return window.__external ?? tasks;
         if (cmd === "cmd_task_create") { tasks = [{ ...task, name: args.name }]; return tasks[0]; }
         if (cmd === "cmd_task_status") return { id: "t1", branch: task.branch, ahead: 2, behind: 0, upstream: null, dirty: false, changed: [], changed_truncated: false, missing: false, error: null };
         if (cmd === "cmd_task_changes") return { files: [], truncated: false };
@@ -75,4 +75,27 @@ test("a task made with a note opens on it; removing with branch too explains a k
   const remove = await page.evaluate(() => window.__calls.find(([c]) => c === "cmd_task_remove"));
   expect(remove[1]).toEqual({ id: "t1", force: false, deleteBranch: true });
   if (shots) await page.screenshot({ path: `${shots}/desk-notice.png` });
+});
+
+test("a task made elsewhere appears in the left bar with no Task Space window open", async ({ page }) => {
+  // Boot finishes with no tasks and no Task Space window open.
+  await expect(page.getByRole("button", { name: "NEW TASK" })).toBeVisible();
+  await page.mouse.move(30, 400);
+  await expect(page.getByText("No tasks yet").first()).toBeVisible();
+  await page.mouse.move(700, 400);
+  await page.keyboard.press("Escape");
+  await expect(page.getByText("No tasks yet")).toHaveCount(0);
+
+  // Then the tablet makes one; the desktop is not touched.
+  await page.evaluate(() => {
+    window.__external = [{
+      id: "tab-1", repo: "D:/demo-project", name: "hello-world", slug: "hello-world",
+      path: "D:/demo-project-tasks/hello-world", branch: "flow/task/hello-world",
+      base: "abc", created_at: "2026-12-08T16:29:31Z", shared_deps: 0,
+    }];
+  });
+  await page.waitForTimeout(9000);
+  await page.mouse.move(30, 400);
+  await expect(page.getByText("hello-world").first()).toBeVisible({ timeout: 3000 });
+  if (shots) await page.screenshot({ path: `${shots}/spine-sync.png` });
 });
