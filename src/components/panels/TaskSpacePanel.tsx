@@ -70,6 +70,7 @@ export function TaskSpacePanelContent({
 
   const [selectedId, setSelectedId] = useState<string | null>(taskId ?? null);
   const [name, setName] = useState("");
+  const nameRef = useRef<HTMLInputElement>(null);
   const [base, setBase] = useState("");
   const [shareDeps, setShareDeps] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState(false);
@@ -96,6 +97,11 @@ export function TaskSpacePanelContent({
 
   const active = tasks.find((t) => t.id === selectedId) ?? null;
   const activeId = active?.id ?? null;
+
+  // The empty card opens the creator; put the cursor where the first action is.
+  useEffect(() => {
+    if (!active && !loading && tasks.length === 0) nameRef.current?.focus();
+  }, [active, loading, tasks.length]);
   const status: TaskStatus | undefined = active ? statuses[active.id] : undefined;
   // The Review tab must see committed work too, so it lists the base diff, not
   // the uncommitted-only git status. Every status refresh retriggers the read.
@@ -373,16 +379,28 @@ export function TaskSpacePanelContent({
       {!active && (
         <div className="flex-1 overflow-y-auto p-3">
           <div className="mb-3 space-y-2 rounded-lg border border-[var(--edge)] bg-white/[0.03] p-2.5">
+            <div className="flex items-baseline justify-between gap-2">
+              <p className="text-[10px] font-semibold text-[var(--fg)]">
+                {tasks.length === 0 ? "Make your first task" : "New task"}
+              </p>
+              {tasks.length === 0 && (
+                <span className="font-mono text-[8px] uppercase tracking-[0.16em] text-[var(--peach)]">
+                  Start here
+                </span>
+              )}
+            </div>
             <p className="text-[10px] text-[var(--fg-faint)]">
               Each task gets its own folder and branch, cut from the project
               {repo ? <span className="text-[var(--lav-mut)]"> {repo}</span> : null}.
             </p>
             <div className="flex gap-1.5">
               <input
+                ref={nameRef}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && void onCreate()}
                 placeholder="Task name (e.g. login-fix)"
+                aria-label="Task name"
                 className="min-w-0 flex-1 rounded bg-black/25 px-2 py-1.5 text-[11px] outline-none ring-1 ring-[var(--edge)] focus:ring-[var(--edge-hi)]"
               />
               <input
@@ -390,6 +408,7 @@ export function TaskSpacePanelContent({
                 onChange={(e) => setBase(e.target.value)}
                 placeholder="HEAD"
                 title="Base ref (branch, tag or commit)"
+                aria-label="Base branch or ref"
                 className="w-24 shrink-0 rounded bg-black/25 px-2 py-1.5 font-mono text-[10px] outline-none ring-1 ring-[var(--edge)] focus:ring-[var(--edge-hi)]"
               />
               <button
@@ -414,9 +433,15 @@ export function TaskSpacePanelContent({
           </div>
 
           {tasks.length === 0 && !loading ? (
-            <p className="px-1 text-[10px] text-[var(--fg-faint)]">
-              No task workspaces yet. Name one above to cut the first copy.
-            </p>
+            <div className="rounded-lg border border-dashed border-[var(--peach)]/30 bg-[var(--peach)]/[0.04] px-3 py-4">
+              <p className="text-[11px] font-semibold text-[var(--fg)]">No tasks yet</p>
+              <p className="mt-1 text-[10px] leading-4 text-[var(--fg-faint)]">
+                Type a name in the box above, then click <span className="font-semibold text-[var(--peach)]">Create</span>.
+              </p>
+              <p className="mt-1 text-[9px] leading-4 text-[var(--fg-faint)]">
+                It will appear here and on your head link.
+              </p>
+            </div>
           ) : (
             <div className="space-y-1">
               {tasks.map((task) => {

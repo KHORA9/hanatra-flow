@@ -28,6 +28,16 @@ describe("task workspace panels", () => {
     expect(s().panels).toHaveLength(2);
   });
 
+  it("reuses one blank task creator instead of stacking copies", () => {
+    const s = () => useWorkspaceStore.getState();
+    s().openPanel("task", { title: "Task Space" });
+    const first = s().panels[0];
+
+    s().openPanel("task", { title: "Task Space" });
+    expect(s().panels).toHaveLength(1);
+    expect(s().activePanelId).toBe(first.id);
+  });
+
   it("persists and restores a task panel with its task id", () => {
     useWorkspaceStore.getState().openPanel("task", { taskId: "t1", title: "Login fix" });
     const raw = serializeLayout(useWorkspaceStore.getState().toLayoutSnapshot());

@@ -91,7 +91,7 @@ import { rankByScore, scoreCommand } from "@/lib/fuzzy-match";
 import { useWorkspaceStore } from "@/stores/workspace-store";
 import { open } from "@tauri-apps/plugin-dialog";
 import { invoke } from "@tauri-apps/api/core";
-import { Terminal, MessageSquare, Globe, BookOpen, Search, Zap, Eye, Settings, Rocket, LayoutGrid, Columns2, Maximize2, Minimize2, PanelTopClose, XCircle, Aperture, Clapperboard, Magnet, Pin, Film, VolumeX, Layers, Folder, RefreshCw, Radar, Presentation } from "lucide-react";
+import { Terminal, MessageSquare, Globe, BookOpen, Search, Zap, Eye, Settings, Rocket, LayoutGrid, Columns2, Maximize2, Minimize2, PanelTopClose, XCircle, Aperture, Clapperboard, Magnet, Pin, Film, VolumeX, Layers, Folder, RefreshCw, Radar, Presentation, PanelsTopLeft } from "lucide-react";
 import { useBoardroomStore } from "@/stores/boardroom-store";
 import { jumpToNextAlert } from "@/stores/radar-store";
 
@@ -610,6 +610,7 @@ export function CommandPalette({ restored = false }: { restored?: boolean }) {
   const commands: Command[] = useMemo(() => [
     { id: "session-state", label: restored ? "Session: restored workspace" : "Session: fresh boot", hint: restored ? "Saved layout loaded" : "No saved layout", icon: <Eye size={14} />, action: () => {}, keywords: "session boot restore cold fresh workspace" },
     { id: "launcher", label: "Open Command Deck", hint: "All tools", icon: <Rocket size={14} />, action: () => openPanel("launcher"), keywords: "launcher deck tools home hub unified" },
+    { id: "task-space", label: "New Task", hint: "Create a task workspace", icon: <PanelsTopLeft size={14} />, action: () => openPanel("task", { title: "Task Space" }), keywords: "task tasks workspace branch create new" },
     { id: "terminal", label: "Open Terminal", hint: "Bare shell", icon: <Terminal size={14} />, action: () => openPanel("terminal"), keywords: "terminal shell cli" },
     ...cliLaunchCommands,
     { id: "chat", label: "Open API Chat", hint: "AI conversation", icon: <MessageSquare size={14} />, action: () => openPanel("chat"), keywords: "chat ai ask talk conversation" },

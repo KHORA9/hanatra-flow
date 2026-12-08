@@ -104,6 +104,60 @@ test("a failed terminal upgrade (missing task folder) shows the fallback", async
   expect(sockets).toBe(1);
 });
 
+test("an empty task list explains how to make one and refreshes", async ({ page }) => {
+  let tasks = [];
+  await page.route("**/remote/api/state", (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ tasks }),
+    })
+  );
+  await page.goto(`${base}/head#t=test-token`);
+
+  const empty = page.locator("#task-empty");
+  await expect(empty).toBeVisible();
+  await expect(empty).toContainText("Make one in Flow");
+  await expect(empty).toContainText("NEW TASK");
+  await expect(empty).toContainText("Create");
+  await expect(page.locator("#start")).toBeVisible();
+  await expect(page.locator("#start-title")).toHaveText("No tasks to open yet.");
+
+  tasks = [task];
+  await page.getByRole("button", { name: "Refresh task list" }).click();
+  await expect(page.getByRole("button", { name: /Test task/ })).toBeVisible();
+  await expect(empty).toBeHidden();
+});
+
+test("refresh closes a terminal whose task disappeared", async ({ page }) => {
+  let tasks = [task];
+  let closed = false;
+  await page.route("**/remote/api/state", (route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ tasks }) })
+  );
+  await page.routeWebSocket("**/head/ws/terminal**", (ws) => {
+    ws.onClose(() => { closed = true; });
+  });
+  await page.goto(`${base}/head#t=test-token`);
+  await chooseTask(page);
+  await expect(page.locator("#status-text")).toHaveText("terminal live");
+
+  tasks = [];
+  await page.getByRole("button", { name: "Refresh task list" }).click();
+  await expect(page.locator("#task-empty")).toBeVisible();
+  await expect(page.locator("#start-title")).toHaveText("No tasks to open yet.");
+  await expect.poll(() => closed).toBe(true);
+});
+
+test("offline state replaces the creation steps", async ({ page }) => {
+  await openHead(page, { stateStatus: 503 });
+
+  await expect(page.locator("#task-empty-offline")).toBeVisible();
+  await expect(page.locator("#task-empty-offline")).toContainText("Can't reach Flow");
+  await expect(page.locator("#task-empty-online")).toBeHidden();
+  await expect(page.locator("#start-title")).toHaveText("Flow is offline.");
+});
+
 test("an expired or missing link opens the link gate", async ({ page }) => {
   await openHead(page, { stateStatus: 401 });
 

@@ -4,7 +4,7 @@ import {
   useWorkspaceStore,
   type PanelState,
 } from "@/stores/workspace-store";
-import { Terminal, MessageSquare, Globe, BookOpen, Rocket, FolderOpen, Plus, Trash2, Radar } from "lucide-react";
+import { Terminal, MessageSquare, Globe, BookOpen, Rocket, FolderOpen, Plus, Trash2, Radar, PanelsTopLeft } from "lucide-react";
 import { api } from "@/lib/api";
 import {
   WORKSPACE_PROJECTS_KEY,
@@ -30,6 +30,7 @@ export function LeftRail() {
 
   const tools = [
     { icon: Rocket, label: "Command Deck", action: () => openPanel("launcher") },
+    { icon: PanelsTopLeft, label: "New Task", action: () => openPanel("task", { title: "Task Space" }) },
     { icon: Radar, label: "Mission Control", action: () => openPanel("mission") },
     { icon: Terminal, label: "Terminal", action: () => openPanel("terminal") },
     { icon: MessageSquare, label: "API Chat", action: () => openPanel("chat") },

@@ -71,7 +71,25 @@
   .task[aria-current="true"] { background: rgba(217, 199, 162, 0.07); border-color: var(--edge); }
   .task strong { display: block; font-size: 11px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .task small { display: block; color: var(--faint); font: 9px/1.5 var(--mono); margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .empty { color: var(--faint); font-size: 10px; line-height: 1.7; padding: 8px 4px; }
+  .aside-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 4px 12px; }
+  .aside-head .eyebrow { margin: 0; }
+  .refresh {
+    display: inline-flex; align-items: center; justify-content: center; min-height: 32px;
+    background: transparent; border: 1px solid var(--edge); border-radius: 5px;
+    color: var(--muted); padding: 7px 10px; font: 600 9px/1 var(--mono);
+    letter-spacing: 0.12em; cursor: pointer;
+  }
+  .refresh:hover { color: var(--gold); border-color: var(--edge-hi); }
+  .task-empty {
+    border: 1px dashed var(--edge); border-radius: 8px; padding: 12px 12px 11px;
+    background: rgba(217, 199, 162, 0.035);
+  }
+  .task-empty strong { display: block; color: var(--fg); font-size: 11px; font-weight: 600; }
+  .task-empty-offline strong { color: var(--red); }
+  .task-empty p { color: var(--muted); font-size: 10px; line-height: 1.55; margin: 5px 0 7px; }
+  .task-empty ol { margin: 0; padding-left: 15px; color: var(--muted); font-size: 10px; line-height: 1.75; }
+  .task-empty b { color: var(--gold); font-weight: 600; }
+  .task-error { color: var(--red) !important; font-size: 9px !important; line-height: 1.5 !important; margin: 9px 0 0 !important; }
   .room { min-width: 0; min-height: 0; display: flex; flex-direction: column; padding: 18px; gap: 12px; }
   .task-head { display: flex; align-items: flex-start; gap: 12px; min-height: 42px; }
   .task-head h1 { font-size: 16px; margin: 0; font-weight: 600; letter-spacing: 0.01em; }
@@ -92,7 +110,7 @@
   .btn:hover { background: rgba(255, 255, 255, 0.045); color: var(--fg); }
   .btn:disabled { opacity: 0.35; cursor: default; }
   .terminal-wrap {
-    flex: 1 1 auto; min-height: 0; border: 1px solid var(--edge-soft);
+    position: relative; flex: 1 1 auto; min-height: 0; border: 1px solid var(--edge-soft);
     border-radius: 8px; overflow: hidden; background: #080b0f;
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.025);
   }
@@ -100,7 +118,8 @@
   .xterm { height: 100%; }
   .xterm-viewport { background: transparent !important; }
   .start {
-    height: 100%; display: grid; place-items: center; text-align: center; padding: 24px;
+    position: absolute; inset: 0; display: grid; place-items: center; text-align: center;
+    padding: 24px; background: #080b0f;
   }
   .start h2 { font-size: 14px; font-weight: 500; margin: 0 0 7px; }
   .start p { color: var(--faint); font-size: 10px; line-height: 1.7; margin: 0; max-width: 390px; }
@@ -151,9 +170,27 @@
 
     <main>
       <aside>
-        <p class="eyebrow">TASK WORKSPACES</p>
+        <div class="aside-head">
+          <p class="eyebrow">TASK WORKSPACES</p>
+          <button id="refresh-tasks" class="refresh" type="button" title="Refresh task list" aria-label="Refresh task list">REFRESH</button>
+        </div>
         <div id="task-list" class="task-list"></div>
-        <p id="task-empty" class="empty hidden">No task workspaces yet. Make one in Flow first.</p>
+        <div id="task-empty" class="task-empty hidden">
+          <div id="task-empty-online">
+            <strong>No tasks yet</strong>
+            <p>Make one in Flow on your computer:</p>
+            <ol>
+              <li>Open Flow and click <b>NEW TASK</b> on the left.</li>
+              <li>Name it, then click <b>Create</b>.</li>
+              <li>Come back and press <b>Refresh</b>.</li>
+            </ol>
+          </div>
+          <div id="task-empty-offline" class="hidden">
+            <strong>Can't reach Flow</strong>
+            <p>Check Flow on your computer, then press Refresh.</p>
+          </div>
+          <p id="task-error" class="task-error hidden"></p>
+        </div>
       </aside>
 
       <section class="room">
@@ -176,8 +213,8 @@
           <div id="terminal"></div>
           <div id="start" class="start">
             <div>
-              <h2>Choose a task to open its terminal.</h2>
-              <p>This is the real shell in that task's folder on your computer. Nothing is mirrored to a cloud.</p>
+              <h2 id="start-title">Choose a task to open its terminal.</h2>
+              <p id="start-copy">This is the real shell in that task's folder on your computer. Nothing is mirrored to a cloud.</p>
             </div>
           </div>
         </div>
@@ -204,9 +241,15 @@
   const statusText = $("#status-text");
   const taskList = $("#task-list");
   const taskEmpty = $("#task-empty");
+  const taskEmptyOnline = $("#task-empty-online");
+  const taskEmptyOffline = $("#task-empty-offline");
+  const taskError = $("#task-error");
+  const refreshTasks = $("#refresh-tasks");
   const taskTitle = $("#task-title");
   const taskBranch = $("#task-branch");
   const start = $("#start");
+  const startTitle = $("#start-title");
+  const startCopy = $("#start-copy");
   const reconnect = $("#reconnect");
   const modeShell = $("#mode-shell");
   const modeClaude = $("#mode-claude");
@@ -266,6 +309,7 @@
   function renderTasks() {
     taskList.replaceChildren();
     taskEmpty.classList.toggle("hidden", tasks.length > 0);
+    if (tasks.length) taskError.classList.add("hidden");
     for (const task of tasks) {
       const button = document.createElement("button");
       button.type = "button";
@@ -331,14 +375,17 @@
     socket.send(bytes.buffer);
   }
 
+  function stopSocket() {
+    if (!socket) return;
+    socket.onclose = null;
+    socket.close();
+    socket = null;
+  }
+
   function connect() {
     if (!current || !token) return;
     ensureTerminal();
-    if (socket) {
-      socket.onclose = null;
-      socket.close();
-      socket = null;
-    }
+    stopSocket();
     if (fit) fit.fit();
     decoder = new TextDecoder();
     term.reset();
@@ -400,6 +447,7 @@
   modeShell.addEventListener("click", () => setMode("shell"));
   modeClaude.addEventListener("click", () => setMode("claude"));
   reconnect.addEventListener("click", connect);
+  refreshTasks.addEventListener("click", () => { void refresh(); });
 
   async function refresh() {
     if (!token) {
@@ -407,14 +455,30 @@
       return;
     }
     setStatus("connecting", "");
+    taskError.classList.add("hidden");
+    taskEmptyOnline.classList.remove("hidden");
+    taskEmptyOffline.classList.add("hidden");
     try {
       lastState = await api("/remote/api/state");
       showApp();
       tasks = Array.isArray(lastState.tasks) ? lastState.tasks : [];
+      const hadCurrent = Boolean(current);
       if (current) current = tasks.find((task) => task.id === current.id) || null;
+      if (hadCurrent && !current) {
+        // The selected task vanished from Flow. Close its live terminal before
+        // showing the picker, or a hidden socket keeps writing underneath it.
+        stopSocket();
+        if (term) { term.reset(); term.clear(); }
+      }
       if (!current) {
-        taskTitle.textContent = "Choose a task";
-        taskBranch.textContent = "The terminal opens in that task's folder.";
+        taskTitle.textContent = tasks.length ? "Choose a task" : "No tasks yet";
+        taskBranch.textContent = tasks.length ? "The terminal opens in that task's folder." : "";
+        startTitle.textContent = tasks.length
+          ? "Choose a task to open its terminal."
+          : "No tasks to open yet.";
+        startCopy.textContent = tasks.length
+          ? "This is the real shell in that task's folder on your computer. Nothing is mirrored to a cloud."
+          : "";
         start.classList.remove("hidden");
         reconnect.disabled = true;
       }
@@ -425,8 +489,16 @@
       setStatus("offline", "warn");
       showApp();
       if (!tasks.length) {
-        taskEmpty.textContent = error.message || "Flow is not reachable.";
+        taskTitle.textContent = "Can't reach Flow";
+        taskBranch.textContent = "Check Flow on your computer.";
+        startTitle.textContent = "Flow is offline.";
+        startCopy.textContent = "Check Flow on your computer, then press Refresh.";
+        start.classList.remove("hidden");
         taskEmpty.classList.remove("hidden");
+        taskEmptyOnline.classList.add("hidden");
+        taskEmptyOffline.classList.remove("hidden");
+        taskError.textContent = error.message || "Flow is not reachable.";
+        taskError.classList.remove("hidden");
       }
     }
   }

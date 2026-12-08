@@ -54,6 +54,7 @@ function useRows(v: Vitals | null): Row[] {
 export function SpineShell() {
   const chrome = getMotionPresets(prefersReducedMotion()).chrome;
   const setLeftRail = useWorkspaceStore((s) => s.setLeftRail);
+  const openPanel = useWorkspaceStore((s) => s.openPanel);
   const vitals = useVitals();
   const rows = useRows(vitals);
   const now = useNow(5000);
@@ -105,6 +106,16 @@ export function SpineShell() {
         <div className="spine-aperture" title="HANATRA Flow" />
 
         <SlimClock now={now} />
+
+        <button
+          type="button"
+          onClick={() => openPanel("task", { title: "Task Space" })}
+          title="New task — create a task workspace"
+          className="relative z-10 mt-5 flex w-[calc(100%_-_20px)] flex-col items-center gap-1 rounded-lg border border-[var(--peach)]/35 bg-[var(--peach)]/[0.07] px-1 py-2 text-[var(--peach)] transition-colors hover:border-[var(--peach)]/60 hover:bg-[var(--peach)]/[0.12]"
+        >
+          <Plus size={15} strokeWidth={1.8} />
+          <span className="font-mono text-[9px] tracking-[0.08em]">NEW TASK</span>
+        </button>
 
         <div className="mt-5 flex flex-col items-center gap-2.5">
           {rows.map((r) => (
@@ -187,20 +198,26 @@ function TaskSpaces() {
   const tasks = useTaskStore((s) => s.tasks);
   const statuses = useTaskStore((s) => s.statuses);
   const openPanel = useWorkspaceStore((s) => s.openPanel);
+  const newTask = () => openPanel("task", { title: "Task Space" });
   return (
     <section className="flex flex-col gap-2">
       <div className="flex items-center justify-between">
         <h3 className="spine-h">Task spaces</h3>
         <button
           type="button"
-          onClick={() => openPanel("task", { title: "Task Space" })}
+          onClick={newTask}
           title="New task workspace"
           className="rounded p-1 text-[var(--lav-mut)] hover:text-[var(--peach)]"
         >
           <Plus size={12} />
         </button>
       </div>
-      {tasks.length === 0 && <p className="spine-muted">No task copies yet.</p>}
+      {tasks.length === 0 && (
+        <button type="button" onClick={newTask} title="New task workspace" className="spine-card">
+          <span className="spine-card-name">No tasks yet</span>
+          <span className="spine-card-line"><i />Click to make the first one</span>
+        </button>
+      )}
       {tasks.slice(0, 5).map((task) => {
         const status = statuses[task.id];
         return (

@@ -267,6 +267,7 @@ html { scroll-behavior: smooth; }
 }
 .spine-thread {
   position: absolute;
+  pointer-events: none;
   left: 50%;
   top: 64px;
   bottom: 168px;

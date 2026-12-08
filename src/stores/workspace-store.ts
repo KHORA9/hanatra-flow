@@ -567,6 +567,15 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
         return;
       }
     }
+    // One blank creator panel: clicking NEW TASK again focuses it, never stacks.
+    if (type === "task" && !meta?.taskId) {
+      const existing = panels.find((p) => p.type === "task" && !p.meta?.taskId);
+      if (existing) {
+        get().focusPanel(existing.id);
+        if (existing.minimized) get().restorePanel(existing.id);
+        return;
+      }
+    }
     // One panel per task workspace — reopening a task focuses its existing panel.
     if (type === "task" && meta?.taskId) {
       const existing = panels.find(
