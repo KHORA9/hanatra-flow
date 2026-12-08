@@ -33,7 +33,7 @@ describe("Tonight panel", () => {
     fireEvent.change(screen.getByLabelText("What should be done?"), { target: { value: "Add a test for saving." } });
     fireEvent.click(screen.getByRole("button", { name: /Add to tonight/ }));
     await screen.findByText("Add a test for saving.");
-    expect(screen.getByText(/Waiting for tonight/)).toBeTruthy();
+    expect(await screen.findByText(/Waiting for tonight/)).toBeTruthy();
     expect(calls.find((c) => c.cmd === "cmd_night_add")?.args).toEqual({ project: "TENANT", task: "Add a test for saving.", done: "" });
   });
 
