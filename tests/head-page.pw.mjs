@@ -1,0 +1,134 @@
+import { test, expect } from "playwright/test";
+import { createServer } from "node:http";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+
+const root = path.resolve("src-tauri");
+const pages = new Map([
+  ["/head", ["head.html", "text/html; charset=utf-8"]],
+  ["/head/xterm.js", ["head-assets/xterm.js", "text/javascript; charset=utf-8"]],
+  ["/head/xterm.css", ["head-assets/xterm.css", "text/css; charset=utf-8"]],
+  ["/head/addon-fit.js", ["head-assets/addon-fit.js", "text/javascript; charset=utf-8"]],
+]);
+
+let server;
+let base;
+
+test.beforeAll(async () => {
+  server = createServer(async (req, res) => {
+    const url = new URL(req.url ?? "/", "http://127.0.0.1");
+    const entry = pages.get(url.pathname);
+    if (!entry) {
+      res.writeHead(404).end();
+      return;
+    }
+    try {
+      const body = await readFile(path.join(root, entry[0]));
+      res.writeHead(200, { "content-type": entry[1] }).end(body);
+    } catch {
+      res.writeHead(500).end();
+    }
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  base = `http://127.0.0.1:${server.address().port}`;
+});
+
+test.afterAll(async () => {
+  await new Promise((resolve) => server.close(resolve));
+});
+
+const task = { id: "task-1", name: "Test task", branch: "flow/task/test" };
+
+async function openHead(page, { stateStatus = 200, tasks = [task] } = {}) {
+  await page.route("**/remote/api/state", (route) =>
+    route.fulfill({
+      status: stateStatus,
+      contentType: stateStatus === 200 ? "application/json" : "text/plain",
+      body: stateStatus === 200 ? JSON.stringify({ tasks }) : "This link has expired.",
+    })
+  );
+  await page.goto(`${base}/head#t=test-token`);
+}
+
+async function chooseTask(page) {
+  await page.getByRole("button", { name: /Test task/ }).click();
+}
+
+function closeSoon(ws, options) {
+  setTimeout(() => ws.close(options), 40);
+}
+
+test("a second tab is refused while the first stays live", async ({ page, context }) => {
+  let owner = null;
+  const handle = (ws) => {
+    if (owner) {
+      closeSoon(ws, {
+        code: 1013,
+        reason: "This task is already open in another head terminal.",
+      });
+      return;
+    }
+    owner = ws;
+  };
+
+  await page.routeWebSocket("**/head/ws/terminal**", handle);
+  await openHead(page);
+  await chooseTask(page);
+  await expect(page.locator("#status-text")).toHaveText("terminal live");
+
+  const second = await context.newPage();
+  await second.routeWebSocket("**/head/ws/terminal**", handle);
+  await openHead(second);
+  await chooseTask(second);
+
+  await expect(second.locator("#status-text")).toHaveText("terminal ended");
+  await expect(second.locator(".xterm-rows")).toContainText("already open");
+  await expect(second.locator(".xterm-rows")).toContainText("another head terminal");
+  await expect(page.locator("#status-text")).toHaveText("terminal live");
+});
+
+test("a failed terminal upgrade (missing task folder) shows the fallback", async ({ page }) => {
+  let sockets = 0;
+  await page.routeWebSocket("**/head/ws/terminal**", (ws) => {
+    sockets += 1;
+    // The backend refuses this upgrade with a 409. A browser cannot read the
+    // response body of a failed upgrade, so the page sees a close with no reason.
+    closeSoon(ws, { code: 1006 });
+  });
+  await openHead(page);
+  await chooseTask(page);
+
+  await expect(page.locator("#status-text")).toHaveText("terminal ended");
+  await expect(page.locator(".xterm-rows")).toContainText("task may have closed");
+  await expect(page.locator(".xterm-rows")).toContainText("Check the task in Flow");
+  expect(sockets).toBe(1);
+});
+
+test("an expired or missing link opens the link gate", async ({ page }) => {
+  await openHead(page, { stateStatus: 401 });
+
+  await expect(page.locator("#gate")).toBeVisible();
+  await expect(page.locator("#gate-title")).toHaveText("This link has expired.");
+  await expect(page.locator("#app")).toBeHidden();
+  await expect(page.locator("#gate-copy")).toContainText("new head link");
+});
+
+test("an ended or expired terminal reconnects", async ({ page }) => {
+  let sockets = 0;
+  await page.routeWebSocket("**/head/ws/terminal**", (ws) => {
+    sockets += 1;
+    if (sockets === 1) {
+      closeSoon(ws, { code: 1001 });
+      return;
+    }
+    setTimeout(() => ws.send("reconnected\r\n"), 40);
+  });
+  await openHead(page);
+  await chooseTask(page);
+
+  await expect(page.locator("#status-text")).toHaveText("terminal ended");
+  await page.getByRole("button", { name: "RECONNECT" }).click();
+  await expect(page.locator("#status-text")).toHaveText("terminal live");
+  await expect(page.locator(".xterm-rows")).toContainText("reconnected");
+  expect(sockets).toBe(2);
+});

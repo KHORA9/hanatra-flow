@@ -123,11 +123,11 @@ fn git_raw(cwd: &Path, args: &[&str], timeout: Duration) -> Result<GitOutput, St
     let mut child = cmd
         .spawn()
         .map_err(|e| format!("cannot run git (is it installed?): {e}"))?;
-    let mut out = child
+    let out = child
         .stdout
         .take()
         .ok_or_else(|| "git stdout unavailable".to_string())?;
-    let mut err = child
+    let err = child
         .stderr
         .take()
         .ok_or_else(|| "git stderr unavailable".to_string())?;

@@ -52,7 +52,7 @@ pub fn origin_allowed(origin: Option<&str>) -> bool {
 /// a timing oracle), no first-byte shortcut. Always folds the full fixed
 /// window (64 bytes = the minted token length).
 pub fn tokens_equal(a: &str, b: &str) -> bool {
-    let (mut acc, mut len_diff) = (0u8, a.len() ^ b.len());
+    let (mut acc, len_diff) = (0u8, a.len() ^ b.len());
     let a = a.as_bytes();
     let b = b.as_bytes();
     let n = a.len().max(b.len());
